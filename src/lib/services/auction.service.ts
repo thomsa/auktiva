@@ -110,7 +110,7 @@ export interface CloseAuctionResult {
       id: string;
       name: string | null;
       email: string;
-    };
+    } | null;
     currencyCode: string;
   }>;
   totalItems: number;

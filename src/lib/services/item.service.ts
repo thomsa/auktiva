@@ -198,7 +198,7 @@ export interface ItemDetailPageData {
 /** A bid row as the bid readers load it (user id and name only). */
 type BidRowForDisplay = Omit<BidForDisplay, "createdAt" | "user"> & {
   createdAt: Date;
-  user: { id: string; name: string | null };
+  user: { id: string; name: string | null } | null;
 };
 
 interface BidDisplayContext {
@@ -225,6 +225,10 @@ function toBidForDisplay(
     currencyProfile: bid.currencyProfile,
     createdAt: bid.createdAt.toISOString(),
   };
+
+  if (!bid.user) {
+    return { ...base, isAnonymous: true, user: null };
+  }
 
   if (context.isItemOwner) {
     return { ...base, isAnonymous: bid.isAnonymous, user: bid.user };
@@ -361,11 +365,7 @@ export async function getItemDetailPageData(
   // Get winner email only if item ended and viewer is item owner
   let winnerEmail: string | null = null;
   if (isItemEnded && isItemOwner && highestBid) {
-    const winner = await prisma.user.findUnique({
-      where: { id: highestBid.userId },
-      select: { email: true },
-    });
-    winnerEmail = winner?.email || null;
+    winnerEmail = await findBidderEmail(highestBid.userId);
   }
 
   // Filter user info based on visibility settings
@@ -758,14 +758,16 @@ export async function getItemWinnerEmail(
     select: { userId: true },
   });
 
-  if (!highestBid) return null;
+  return findBidderEmail(highestBid?.userId ?? null);
+}
 
-  const winner = await prisma.user.findUnique({
-    where: { id: highestBid.userId },
+async function findBidderEmail(userId: string | null): Promise<string | null> {
+  if (!userId) return null;
+  const bidder = await prisma.user.findUnique({
+    where: { id: userId },
     select: { email: true },
   });
-
-  return winner?.email || null;
+  return bidder?.email || null;
 }
 
 /**
