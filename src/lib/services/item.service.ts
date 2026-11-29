@@ -7,6 +7,7 @@ import type { ItemCreatedEvent } from "@/lib/realtime/events";
 import type { AuctionItem, AuctionMember } from "@/generated/prisma/client";
 import { isResultItemEnded } from "@/lib/results-summary";
 import {
+  isBidderIdentityHidden,
   redactHighestBidderId,
   redactListedHighestBidderId,
   redactListedItemBidderIds,
@@ -184,6 +185,55 @@ export interface ItemDetailPageData {
 }
 
 // ============================================================================
+// Bid visibility
+// ============================================================================
+
+/** A bid row as the bid readers load it (user id and name only). */
+type BidRowForDisplay = Omit<BidForDisplay, "createdAt" | "user"> & {
+  createdAt: Date;
+  user: { id: string; name: string | null };
+};
+
+interface BidDisplayContext {
+  isItemOwner: boolean;
+  bidderVisibility: string;
+  itemBidderAnonymous: boolean;
+}
+
+/**
+ * Serialize a bid for one viewer. The item owner sees every bidder with the
+ * stored per-bid flag; everyone else gets `user: null, isAnonymous: true`
+ * when `isBidderIdentityHidden` hides the bidder, and the named bidder with
+ * `isAnonymous: false` otherwise.
+ */
+function toBidForDisplay(
+  bid: BidRowForDisplay,
+  context: BidDisplayContext,
+): BidForDisplay {
+  const base = {
+    id: bid.id,
+    amount: bid.amount,
+    normalizedAmount: bid.normalizedAmount,
+    enteredRepresentation: bid.enteredRepresentation,
+    currencyProfile: bid.currencyProfile,
+    createdAt: bid.createdAt.toISOString(),
+  };
+
+  if (context.isItemOwner) {
+    return { ...base, isAnonymous: bid.isAnonymous, user: bid.user };
+  }
+
+  const hidden = isBidderIdentityHidden({
+    bidderVisibility: context.bidderVisibility,
+    bidIsAnonymous: bid.isAnonymous,
+    itemBidderAnonymous: context.itemBidderAnonymous,
+  });
+  return hidden
+    ? { ...base, isAnonymous: true, user: null }
+    : { ...base, isAnonymous: false, user: bid.user };
+}
+
+// ============================================================================
 // Query Functions
 // ============================================================================
 
@@ -312,58 +362,13 @@ export async function getItemDetailPageData(
   }
 
   // Filter user info based on visibility settings
-  const bids: BidForDisplay[] = bidsRaw.map((bid) => {
-    if (isItemOwner) {
-      return {
-        id: bid.id,
-        amount: bid.amount,
-        normalizedAmount: bid.normalizedAmount,
-        enteredRepresentation: bid.enteredRepresentation,
-        currencyProfile: bid.currencyProfile,
-        createdAt: bid.createdAt.toISOString(),
-        isAnonymous: bid.isAnonymous,
-        user: bid.user,
-      };
-    }
-
-    if (bidderVisibility === "VISIBLE") {
-      return {
-        id: bid.id,
-        amount: bid.amount,
-        normalizedAmount: bid.normalizedAmount,
-        enteredRepresentation: bid.enteredRepresentation,
-        currencyProfile: bid.currencyProfile,
-        createdAt: bid.createdAt.toISOString(),
-        isAnonymous: false,
-        user: bid.user,
-      };
-    }
-
-    if (bidderVisibility === "ANONYMOUS") {
-      return {
-        id: bid.id,
-        amount: bid.amount,
-        normalizedAmount: bid.normalizedAmount,
-        enteredRepresentation: bid.enteredRepresentation,
-        currencyProfile: bid.currencyProfile,
-        createdAt: bid.createdAt.toISOString(),
-        isAnonymous: true,
-        user: null,
-      };
-    }
-
-    // PER_BID
-    return {
-      id: bid.id,
-      amount: bid.amount,
-      normalizedAmount: bid.normalizedAmount,
-      enteredRepresentation: bid.enteredRepresentation,
-      currencyProfile: bid.currencyProfile,
-      createdAt: bid.createdAt.toISOString(),
-      isAnonymous: bid.isAnonymous,
-      user: bid.isAnonymous ? null : bid.user,
-    };
-  });
+  const bids: BidForDisplay[] = bidsRaw.map((bid) =>
+    toBidForDisplay(bid, {
+      isItemOwner,
+      bidderVisibility,
+      itemBidderAnonymous: item.bidderAnonymous,
+    }),
+  );
 
   // Get item images
   const images = await prisma.auctionItemImage.findMany({
@@ -602,6 +607,7 @@ export async function getAuctionItemsForListPage(
     highestBidderId: redactListedHighestBidderId(item.highestBidderId, userId, {
       isItemOwner: item.creatorId === userId,
       bidderVisibility: item.auction.bidderVisibility,
+      itemBidderAnonymous: item.bidderAnonymous,
     }),
     userHasBid: userBidItemIds.has(item.id),
     endDate: item.endDate?.toISOString() || null,
@@ -638,6 +644,7 @@ export async function getAuctionItemsForSidebar(
       createdAt: true,
       creatorId: true,
       highestBidderId: true,
+      bidderAnonymous: true,
       auction: { select: { bidderVisibility: true } },
       currency: {
         select: { symbol: true },
@@ -674,6 +681,7 @@ export async function getAuctionItemsForSidebar(
     highestBidderId: redactListedHighestBidderId(item.highestBidderId, userId, {
       isItemOwner: item.creatorId === userId,
       bidderVisibility: item.auction.bidderVisibility,
+      itemBidderAnonymous: item.bidderAnonymous,
     }),
     thumbnailUrl: item.images[0]?.url ? getPublicUrl(item.images[0].url) : null,
     userHasBid: userBidItemIds.has(item.id),
@@ -689,6 +697,8 @@ export async function getItemBidsForDisplay(
   viewerId: string,
   itemCreatorId: string,
   bidderVisibility: string,
+  /** The item's deprecated `bidderAnonymous` flag. */
+  itemBidderAnonymous: boolean,
 ): Promise<BidForDisplay[]> {
   const bidsRaw = await prisma.bid.findMany({
     where: { auctionItemId: itemId },
@@ -710,76 +720,12 @@ export async function getItemBidsForDisplay(
     orderBy: { amount: "desc" },
   });
 
-  const isItemOwner = itemCreatorId === viewerId;
-
-  return bidsRaw.map((bid) => {
-    // Item owner always sees bidder names
-    if (isItemOwner) {
-      return {
-        id: bid.id,
-        amount: bid.amount,
-        normalizedAmount: bid.normalizedAmount,
-        enteredRepresentation: bid.enteredRepresentation,
-        currencyProfile: bid.currencyProfile,
-        createdAt: bid.createdAt.toISOString(),
-        isAnonymous: bid.isAnonymous,
-        user: bid.user,
-      };
-    }
-
-    // Always visible - show all bidders
-    if (bidderVisibility === "VISIBLE") {
-      return {
-        id: bid.id,
-        amount: bid.amount,
-        normalizedAmount: bid.normalizedAmount,
-        enteredRepresentation: bid.enteredRepresentation,
-        currencyProfile: bid.currencyProfile,
-        createdAt: bid.createdAt.toISOString(),
-        isAnonymous: false,
-        user: bid.user,
-      };
-    }
-
-    // Always anonymous - hide all bidders
-    if (bidderVisibility === "ANONYMOUS") {
-      return {
-        id: bid.id,
-        amount: bid.amount,
-        normalizedAmount: bid.normalizedAmount,
-        enteredRepresentation: bid.enteredRepresentation,
-        currencyProfile: bid.currencyProfile,
-        createdAt: bid.createdAt.toISOString(),
-        isAnonymous: true,
-        user: null,
-      };
-    }
-
-    // PER_BID - respect each bid's isAnonymous setting
-    if (bid.isAnonymous) {
-      return {
-        id: bid.id,
-        amount: bid.amount,
-        normalizedAmount: bid.normalizedAmount,
-        enteredRepresentation: bid.enteredRepresentation,
-        currencyProfile: bid.currencyProfile,
-        createdAt: bid.createdAt.toISOString(),
-        isAnonymous: true,
-        user: null,
-      };
-    }
-
-    return {
-      id: bid.id,
-      amount: bid.amount,
-      normalizedAmount: bid.normalizedAmount,
-      enteredRepresentation: bid.enteredRepresentation,
-      currencyProfile: bid.currencyProfile,
-      createdAt: bid.createdAt.toISOString(),
-      isAnonymous: false,
-      user: bid.user,
-    };
-  });
+  const context: BidDisplayContext = {
+    isItemOwner: itemCreatorId === viewerId,
+    bidderVisibility,
+    itemBidderAnonymous,
+  };
+  return bidsRaw.map((bid) => toBidForDisplay(bid, context));
 }
 
 /**

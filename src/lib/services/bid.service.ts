@@ -19,14 +19,6 @@ export interface CreateBidInput {
   isAnonymous?: boolean;
 }
 
-export interface BidWithUser extends Bid {
-  user: {
-    id: string;
-    name: string | null;
-    email: string;
-  };
-}
-
 export interface UserBidStats {
   totalBids: number;
   currencyTotals: Array<{
@@ -58,21 +50,6 @@ export interface UserBidItem {
 // ============================================================================
 // Query Functions
 // ============================================================================
-
-/**
- * Get all bids for an item
- */
-export async function getItemBids(itemId: string): Promise<BidWithUser[]> {
-  return prisma.bid.findMany({
-    where: { auctionItemId: itemId },
-    include: {
-      user: {
-        select: { id: true, name: true, email: true },
-      },
-    },
-    orderBy: { amount: "desc" },
-  });
-}
 
 /**
  * Get user's bid statistics for dashboard
@@ -266,6 +243,7 @@ export async function getUserBidItems(userId: string): Promise<UserBidItem[]> {
     highestBidderId: redactListedHighestBidderId(item.highestBidderId, userId, {
       isItemOwner: item.creatorId === userId,
       bidderVisibility: item.auction.bidderVisibility,
+      itemBidderAnonymous: item.bidderAnonymous,
     }),
     endDate: item.endDate?.toISOString() || null,
     createdAt: item.createdAt.toISOString(),
@@ -395,6 +373,7 @@ export async function placeBid(
     bidderName: bidder?.name || null,
     bidIsAnonymous: shouldBeAnonymous,
     bidderVisibility,
+    itemBidderAnonymous: item.bidderAnonymous,
     timestamp: bid.createdAt.toISOString(),
     highestBid: input.amount,
     newEndDate: newEndDate?.toISOString() || undefined,
