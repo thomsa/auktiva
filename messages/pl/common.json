@@ -33,7 +33,20 @@
     "copyToClipboard": "Kopiuj do schowka",
     "copied": "Skopiowano!",
     "required": "Wymagane",
-    "optional": "Opcjonalne"
+    "optional": "Opcjonalne",
+    "lot": {
+      "label": "Los {number}",
+      "tagLabel": "LOS"
+    },
+    "ladder": {
+      "bidder": "Licytujący",
+      "bidIn": "Oferta ({currency})",
+      "startingBid": "Cena wywoławcza {amount}",
+      "beFirst": "Bądź pierwszy",
+      "anonymous": "Anonimowy",
+      "you": "Ty",
+      "youAnonymous": "Ty (anonimowo)"
+    }
   },
   "nav": {
     "dashboard": "Panel",
@@ -54,6 +67,19 @@
     "howItWorks": "Jak to działa",
     "docs": "Dokumenty",
     "adminPanel": "Zarządzanie aukcjami"
+  },
+  "admin": {
+    "title": "Zarządzanie aukcjami",
+    "subtitle": "Zarządzaj przedmiotami w swoich aukcjach",
+    "selectAuction": "Wybierz aukcję",
+    "selectAuctionPlaceholder": "Wybierz aukcję...",
+    "selectAuctionPrompt": "Wybierz aukcję",
+    "selectAuctionPromptDescription": "Wybierz aukcję z listy powyżej, aby przeglądać i edytować przedmioty, którymi możesz zarządzać.",
+    "viewAuction": "Zobacz aukcję",
+    "auctionSettings": "Ustawienia",
+    "itemCount": "{count, plural, =0 {Brak przedmiotów} one {# przedmiot} few {# przedmioty} many {# przedmiotów} other {# przedmiotu}} do edycji",
+    "noEditableItems": "Brak przedmiotów do edycji",
+    "noEditableItemsDescription": "W tej aukcji nie ma przedmiotów, które możesz edytować. Właściciel musi włączyć edycję przez administratorów albo musisz być twórcą przedmiotu."
   },
   "sort": {
     "newestFirst": "Najnowsze",

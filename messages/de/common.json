@@ -33,7 +33,20 @@
     "copyToClipboard": "In Zwischenablage kopieren",
     "copied": "Kopiert!",
     "required": "Erforderlich",
-    "optional": "Optional"
+    "optional": "Optional",
+    "lot": {
+      "label": "Los {number}",
+      "tagLabel": "LOS"
+    },
+    "ladder": {
+      "bidder": "Bieter",
+      "bidIn": "Gebot ({currency})",
+      "startingBid": "Startgebot {amount}",
+      "beFirst": "Sei der Erste",
+      "anonymous": "Anonym",
+      "you": "Du",
+      "youAnonymous": "Du (anonym)"
+    }
   },
   "nav": {
     "dashboard": "Dashboard",
@@ -54,6 +67,19 @@
     "howItWorks": "Wie es funktioniert",
     "docs": "Doku",
     "adminPanel": "Auktionsverwaltung"
+  },
+  "admin": {
+    "title": "Auktionsverwaltung",
+    "subtitle": "Verwalte Artikel in deinen Auktionen",
+    "selectAuction": "Auktion auswählen",
+    "selectAuctionPlaceholder": "Auktion wählen...",
+    "selectAuctionPrompt": "Wähle eine Auktion",
+    "selectAuctionPromptDescription": "Wähle oben eine Auktion aus, um die Artikel anzuzeigen und zu bearbeiten, die du verwalten darfst.",
+    "viewAuction": "Auktion ansehen",
+    "auctionSettings": "Einstellungen",
+    "itemCount": "{count, plural, =0 {Keine Artikel} one {# Artikel} other {# Artikel}} zum Bearbeiten verfügbar",
+    "noEditableItems": "Keine bearbeitbaren Artikel",
+    "noEditableItemsDescription": "In dieser Auktion gibt es keine Artikel, die du bearbeiten kannst. Der Eigentümer muss die Bearbeitung durch Admins erlauben, oder du hast den Artikel selbst erstellt."
   },
   "sort": {
     "newestFirst": "Neueste zuerst",

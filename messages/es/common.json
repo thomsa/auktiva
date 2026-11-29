@@ -33,7 +33,20 @@
     "copyToClipboard": "Copiar al portapapeles",
     "copied": "¡Copiado!",
     "required": "Obligatorio",
-    "optional": "Opcional"
+    "optional": "Opcional",
+    "lot": {
+      "label": "Lote {number}",
+      "tagLabel": "LOTE"
+    },
+    "ladder": {
+      "bidder": "Pujador",
+      "bidIn": "Puja ({currency})",
+      "startingBid": "Puja inicial {amount}",
+      "beFirst": "Sé el primero",
+      "anonymous": "Anónimo",
+      "you": "Tú",
+      "youAnonymous": "Tú (anónimo)"
+    }
   },
   "nav": {
     "dashboard": "Panel",
@@ -54,6 +67,19 @@
     "howItWorks": "Cómo funciona",
     "docs": "Docs",
     "adminPanel": "Administración de subastas"
+  },
+  "admin": {
+    "title": "Administración de subastas",
+    "subtitle": "Gestiona los artículos de tus subastas",
+    "selectAuction": "Seleccionar subasta",
+    "selectAuctionPlaceholder": "Elige una subasta...",
+    "selectAuctionPrompt": "Selecciona una subasta",
+    "selectAuctionPromptDescription": "Elige una subasta en el menú de arriba para ver y editar los artículos que puedes gestionar.",
+    "viewAuction": "Ver subasta",
+    "auctionSettings": "Configuración",
+    "itemCount": "{count, plural, =0 {Ningún artículo disponible} one {# artículo disponible} other {# artículos disponibles}} para editar",
+    "noEditableItems": "No hay artículos editables",
+    "noEditableItemsDescription": "No hay artículos en esta subasta que puedas editar. El propietario debe permitir la edición por administradores, o debes haber creado tú el artículo."
   },
   "sort": {
     "newestFirst": "Más recientes primero",
