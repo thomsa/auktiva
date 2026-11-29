@@ -17,6 +17,7 @@ import {
 } from "./config";
 import type { EventPayloadMap, ChannelName } from "./events";
 import { Events } from "./events";
+import { assertNoErrorBody } from "./provider-response";
 
 const logger = createLogger("realtime");
 const REQUEST_TIMEOUT_MESSAGE = `Request timed out after ${REALTIME_PUBLISH_TIMEOUT_MS} ms`;
@@ -95,44 +96,6 @@ function createPusher(options: Pusher.Options): Pusher {
   } catch {
     connectionError = "Failed to initialize Pusher client";
     throw new Error(connectionError);
-  }
-}
-
-/** An error the provider reported in a response body sent with HTTP 200. */
-class ProviderBodyError extends Error {
-  constructor(readonly status: number) {
-    super(`Realtime provider answered with error code ${status}`);
-  }
-}
-
-/**
- * Soketi 1.6.1 writes its CORS headers before checking the request signature,
- * so a rejected request still arrives as HTTP 200, with `{ error, code: 401 }`
- * in the body. Treat such a body as the error it reports.
- */
-async function assertNoErrorBody(response: unknown): Promise<void> {
-  if (
-    typeof response !== "object" ||
-    response === null ||
-    !("text" in response) ||
-    typeof response.text !== "function"
-  ) {
-    return;
-  }
-
-  let code: unknown;
-  try {
-    const body: unknown = JSON.parse(await response.text());
-    code =
-      typeof body === "object" && body !== null && "code" in body
-        ? body.code
-        : undefined;
-  } catch {
-    return;
-  }
-
-  if (typeof code === "number" && code >= 400) {
-    throw new ProviderBodyError(code);
   }
 }
 
