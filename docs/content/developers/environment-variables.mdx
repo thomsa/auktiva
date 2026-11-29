@@ -207,7 +207,7 @@ Use the `soketi` driver with any self-hosted Pusher-compatible server, such as S
 | `SOKETI_PORT`                 | No       | Optional server-side publish port         | `6001`                 |
 | `SOKETI_USE_TLS`              | No       | Optional server-side HTTPS publish toggle | `false`                |
 
-Server-side publishes use the `SOKETI_*` endpoint overrides first, then the matching `NEXT_PUBLIC_SOKETI_*` values. The defaults are `127.0.0.1`, port `6001`, and no TLS. The public hostname must be reachable by browsers. Rebuild the app after changing any `NEXT_PUBLIC_*` values.
+Server-side publishes use the `SOKETI_*` endpoint overrides first, then the matching `NEXT_PUBLIC_SOKETI_*` values. The defaults are `127.0.0.1`, port `6001`, and no TLS. The public hostname must be reachable by browsers. Rebuild the app after changing any `NEXT_PUBLIC_*` values. For Docker, pass them as build arguments. See [Build-time variables](/developers/deployment#build-time-variables).
 
 #### Vercel with a self-hosted realtime server
 

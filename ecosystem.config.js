@@ -36,7 +36,7 @@ module.exports = {
     //   interpreter: "/path/to/node18/bin/node",
     //   env: {
     //     SOKETI_DEFAULT_APP_ID: process.env.SOKETI_APP_ID,
-    //     SOKETI_DEFAULT_APP_KEY: process.env.SOKETI_APP_KEY,
+    //     SOKETI_DEFAULT_APP_KEY: process.env.NEXT_PUBLIC_SOKETI_APP_KEY,
     //     SOKETI_DEFAULT_APP_SECRET: process.env.SOKETI_APP_SECRET,
     //     SOKETI_PORT: process.env.SOKETI_PORT || "6001",
     //   },

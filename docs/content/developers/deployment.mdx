@@ -38,7 +38,7 @@ cp .env.example .env
 
 # Generate secrets
 AUTH_SECRET=$(openssl rand -base64 32)
-SOKETI_APP_KEY=$(openssl rand -hex 16)
+NEXT_PUBLIC_SOKETI_APP_KEY=$(openssl rand -hex 16)
 SOKETI_APP_SECRET=$(openssl rand -hex 32)
 
 # Edit .env with your settings
@@ -63,11 +63,23 @@ SOKETI_APP_SECRET="your-generated-secret"
 NEXT_PUBLIC_SOKETI_HOST="auctions.yourdomain.com"
 ```
 
+Browsers connect to `NEXT_PUBLIC_SOKETI_HOST` on port `6001` by default. For an HTTPS site, put a TLS proxy in front of the `soketi` service and set `NEXT_PUBLIC_SOKETI_PORT="443"` and `NEXT_PUBLIC_SOKETI_USE_TLS="true"`. The app always publishes to the `soketi` service inside the Compose network.
+
+### Build-Time Variables
+
+Next.js builds `NEXT_PUBLIC_*` values into the image. The browser realtime connection and the CSP `connect-src` are fixed when the image is built, so the runtime `environment:` cannot change them. Rebuild the image after changing any of these values:
+
+- `NEXT_PUBLIC_REALTIME_DRIVER` (defaults to `disabled`)
+- `NEXT_PUBLIC_SOKETI_APP_KEY`, `NEXT_PUBLIC_SOKETI_HOST`, `NEXT_PUBLIC_SOKETI_PORT`, `NEXT_PUBLIC_SOKETI_USE_TLS`
+- `NEXT_PUBLIC_PUSHER_KEY`, `NEXT_PUBLIC_PUSHER_CLUSTER`
+
+Docker Compose passes them as build arguments from the `.env` file next to `docker-compose.yml`. Secrets such as `SOKETI_APP_SECRET` stay runtime-only. The Docker image does not build in `NEXT_PUBLIC_APP_URL` or `NEXT_PUBLIC_RECAPTCHA_SITE_KEY`, because `.env` is not part of the build context. The server reads them at runtime, so after changing them in Docker, recreate the container with `docker compose up -d` (no rebuild). `docker compose restart` keeps the old environment. For PM2 and other `npm run build` deployments, `.env` is read at build time, so rebuild after changing any `NEXT_PUBLIC_*` value.
+
 ### Start with Docker Compose
 
 ```bash
 # Build and start all services
-docker compose up -d
+docker compose up -d --build
 
 # View logs
 docker compose logs -f
@@ -76,7 +88,7 @@ docker compose logs -f
 docker compose down
 ```
 
-This starts:
+Run `docker compose up -d --build` again after changing a `NEXT_PUBLIC_*` value. This starts:
 
 - **auktiva** - The main application on port 3000
 - **soketi** - WebSocket server for realtime features on port 6001
@@ -94,8 +106,17 @@ Docker volumes are used to persist data:
 If you prefer to build the image manually:
 
 ```bash
-# Build the image
+# Build the image (realtime disabled)
 docker build -t auktiva .
+
+# Or build with realtime. Pass public values only, never secrets.
+docker build \
+  --build-arg NEXT_PUBLIC_REALTIME_DRIVER=soketi \
+  --build-arg NEXT_PUBLIC_SOKETI_APP_KEY="your-app-key" \
+  --build-arg NEXT_PUBLIC_SOKETI_HOST=push.yourdomain.com \
+  --build-arg NEXT_PUBLIC_SOKETI_PORT=443 \
+  --build-arg NEXT_PUBLIC_SOKETI_USE_TLS=true \
+  -t auktiva .
 
 # Run the container
 docker run -d \
@@ -108,6 +129,8 @@ docker run -d \
   -v auktiva-uploads:/app/public/uploads \
   auktiva
 ```
+
+With realtime, also pass the same `NEXT_PUBLIC_*` values and the server-only `SOKETI_APP_SECRET`, `SOKETI_HOST`, `SOKETI_PORT`, and `SOKETI_USE_TLS` with `-e` at runtime.
 
 ## VPS Deployment (PM2)
 

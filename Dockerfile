@@ -32,6 +32,26 @@ COPY . .
 # Generate Prisma client
 RUN npx prisma generate
 
+# Public realtime settings. Next.js builds NEXT_PUBLIC_* values into the app
+# and evaluates the CSP connect-src during the build, so runtime environment
+# values cannot change them. Pass them with --build-arg (docker compose passes
+# them from .env) and rebuild after changing them. The defaults keep realtime
+# disabled. Never pass secrets as build arguments.
+ARG NEXT_PUBLIC_REALTIME_DRIVER=disabled
+ARG NEXT_PUBLIC_SOKETI_APP_KEY=""
+ARG NEXT_PUBLIC_SOKETI_HOST=""
+ARG NEXT_PUBLIC_SOKETI_PORT=""
+ARG NEXT_PUBLIC_SOKETI_USE_TLS=""
+ARG NEXT_PUBLIC_PUSHER_KEY=""
+ARG NEXT_PUBLIC_PUSHER_CLUSTER=""
+ENV NEXT_PUBLIC_REALTIME_DRIVER=$NEXT_PUBLIC_REALTIME_DRIVER \
+    NEXT_PUBLIC_SOKETI_APP_KEY=$NEXT_PUBLIC_SOKETI_APP_KEY \
+    NEXT_PUBLIC_SOKETI_HOST=$NEXT_PUBLIC_SOKETI_HOST \
+    NEXT_PUBLIC_SOKETI_PORT=$NEXT_PUBLIC_SOKETI_PORT \
+    NEXT_PUBLIC_SOKETI_USE_TLS=$NEXT_PUBLIC_SOKETI_USE_TLS \
+    NEXT_PUBLIC_PUSHER_KEY=$NEXT_PUBLIC_PUSHER_KEY \
+    NEXT_PUBLIC_PUSHER_CLUSTER=$NEXT_PUBLIC_PUSHER_CLUSTER
+
 # Build the application
 # Disable telemetry during build
 ENV NEXT_TELEMETRY_DISABLED=1

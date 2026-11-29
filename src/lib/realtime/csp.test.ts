@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { buildConnectSrc } from "./csp";
+import { buildConnectSrc, toCspHost } from "./csp";
 
 const previousConnectSrc =
   "connect-src 'self' https://www.google.com https: ws://127.0.0.1:* wss://127.0.0.1:* ws://localhost:* wss://localhost:* wss://*.pusher.com";
@@ -77,4 +77,13 @@ test("normalizes internationalized host names to ASCII for CSP", () => {
     }),
     `${previousConnectSrc} ws://xn--bcher-kva.example.org:6001`,
   );
+});
+
+test("the shared host check returns the ASCII host connect-src uses", () => {
+  assert.equal(toCspHost(" bücher.example.org "), "xn--bcher-kva.example.org");
+  assert.equal(toCspHost("192.168.1.50"), "192.168.1.50");
+  assert.equal(toCspHost("push.example.test."), "push.example.test.");
+  for (const host of [undefined, "", "a_b.test", "*.example.test", "a;b"]) {
+    assert.equal(toCspHost(host), undefined);
+  }
 });
