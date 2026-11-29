@@ -3,6 +3,7 @@ import { queueOutbidEmail } from "@/lib/email/service";
 import * as notificationService from "./notification.service";
 import { publish, Events, Channels } from "@/lib/realtime";
 import { runInBackground } from "@/lib/realtime/background";
+import { publishToItem } from "./realtime-channel.service";
 import { buildBidNewEvent } from "@/lib/realtime/bid-event";
 import { redactListedHighestBidderId } from "@/lib/bidder-visibility";
 import type { BidOutbidEvent } from "@/lib/realtime/events";
@@ -321,7 +322,6 @@ export async function placeBid(
             id: true,
             name: true,
             bidderVisibility: true,
-            channelKey: true,
           },
         },
       },
@@ -406,12 +406,7 @@ export async function placeBid(
     newEndDate: newEndDate?.toISOString() || undefined,
   });
   runInBackground(
-    () =>
-      publish(
-        Channels.item(itemId, item.auction.channelKey),
-        Events.BID_NEW,
-        bidEvent,
-      ),
+    () => publishToItem(item.auction.id, itemId, Events.BID_NEW, bidEvent),
     "bid:new publish",
   );
 

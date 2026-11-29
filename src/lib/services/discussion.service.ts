@@ -1,7 +1,8 @@
 import { prisma } from "@/lib/prisma";
 import type { AuctionMember } from "@/generated/prisma/client";
-import { publish, Events, Channels } from "@/lib/realtime";
+import { Events } from "@/lib/realtime";
 import { runInBackground } from "@/lib/realtime/background";
+import { publishToItem } from "./realtime-channel.service";
 import type {
   DiscussionNewEvent,
   DiscussionDeletedEvent,
@@ -170,12 +171,7 @@ export async function createDiscussion(
           image: true,
         },
       },
-      auctionItem: {
-        select: {
-          auctionId: true,
-          auction: { select: { channelKey: true } },
-        },
-      },
+      auctionItem: { select: { auctionId: true } },
     },
   });
 
@@ -192,8 +188,9 @@ export async function createDiscussion(
   };
   runInBackground(
     () =>
-      publish(
-        Channels.item(itemId, discussion.auctionItem.auction.channelKey),
+      publishToItem(
+        discussion.auctionItem.auctionId,
+        itemId,
         Events.DISCUSSION_NEW,
         discussionEvent,
       ),
@@ -256,7 +253,7 @@ export async function deleteDiscussion(discussionId: string): Promise<void> {
     where: { id: discussionId },
     select: {
       auctionItemId: true,
-      auctionItem: { select: { auction: { select: { channelKey: true } } } },
+      auctionItem: { select: { auctionId: true } },
     },
   });
 
@@ -272,11 +269,9 @@ export async function deleteDiscussion(discussionId: string): Promise<void> {
     };
     runInBackground(
       () =>
-        publish(
-          Channels.item(
-            discussion.auctionItemId,
-            discussion.auctionItem.auction.channelKey,
-          ),
+        publishToItem(
+          discussion.auctionItem.auctionId,
+          discussion.auctionItemId,
           Events.DISCUSSION_DELETED,
           deleteEvent,
         ),

@@ -25,6 +25,7 @@ type Services = {
   users: typeof import("@/lib/services/user.service");
   bids: typeof import("@/lib/services/bid.service");
   discussions: typeof import("@/lib/services/discussion.service");
+  reopen: typeof import("@/lib/services/auction-reopen.service");
   channelAuth: typeof import("@/lib/realtime/channel-auth");
 };
 let services: Services;
@@ -105,6 +106,7 @@ before(async () => {
     users: await import("@/lib/services/user.service"),
     bids: await import("@/lib/services/bid.service"),
     discussions: await import("@/lib/services/discussion.service"),
+    reopen: await import("@/lib/services/auction-reopen.service"),
     channelAuth: await import("@/lib/realtime/channel-auth"),
   };
   await applyMigrations(prisma);
@@ -367,4 +369,120 @@ test("the realtime-channels endpoint gives members the current key and refuses o
   // alice was removed and bob left in the tests above.
   assert.equal((await getRealtimeChannels("a1", "alice")).status, 403);
   assert.equal((await getRealtimeChannels("a1", "bob")).status, 403);
+});
+
+/**
+ * Install a SQLite trigger that gives a1 a new channel key on `event`, as if
+ * a removal committed after the service had read the item and its auction
+ * but before its publish ran.
+ */
+async function rotateA1On(name: string, event: string) {
+  await services.prisma.$executeRawUnsafe(
+    `CREATE TRIGGER ${name} AFTER ${event} BEGIN
+       UPDATE auctions SET channelKey = lower(hex(randomblob(16)))
+       WHERE id = 'a1';
+     END`,
+  );
+}
+
+async function dropTrigger(name: string) {
+  await services.prisma.$executeRawUnsafe(`DROP TRIGGER IF EXISTS ${name}`);
+}
+
+function channelsOf(event: string): string[] {
+  return triggers
+    .filter((trigger) => trigger.name === event)
+    .flatMap((trigger) => trigger.channels);
+}
+
+test("bid, discussion and reopen publishes use the key current at publish time", async () => {
+  const triggerNames = [
+    "rotate_on_bid",
+    "rotate_on_discussion",
+    "rotate_on_discussion_delete",
+    "rotate_on_reopen",
+  ];
+  await rotateA1On("rotate_on_bid", "INSERT ON bids");
+  await rotateA1On("rotate_on_discussion", "INSERT ON item_discussions");
+  await rotateA1On("rotate_on_discussion_delete", "DELETE ON item_discussions");
+  await rotateA1On(
+    "rotate_on_reopen",
+    "UPDATE OF endDate ON auction_items WHEN NEW.endDate IS NULL",
+  );
+  try {
+    // A bid: the key changes as the bid row is written, after placeBid
+    // loaded the item and its auction.
+    let before = await keyOf("a1");
+    await services.bids.placeBid("item1", "carol", { amount: 10 }, "VISIBLE");
+    let current = await keyOf("a1");
+    assert.notEqual(current, before);
+    await waitFor(() => channelsOf("bid:new").length > 0, "bid:new");
+    assert.deepEqual(channelsOf("bid:new"), [`private-item-item1-${current}`]);
+
+    // A new discussion, then its deletion.
+    before = current;
+    const discussion = await services.discussions.createDiscussion(
+      "item1",
+      "carol",
+      { content: "Is the lid included?" },
+    );
+    current = await keyOf("a1");
+    assert.notEqual(current, before);
+    await waitFor(
+      () => channelsOf("discussion:new").length > 0,
+      "discussion:new",
+    );
+    assert.deepEqual(channelsOf("discussion:new"), [
+      `private-item-item1-${current}`,
+    ]);
+
+    before = current;
+    await services.discussions.deleteDiscussion(discussion.id);
+    current = await keyOf("a1");
+    assert.notEqual(current, before);
+    await waitFor(
+      () => channelsOf("discussion:deleted").length > 0,
+      "discussion:deleted",
+    );
+    assert.deepEqual(channelsOf("discussion:deleted"), [
+      `private-item-item1-${current}`,
+    ]);
+
+    // Reopening a closed item: the transition loads the auction, then the
+    // key changes as the item's end date is cleared.
+    await services.prisma.auctionItem.create({
+      data: {
+        id: "item-closed",
+        auctionId: "a1",
+        name: "Jug",
+        currencyCode: "EUR",
+        creatorId: "owner",
+        isPublished: true,
+        startingBid: 1,
+        endDate: new Date(Date.now() - 60_000),
+      },
+    });
+    before = await keyOf("a1");
+    const result = await services.reopen.reopenBidding({
+      auctionId: "a1",
+      actorId: "owner",
+      endDate: new Date(Date.now() + 86_400_000),
+      itemIds: ["item-closed"],
+    });
+    assert.equal(result.reopenedCount, 1);
+    current = await keyOf("a1");
+    assert.notEqual(current, before);
+    assert.deepEqual(
+      triggers
+        .filter(
+          (trigger) =>
+            trigger.name === "item:updated" &&
+            (trigger.data as { itemId?: string }).itemId === "item-closed",
+        )
+        .flatMap((trigger) => trigger.channels),
+      [`private-item-item-closed-${current}`],
+    );
+  } finally {
+    for (const name of triggerNames) await dropTrigger(name);
+  }
 });

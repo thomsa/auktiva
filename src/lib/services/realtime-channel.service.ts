@@ -75,6 +75,25 @@ export async function publishToAuction<E extends keyof EventPayloadMap>(
 }
 
 /**
+ * Publish to an item's channel under its auction's current key, read at
+ * publish time, so a removal that commits after the caller loaded the item
+ * never gets one last event on the old channel name. Does nothing, without
+ * the read, when realtime is off, and nothing for an auction that no longer
+ * exists.
+ */
+export async function publishToItem<E extends keyof EventPayloadMap>(
+  auctionId: string,
+  itemId: string,
+  event: E,
+  data: EventPayloadMap[E],
+): Promise<void> {
+  if (!isRealtimeEnabled()) return;
+  const channelKey = await getAuctionChannelKey(auctionId);
+  if (!channelKey) return;
+  await publish(Channels.item(itemId, channelKey), event, data);
+}
+
+/**
  * After a rotation commits, send `channels:rotated` to every remaining member
  * of each auction on their own user channel, so their open pages fetch the
  * new key and subscribe again. Runs in the background and never throws;
