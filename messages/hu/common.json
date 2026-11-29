@@ -33,7 +33,20 @@
     "copyToClipboard": "Másolás vágólapra",
     "copied": "Másolva!",
     "required": "Kötelező",
-    "optional": "Opcionális"
+    "optional": "Opcionális",
+    "lot": {
+      "label": "{number}. tétel",
+      "tagLabel": "TÉTEL"
+    },
+    "ladder": {
+      "bidder": "Licitáló",
+      "bidIn": "Licit ({currency})",
+      "startingBid": "Kikiáltási ár: {amount}",
+      "beFirst": "Légy az első",
+      "anonymous": "Anonim",
+      "you": "Te",
+      "youAnonymous": "Te (anonim)"
+    }
   },
   "nav": {
     "dashboard": "Irányítópult",
@@ -54,6 +67,19 @@
     "howItWorks": "Hogyan működik",
     "docs": "Dokumentáció",
     "adminPanel": "Aukciókezelés"
+  },
+  "admin": {
+    "title": "Aukciókezelés",
+    "subtitle": "Kezeld az aukcióid tételeit",
+    "selectAuction": "Aukció kiválasztása",
+    "selectAuctionPlaceholder": "Válassz aukciót...",
+    "selectAuctionPrompt": "Válassz egy aukciót",
+    "selectAuctionPromptDescription": "Válassz egy aukciót a fenti listából, hogy megtekintsd és szerkeszd azokat a tételeket, amelyek kezelésére jogosult vagy.",
+    "viewAuction": "Aukció megtekintése",
+    "auctionSettings": "Beállítások",
+    "itemCount": "{count, plural, =0 {Nincs szerkeszthető tétel} one {# szerkeszthető tétel} other {# szerkeszthető tétel}}",
+    "noEditableItems": "Nincs szerkeszthető tétel",
+    "noEditableItemsDescription": "Ebben az aukcióban nincs olyan tétel, amelyet szerkeszthetnél. A tulajdonosnak engedélyeznie kell az adminisztrátori szerkesztést, vagy neked kell a tétel létrehozójának lenned."
   },
   "sort": {
     "newestFirst": "Legújabb elöl",

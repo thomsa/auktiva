@@ -121,6 +121,9 @@
       "success": "Beállítások sikeresen mentve",
       "deleteSuccess": "Aukció sikeresen törölve",
       "endedSuccess": "Aukció sikeresen lezárva",
+      "adminEditingDefaults": "Adminisztrátori szerkesztés alapértelmezése",
+      "defaultItemsEditableByAdmin": "Az adminisztrátorok alapértelmezetten szerkeszthetik az új tételeket",
+      "defaultItemsEditableByAdminDescription": "Ha be van kapcsolva, az aukcióban létrehozott új tételeknél alapértelmezetten engedélyezett az adminisztrátori szerkesztés. A tulajdonosok ezt kikapcsolhatják.",
       "antiSnipeDefaults": "Licitvédelem alapértelmezések",
       "antiSnipeDefaultsDescription": "Állítsd be az alapértelmezett licitvédelmet az új tételekhez ebben az aukcióban. A tétel tulajdonosok tételenként felülírhatják.",
       "defaultAntiSnipe": "Licitvédelem engedélyezése új tételeknél alapértelmezésként",
@@ -332,6 +335,23 @@
       "noItemsYet": "Még nincs tétel",
       "biddingLabel": "Licitálás",
       "deadlinePassedShort": "Határidő lejárt"
+    },
+    "tally": {
+      "status": "Állapot",
+      "timeLeft": "Hátralévő idő",
+      "bids": "Licitek",
+      "itemsWithBidsLabel": "Licitált tételek",
+      "itemsWithBids": "{count} / {total}"
+    },
+    "live": {
+      "connected": "Élő licitek",
+      "connecting": "Csatlakozás…",
+      "paused": "Élő licitek szünetelnek · frissítés pár másodpercenként"
+    },
+    "yourBids": {
+      "label": "Licitjeid:",
+      "winning": "{count, plural, one {# nyerő} other {# nyerő}}",
+      "outbid": "{count, plural, one {# túllicitált} other {# túllicitált}}"
     }
   }
 }

@@ -121,6 +121,9 @@
       "success": "Configuración guardada con éxito",
       "deleteSuccess": "Subasta eliminada con éxito",
       "endedSuccess": "Subasta finalizada con éxito",
+      "adminEditingDefaults": "Edición por administradores predeterminada",
+      "defaultItemsEditableByAdmin": "Permitir por defecto que los administradores editen los artículos nuevos",
+      "defaultItemsEditableByAdminDescription": "Si está activado, los artículos nuevos de esta subasta tendrán la edición por administradores activada por defecto. Los propietarios pueden desactivarla.",
       "antiSnipeDefaults": "Protección contra pujas de último momento",
       "antiSnipeDefaultsDescription": "Establece la protección predeterminada contra pujas de último momento para nuevos artículos en esta subasta. Los propietarios de artículos pueden cambiarlo individualmente.",
       "defaultAntiSnipe": "Activar protección por defecto para nuevos artículos",
@@ -332,6 +335,23 @@
       "noItemsYet": "Aún no hay artículos",
       "biddingLabel": "Pujas abiertas",
       "deadlinePassedShort": "Plazo vencido"
+    },
+    "tally": {
+      "status": "Estado",
+      "timeLeft": "Tiempo restante",
+      "bids": "Pujas",
+      "itemsWithBidsLabel": "Artículos con pujas",
+      "itemsWithBids": "{count} de {total}"
+    },
+    "live": {
+      "connected": "Pujas en vivo",
+      "connecting": "Conectando…",
+      "paused": "Pujas en vivo en pausa · se actualiza cada pocos segundos"
+    },
+    "yourBids": {
+      "label": "Tus pujas:",
+      "winning": "{count, plural, one {# ganando} other {# ganando}}",
+      "outbid": "{count, plural, one {# superada} other {# superadas}}"
     }
   }
 }

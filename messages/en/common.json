@@ -33,7 +33,20 @@
     "copyToClipboard": "Copy to clipboard",
     "copied": "Copied!",
     "required": "Required",
-    "optional": "Optional"
+    "optional": "Optional",
+    "lot": {
+      "label": "Lot {number}",
+      "tagLabel": "LOT"
+    },
+    "ladder": {
+      "bidder": "Bidder",
+      "bidIn": "Bid ({currency})",
+      "startingBid": "Starting bid {amount}",
+      "beFirst": "Be the first",
+      "anonymous": "Anonymous",
+      "you": "You",
+      "youAnonymous": "You (anonymous)"
+    }
   },
   "nav": {
     "dashboard": "Dashboard",

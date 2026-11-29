@@ -121,6 +121,9 @@
       "success": "Ustawienia zapisane pomyślnie",
       "deleteSuccess": "Aukcja usunięta pomyślnie",
       "endedSuccess": "Aukcja zakończona pomyślnie",
+      "adminEditingDefaults": "Domyślna edycja przez administratorów",
+      "defaultItemsEditableByAdmin": "Domyślnie pozwalaj administratorom edytować nowe przedmioty",
+      "defaultItemsEditableByAdminDescription": "Po włączeniu nowe przedmioty w tej aukcji będą miały domyślnie włączoną edycję przez administratorów. Właściciele nadal mogą ją wyłączyć.",
       "antiSnipeDefaults": "Domyślna ochrona przed snipingiem",
       "antiSnipeDefaultsDescription": "Ustaw domyślną ochronę przed snipingiem dla nowych przedmiotów w tej aukcji. Właściciele przedmiotów mogą to zmienić indywidualnie.",
       "defaultAntiSnipe": "Włącz ochronę przed snipingiem domyślnie dla nowych przedmiotów",
@@ -332,6 +335,23 @@
       "noItemsYet": "Brak przedmiotów",
       "biddingLabel": "Licytacja",
       "deadlinePassedShort": "Termin minął"
+    },
+    "tally": {
+      "status": "Stan",
+      "timeLeft": "Pozostały czas",
+      "bids": "Oferty",
+      "itemsWithBidsLabel": "Przedmioty z ofertami",
+      "itemsWithBids": "{count} z {total}"
+    },
+    "live": {
+      "connected": "Oferty na żywo",
+      "connecting": "Łączenie…",
+      "paused": "Oferty na żywo wstrzymane · odświeżanie co kilka sekund"
+    },
+    "yourBids": {
+      "label": "Twoje oferty:",
+      "winning": "{count, plural, one {# wygrywająca} few {# wygrywające} many {# wygrywających} other {# wygrywającej}}",
+      "outbid": "{count, plural, one {# przebita} few {# przebite} many {# przebitych} other {# przebitej}}"
     }
   }
 }

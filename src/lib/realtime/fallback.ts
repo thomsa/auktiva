@@ -23,3 +23,24 @@ export function resolveRealtimeSWRConfig({
     revalidateIfStale: isEnabled && !isConnected,
   };
 }
+
+export const AUCTION_LIVE_REFRESH_INTERVAL = 30000;
+
+export function resolveAuctionPageRefresh(
+  {
+    isEnabled,
+    isConnected,
+    isHidden = false,
+  }: { isEnabled: boolean; isConnected: boolean; isHidden?: boolean },
+  baseInterval: number,
+): RealtimeSWRConfig {
+  const live = isEnabled && isConnected;
+  const config = resolveRealtimeSWRConfig({
+    isEnabled,
+    isConnected,
+    baseInterval,
+  });
+  const interval = live ? AUCTION_LIVE_REFRESH_INTERVAL : baseInterval;
+
+  return { ...config, refreshInterval: isHidden ? 0 : interval };
+}

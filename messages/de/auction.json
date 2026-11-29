@@ -121,6 +121,9 @@
       "success": "Einstellungen erfolgreich gespeichert",
       "deleteSuccess": "Auktion erfolgreich gelöscht",
       "endedSuccess": "Auktion erfolgreich beendet",
+      "adminEditingDefaults": "Standard für Admin-Bearbeitung",
+      "defaultItemsEditableByAdmin": "Admins dürfen neue Artikel standardmäßig bearbeiten",
+      "defaultItemsEditableByAdminDescription": "Wenn aktiviert, ist die Admin-Bearbeitung für neue Artikel in dieser Auktion standardmäßig eingeschaltet. Eigentümer können sie weiterhin abschalten.",
       "antiSnipeDefaults": "Gebotsschutz-Standardwerte",
       "antiSnipeDefaultsDescription": "Lege Standard-Gebotsschutz für neue Artikel in dieser Auktion fest. Artikelbesitzer können dies pro Artikel ändern.",
       "defaultAntiSnipe": "Gebotsschutz für neue Artikel standardmäßig aktivieren",
@@ -332,6 +335,23 @@
       "noItemsYet": "Noch keine Artikel",
       "biddingLabel": "Bieten",
       "deadlinePassedShort": "Frist abgelaufen"
+    },
+    "tally": {
+      "status": "Status",
+      "timeLeft": "Restzeit",
+      "bids": "Gebote",
+      "itemsWithBidsLabel": "Artikel mit Geboten",
+      "itemsWithBids": "{count} von {total}"
+    },
+    "live": {
+      "connected": "Live-Gebote",
+      "connecting": "Verbinde…",
+      "paused": "Live-Gebote pausiert · Aktualisierung alle paar Sekunden"
+    },
+    "yourBids": {
+      "label": "Deine Gebote:",
+      "winning": "{count, plural, one {# führend} other {# führend}}",
+      "outbid": "{count, plural, one {# überboten} other {# überboten}}"
     }
   }
 }

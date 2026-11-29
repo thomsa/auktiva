@@ -335,6 +335,23 @@
       "noItemsYet": "No items yet",
       "biddingLabel": "Bidding",
       "deadlinePassedShort": "Deadline passed"
+    },
+    "tally": {
+      "status": "Status",
+      "timeLeft": "Time left",
+      "bids": "Bids",
+      "itemsWithBidsLabel": "Items with bids",
+      "itemsWithBids": "{count} of {total}"
+    },
+    "live": {
+      "connected": "Live bids",
+      "connecting": "Connecting…",
+      "paused": "Live bids paused · updating every few seconds"
+    },
+    "yourBids": {
+      "label": "Your bids:",
+      "winning": "{count, plural, one {# winning} other {# winning}}",
+      "outbid": "{count, plural, one {# outbid} other {# outbid}}"
     }
   }
 }
