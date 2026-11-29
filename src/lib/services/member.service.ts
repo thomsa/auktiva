@@ -1,6 +1,11 @@
 import { prisma } from "@/lib/prisma";
 import type { AuctionMember } from "@/generated/prisma/client";
-import { publish, Events, Channels } from "@/lib/realtime";
+import {
+  publish,
+  Events,
+  Channels,
+  terminateUserConnections,
+} from "@/lib/realtime";
 import * as notificationService from "./notification.service";
 
 // ============================================================================
@@ -145,6 +150,10 @@ export async function removeMember(memberId: string): Promise<void> {
     member.userId,
   );
 
+  // Close the removed user's open sockets so they stop receiving this
+  // auction's events. Never throws.
+  await terminateUserConnections(member.userId);
+
   // Publish realtime events and notify restored bidders (fire-and-forget)
   publishBidUpdatesAndNotify(member.auctionId, affectedItems);
 }
@@ -257,6 +266,10 @@ export async function leaveAuction(
     userId,
     true, // enforce preflight checks inside the transaction
   );
+
+  // Close the user's open sockets so they stop receiving this auction's
+  // events; their pages reconnect without it. Never throws.
+  await terminateUserConnections(userId);
 
   // Publish realtime events and notify restored bidders (fire-and-forget)
   publishBidUpdatesAndNotify(auctionId, affectedItems);

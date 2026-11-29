@@ -19,7 +19,10 @@ import type { EventPayloadMap, ChannelName } from "./events";
 import { Events } from "./events";
 
 const logger = createLogger("realtime");
-const PUBLISH_TIMEOUT_MESSAGE = `Publish timed out after ${REALTIME_PUBLISH_TIMEOUT_MS} ms`;
+const REQUEST_TIMEOUT_MESSAGE = `Request timed out after ${REALTIME_PUBLISH_TIMEOUT_MS} ms`;
+
+/** User ids Pusher accepts in user authentication and the users API. */
+const PUSHER_USER_ID = /^[A-Za-z0-9_\-=@,.;]{1,200}$/;
 
 // Debug logging - enabled via REALTIME_DEBUG=true
 const DEBUG =
@@ -32,7 +35,7 @@ function log(message: string, data?: unknown) {
   }
 }
 
-function logPublishError(message: string, error: unknown) {
+function logRequestError(message: string, error: unknown) {
   // SDK errors can include signed URLs or arbitrary provider response bodies.
   const status =
     typeof error === "object" &&
@@ -51,9 +54,9 @@ function logPublishError(message: string, error: unknown) {
     logger.error({ status }, message);
   } else if (
     error instanceof Error &&
-    error.message === PUBLISH_TIMEOUT_MESSAGE
+    error.message === REQUEST_TIMEOUT_MESSAGE
   ) {
-    logger.error(`${message}. ${PUBLISH_TIMEOUT_MESSAGE}.`);
+    logger.error(`${message}. ${REQUEST_TIMEOUT_MESSAGE}.`);
   } else {
     logger.error(`${message}. Realtime request failed.`);
   }
@@ -95,29 +98,41 @@ function createPusher(options: Pusher.Options): Pusher {
   }
 }
 
+/**
+ * Run one REST call against the realtime provider within the publish timeout.
+ */
+async function withRequestDeadline<T>(
+  options: Pusher.Options,
+  request: (pusher: Pusher) => Promise<T>,
+): Promise<T> {
+  // The SDK clears its timeout at response headers, before reading error bodies.
+  // Give each request its own agent so cancellation only closes its sockets.
+  const agent = options.useTLS ? new HttpsAgent() : new HttpAgent();
+  let timeout: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<never>((_, reject) => {
+    timeout = setTimeout(
+      () => reject(new Error(REQUEST_TIMEOUT_MESSAGE)),
+      REALTIME_PUBLISH_TIMEOUT_MS,
+    );
+  });
+  try {
+    const pusher = createPusher({ ...options, agent });
+    return await Promise.race([deadline, request(pusher)]);
+  } finally {
+    clearTimeout(timeout);
+    agent.destroy();
+  }
+}
+
 async function trigger<E extends keyof EventPayloadMap>(
   options: Pusher.Options,
   channels: ChannelName | ChannelName[],
   event: E,
   data: EventPayloadMap[E],
 ): Promise<void> {
-  // The SDK clears its timeout at response headers, before reading error bodies.
-  // Give each publish its own agent so cancellation only closes its sockets.
-  const agent = options.useTLS ? new HttpsAgent() : new HttpAgent();
-  let timeout: ReturnType<typeof setTimeout> | undefined;
-  const deadline = new Promise<never>((_, reject) => {
-    timeout = setTimeout(
-      () => reject(new Error(PUBLISH_TIMEOUT_MESSAGE)),
-      REALTIME_PUBLISH_TIMEOUT_MS,
-    );
-  });
-  try {
-    const pusher = createPusher({ ...options, agent });
-    await Promise.race([deadline, pusher.trigger(channels, event, data)]);
-  } finally {
-    clearTimeout(timeout);
-    agent.destroy();
-  }
+  await withRequestDeadline(options, (pusher) =>
+    pusher.trigger(channels, event, data),
+  );
 }
 
 /**
@@ -148,7 +163,7 @@ export async function publish<E extends keyof EventPayloadMap>(
     log(`Published successfully: ${event} → ${channel}`);
   } catch (error) {
     // Log error but don't throw - realtime failures shouldn't break the app
-    logPublishError(`Failed to publish ${event} to ${channel}`, error);
+    logRequestError(`Failed to publish ${event} to ${channel}`, error);
   }
 }
 
@@ -178,7 +193,7 @@ export async function publishToMany<E extends keyof EventPayloadMap>(
     }
     log(`Published successfully to ${channels.length} channels: ${event}`);
   } catch (error) {
-    logPublishError(`Failed to publish event ${event}`, error);
+    logRequestError(`Failed to publish event ${event}`, error);
   }
 }
 
@@ -205,6 +220,69 @@ export function authenticateChannel(
   } catch {
     logger.error("Channel authentication failed");
     return null;
+  }
+}
+
+/**
+ * Sign a Pusher user authentication (`pusher:signin`) for a socket.
+ *
+ * Only the user id goes into the signed user data, so the realtime server
+ * never receives the user's name or e-mail.
+ *
+ * @returns The `{ auth, user_data }` response, or null when realtime is not
+ * configured or the inputs are rejected.
+ */
+export function authenticateUser(
+  socketId: string,
+  userId: string,
+): Pusher.UserAuthResponse | null {
+  const options = getPusherOptions();
+
+  if (!options || !PUSHER_USER_ID.test(userId)) {
+    return null;
+  }
+
+  try {
+    channelSigner ??= createPusher(options);
+    return channelSigner.authenticateUser(socketId, { id: userId });
+  } catch {
+    logger.error("User authentication failed");
+    return null;
+  }
+}
+
+/**
+ * Close every realtime connection a signed-in user holds, so the next
+ * subscriptions go through channel authorization again.
+ *
+ * Bounded by the publish timeout. It never throws, and it does nothing when
+ * realtime is not configured.
+ */
+export async function terminateUserConnections(userId: string): Promise<void> {
+  const options = getPusherOptions();
+
+  if (!options) {
+    log("Skipping terminateUserConnections (no client)");
+    return;
+  }
+
+  if (!PUSHER_USER_ID.test(userId)) {
+    logger.warn(
+      "Skipping realtime connection termination for an invalid user id",
+    );
+    return;
+  }
+
+  try {
+    await withRequestDeadline(options, (pusher) =>
+      pusher.terminateUserConnections(userId),
+    );
+    log(`Terminated realtime connections for user ${userId}`);
+  } catch (error) {
+    logRequestError(
+      `Failed to terminate realtime connections for user ${userId}`,
+      error,
+    );
   }
 }
 

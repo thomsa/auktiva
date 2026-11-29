@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import bcrypt from "bcryptjs";
 import type { User, UserSettings } from "@/generated/prisma/client";
 import * as systemService from "@/lib/services/system.service";
+import { terminateUserConnections } from "@/lib/realtime";
 
 // ============================================================================
 // Types
@@ -435,6 +436,10 @@ export async function deleteUserAccount(
   await prisma.user.delete({
     where: { id: userId },
   });
+
+  // 8. Close the deleted user's open sockets, which may still hold channels
+  // of auctions other people run. Never throws.
+  await terminateUserConnections(userId);
 
   return { success: true };
 }

@@ -13,6 +13,7 @@ import { useSession } from "next-auth/react";
 import PusherJS from "pusher-js";
 import type { Channel, Options as PusherOptions } from "pusher-js";
 import {
+  createReconnectPolicy,
   getClientConfig,
   isClientRealtimeEnabled,
 } from "@/lib/realtime/client";
@@ -55,10 +56,35 @@ let pusherInstance: PusherJS | null = null;
 let connectionFailed = false;
 let hasConnected = false;
 let reconnectCount = 0;
+let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
+const reconnectPolicy = createReconnectPolicy();
 const realtimeListeners = new Set<() => void>();
 
 function notifyRealtimeListeners() {
   for (const listener of realtimeListeners) listener();
+}
+
+/**
+ * pusher-js does not reconnect after close codes 4000-4099. The server sends
+ * 4009 when it ends a user's connections (for example after they leave an
+ * auction), so reconnect a bounded number of times: every channel is then
+ * authorized again, and channels the user lost are refused.
+ */
+function scheduleReconnect() {
+  if (reconnectTimer !== undefined || !pusherInstance) return;
+
+  const delay = reconnectPolicy.disconnected();
+  if (delay === null) {
+    logError("Connection closed by the server. Falling back to polling.");
+    return;
+  }
+
+  const jitteredDelay = delay + Math.round(Math.random() * delay * 0.2);
+  log(`Disconnected by the server. Reconnecting in ${jitteredDelay} ms`);
+  reconnectTimer = setTimeout(() => {
+    reconnectTimer = undefined;
+    pusherInstance?.connect();
+  }, jitteredDelay);
 }
 
 function handleConnectionState({
@@ -73,7 +99,10 @@ function handleConnectionState({
   if (current === "connected") {
     if (hasConnected) reconnectCount += 1;
     hasConnected = true;
+    reconnectPolicy.connected();
     log("Connected successfully!");
+  } else if (current === "disconnected") {
+    scheduleReconnect();
   } else if (current === "unavailable") {
     logError("Connection unavailable. Retrying.");
   } else if (current === "failed") {
@@ -115,6 +144,12 @@ function getPusherClient(): PusherJS | null {
       enabledTransports: config.enabledTransports,
       disableStats: config.disableStats,
       authEndpoint: config.authEndpoint,
+      // Signing in lets the server close this user's sockets when they lose
+      // access to an auction.
+      userAuthentication: {
+        endpoint: config.userAuthEndpoint,
+        transport: "ajax",
+      },
     };
 
     // Soketi-specific options
@@ -221,6 +256,9 @@ export function useChannel(channelName: ChannelName | null): Channel | null {
       const unsubscribe = subscribeToRealtime(listener);
       const pusher = pusherInstance;
       if (pusher && !connectionFailed && !pusher.channel(channelName)) {
+        // Every channel is private, so a subscriber is signed in to the app.
+        // pusher-js signs in once and again after each reconnect.
+        pusher.signin();
         log(`Subscribing to channel: ${channelName}`);
         const channel = pusher.subscribe(channelName);
         channel.bind("pusher:subscription_succeeded", () => {
