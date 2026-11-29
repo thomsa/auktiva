@@ -249,6 +249,12 @@
       "rejoining": "Dołączanie...",
       "error": "Nie udało się ponownie dołączyć do aukcji. Spróbuj ponownie."
     },
+    "accessLost": {
+      "title": "Nie masz już dostępu do tej aukcji",
+      "message": "Nie jesteś już członkiem aukcji \"{name}\", więc jej przedmioty, oferty i dyskusje nie są tu już wyświetlane.",
+      "thisAuction": "tej aukcji",
+      "button": "Przejdź do swoich aukcji"
+    },
     "public": {
       "defaultDescription": "Dołącz do tej aukcji i zacznij licytować",
       "hostedBy": "Organizator: {name}",

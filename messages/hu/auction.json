@@ -249,6 +249,12 @@
       "rejoining": "Csatlakozás...",
       "error": "Nem sikerült újracsatlakozni az aukcióhoz. Kérjük, próbáld újra."
     },
+    "accessLost": {
+      "title": "Már nincs hozzáférésed ehhez az aukcióhoz",
+      "message": "Már nem vagy tagja a(z) \"{name}\" aukciónak, ezért a tételei, licitjei és hozzászólásai itt már nem jelennek meg.",
+      "thisAuction": "ennek az aukciónak",
+      "button": "Ugrás az aukcióidhoz"
+    },
     "public": {
       "defaultDescription": "Csatlakozz ehhez az aukcióhoz és kezdj el licitálni",
       "hostedBy": "Szervező: {name}",

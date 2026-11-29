@@ -249,6 +249,12 @@
       "rejoining": "Uniéndose...",
       "error": "No se pudo volver a unirse a la subasta. Inténtalo de nuevo."
     },
+    "accessLost": {
+      "title": "Ya no tienes acceso a esta subasta",
+      "message": "Ya no eres miembro de \"{name}\", así que sus artículos, pujas y conversaciones ya no se muestran aquí.",
+      "thisAuction": "esta subasta",
+      "button": "Ir a tus subastas"
+    },
     "public": {
       "defaultDescription": "Únete a esta subasta y comienza a pujar",
       "hostedBy": "Organizado por {name}",

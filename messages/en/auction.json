@@ -252,6 +252,12 @@
       "rejoining": "Rejoining...",
       "error": "Failed to rejoin auction. Please try again."
     },
+    "accessLost": {
+      "title": "You no longer have access to this auction",
+      "message": "You are no longer a member of \"{name}\", so its items, bids and discussions are not shown here any more.",
+      "thisAuction": "this auction",
+      "button": "Go to your auctions"
+    },
     "public": {
       "defaultDescription": "Join this auction and start bidding on items",
       "hostedBy": "Hosted by {name}",

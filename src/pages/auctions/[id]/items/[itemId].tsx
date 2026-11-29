@@ -9,6 +9,7 @@ import {
 } from "@/components/seasonal/ChristmasDecor";
 import { ItemsSidebar, SidebarItem } from "@/components/item/ItemsSidebar";
 import { DiscussionSection } from "@/components/item/DiscussionSection";
+import { AuctionAccessLost } from "@/components/auction/AuctionAccessLost";
 import { Button } from "@/components/ui/button";
 import { RichTextRenderer } from "@/components/ui/rich-text-editor";
 import { useToast } from "@/components/ui/toast";
@@ -501,6 +502,20 @@ export default function ItemDetailPage({
       setIsEndingItem(false);
     }
   };
+
+  if (accessLost) {
+    return (
+      <div className="min-h-screen bg-base-100 relative overflow-x-hidden">
+        <div className="relative z-10 mb-5 sm:mb-0">
+          <Navbar user={user} />
+          <main className="bg-base-200/30 min-h-[calc(100vh-64px)]">
+            <AuctionAccessLost auctionName={auction.name} />
+          </main>
+        </div>
+        <MobileBottomNav />
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-base-100 relative overflow-x-hidden selection:bg-primary/20">

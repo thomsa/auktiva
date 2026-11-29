@@ -11,7 +11,11 @@ import {
   PENDING_AUCTION_ARRIVAL_PARAM,
 } from "@/lib/services/pending-auction.service";
 import { PageLayout, BackLink, EmptyState } from "@/components/common";
-import { AuctionOverviewHeader, AuctionSidebar } from "@/components/auction";
+import {
+  AuctionAccessLost,
+  AuctionOverviewHeader,
+  AuctionSidebar,
+} from "@/components/auction";
 import type { AuctionPhase } from "@/lib/auction-overview";
 import { ItemCard, ItemListItem } from "@/components/item";
 import { ChristmasScene } from "@/components/seasonal/ChristmasDecor";
@@ -122,13 +126,20 @@ export default function AuctionDetailPage({
   // Use high priority for auction detail page, pauses when tab hidden
   const refreshInterval = usePollingInterval({ priority: "high" });
 
+  // Set when the details API answers 403: the viewer was removed from the
+  // auction while the page was open. Polling then stops.
+  const [accessLost, setAccessLost] = useState(false);
+
   // Client-side data fetching with polling for live bid updates
   const { data, isLoading, mutate } = useSWR<AuctionDetailsData>(
-    hasLeft ? null : `/api/auctions/${auctionId}/details`,
+    hasLeft || accessLost ? null : `/api/auctions/${auctionId}/details`,
     fetcher,
     {
       refreshInterval,
       revalidateOnFocus: true,
+      onError: (fetchError: { status?: number }) => {
+        if (fetchError?.status === 403) setAccessLost(true);
+      },
     },
   );
 
@@ -211,6 +222,14 @@ export default function AuctionDetailPage({
             </div>
           </div>
         </div>
+      </PageLayout>
+    );
+  }
+
+  if (accessLost) {
+    return (
+      <PageLayout user={user}>
+        <AuctionAccessLost auctionName={auction?.name ?? auctionName} />
       </PageLayout>
     );
   }

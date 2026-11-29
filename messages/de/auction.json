@@ -249,6 +249,12 @@
       "rejoining": "Beitritt...",
       "error": "Erneuter Beitritt zur Auktion fehlgeschlagen. Bitte versuche es erneut."
     },
+    "accessLost": {
+      "title": "Du hast keinen Zugriff mehr auf diese Auktion",
+      "message": "Du bist kein Mitglied von \"{name}\" mehr, daher werden die Artikel, Gebote und Diskussionen dieser Auktion hier nicht mehr angezeigt.",
+      "thisAuction": "dieser Auktion",
+      "button": "Zu deinen Auktionen"
+    },
     "public": {
       "defaultDescription": "Tritt dieser Auktion bei und beginne zu bieten",
       "hostedBy": "Veranstaltet von {name}",
