@@ -25,6 +25,59 @@ test("every driver points pusher-js at both auth endpoints", () => {
   }
 });
 
+function clientConfigFor(env: Record<string, string>) {
+  const previousEnv = process.env;
+  try {
+    process.env = { NODE_ENV: "test", ...env };
+    return getClientConfig();
+  } finally {
+    process.env = previousEnv;
+  }
+}
+
+test("Soketi without TLS connects over ws to its own port only", () => {
+  const config = clientConfigFor({
+    NEXT_PUBLIC_REALTIME_DRIVER: "soketi",
+    NEXT_PUBLIC_SOKETI_APP_KEY: "key",
+    NEXT_PUBLIC_SOKETI_HOST: "localhost",
+    NEXT_PUBLIC_SOKETI_PORT: "6001",
+    NEXT_PUBLIC_SOKETI_USE_TLS: "false",
+  });
+  assert.equal(config.wsHost, "localhost");
+  assert.equal(config.wsPort, 6001);
+  assert.equal(config.wssPort, undefined);
+  assert.equal(config.forceTLS, false);
+  // No "wss" fallback, which would dial wss://localhost:443.
+  assert.deepEqual(config.enabledTransports, ["ws"]);
+});
+
+test("Soketi with TLS connects securely to its own port only", () => {
+  const config = clientConfigFor({
+    NEXT_PUBLIC_REALTIME_DRIVER: "soketi",
+    NEXT_PUBLIC_SOKETI_APP_KEY: "key",
+    NEXT_PUBLIC_SOKETI_HOST: "realtime.example.test",
+    NEXT_PUBLIC_SOKETI_PORT: "443",
+    NEXT_PUBLIC_SOKETI_USE_TLS: "true",
+  });
+  assert.equal(config.wsHost, "realtime.example.test");
+  assert.equal(config.wsPort, undefined);
+  assert.equal(config.wssPort, 443);
+  assert.equal(config.forceTLS, true);
+  // With forceTLS, pusher-js's "ws" transport is the secure one.
+  assert.deepEqual(config.enabledTransports, ["ws"]);
+});
+
+test("hosted Pusher keeps TLS and both WebSocket transports", () => {
+  const config = clientConfigFor({
+    NEXT_PUBLIC_REALTIME_DRIVER: "pusher",
+    NEXT_PUBLIC_PUSHER_KEY: "key",
+    NEXT_PUBLIC_PUSHER_CLUSTER: "eu",
+  });
+  assert.equal(config.forceTLS, true);
+  assert.deepEqual(config.enabledTransports, ["ws", "wss"]);
+  assert.equal(config.wsHost, undefined);
+});
+
 function clock() {
   let time = 0;
   return {

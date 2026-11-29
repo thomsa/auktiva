@@ -68,8 +68,12 @@ export function getClientConfig(): ClientRealtimeConfig {
       wsPort: useTLS ? undefined : port,
       wssPort: useTLS ? port : undefined,
       forceTLS: useTLS,
-      // pusher-js uses the ws strategy with a secure URL when forceTLS is true.
-      enabledTransports: useTLS ? ["ws"] : ["ws", "wss"],
+      // Only pusher-js's "ws" transport: it connects to wss://host:wssPort
+      // when forceTLS is true and to ws://host:wsPort otherwise. Its "wss"
+      // transport is a TLS fallback tried only without forceTLS, and with no
+      // wssPort it would dial wss://host:443, which is not this server and
+      // which the CSP's connect-src blocks.
+      enabledTransports: ["ws"],
       disableStats: true,
       ...AUTH_ENDPOINTS,
     };
