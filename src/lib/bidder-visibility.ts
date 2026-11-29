@@ -57,3 +57,34 @@ export function redactListedHighestBidderId(
   if (context.bidderVisibility === "VISIBLE") return highestBidderId;
   return null;
 }
+
+/**
+ * Redact the bidder ids a raw `AuctionItem` row carries (`highestBidderId`
+ * and the recorded winner `winnerNotifiedUserId`) with the list rule above,
+ * leaving every other field as it is.
+ */
+export function redactListedItemBidderIds<
+  T extends {
+    creatorId: string;
+    highestBidderId: string | null;
+    winnerNotifiedUserId: string | null;
+  },
+>(item: T, viewerId: string, bidderVisibility: string): T {
+  const context = {
+    isItemOwner: item.creatorId === viewerId,
+    bidderVisibility,
+  };
+  return {
+    ...item,
+    highestBidderId: redactListedHighestBidderId(
+      item.highestBidderId,
+      viewerId,
+      context,
+    ),
+    winnerNotifiedUserId: redactListedHighestBidderId(
+      item.winnerNotifiedUserId,
+      viewerId,
+      context,
+    ),
+  };
+}

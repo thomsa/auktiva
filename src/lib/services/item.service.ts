@@ -9,6 +9,7 @@ import { isResultItemEnded } from "@/lib/results-summary";
 import {
   redactHighestBidderId,
   redactListedHighestBidderId,
+  redactListedItemBidderIds,
 } from "@/lib/bidder-visibility";
 
 // ============================================================================
@@ -523,8 +524,8 @@ export async function getItemForEditPage(
 }
 
 /**
- * Get all items for an auction, with `highestBidderId` redacted for the
- * viewer
+ * Get all items for an auction, with the highest bidder and recorded winner
+ * ids redacted for the viewer
  */
 export async function getAuctionItems(
   auctionId: string,
@@ -545,17 +546,9 @@ export async function getAuctionItems(
     orderBy: { createdAt: "desc" },
   });
 
-  return items.map(({ auction, ...item }) => ({
-    ...item,
-    highestBidderId: redactListedHighestBidderId(
-      item.highestBidderId,
-      viewerId,
-      {
-        isItemOwner: item.creatorId === viewerId,
-        bidderVisibility: auction.bidderVisibility,
-      },
-    ),
-  }));
+  return items.map(({ auction, ...item }) =>
+    redactListedItemBidderIds(item, viewerId, auction.bidderVisibility),
+  );
 }
 
 /**

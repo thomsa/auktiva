@@ -4,6 +4,7 @@ import {
   isBidderIdentityHidden,
   redactHighestBidderId,
   redactListedHighestBidderId,
+  redactListedItemBidderIds,
 } from "./bidder-visibility";
 
 test("isBidderIdentityHidden follows the auction mode and per-bid flag", () => {
@@ -114,4 +115,68 @@ test("a listed item without a highest bidder stays null", () => {
     }),
     null,
   );
+});
+
+function makeRow(overrides: Record<string, unknown> = {}) {
+  return {
+    id: "item_1",
+    name: "Lantern",
+    creatorId: "owner",
+    currentBid: 360,
+    highestBidderId: "user_a" as string | null,
+    winnerNotifiedUserId: "user_a" as string | null,
+    winnerNotifiedAmount: 360,
+    creator: { id: "owner", name: "Olu", email: "owner@auktiva.example" },
+    ...overrides,
+  };
+}
+
+test("an item row hides both bidder ids from members of hidden modes", () => {
+  for (const bidderVisibility of ["ANONYMOUS", "PER_BID"]) {
+    const row = makeRow();
+    const redacted = redactListedItemBidderIds(row, "viewer", bidderVisibility);
+    assert.equal(redacted.highestBidderId, null);
+    assert.equal(redacted.winnerNotifiedUserId, null);
+    assert.equal(JSON.stringify(redacted).includes("user_a"), false);
+    // Every other field is left as it was, and the input is not mutated.
+    assert.deepEqual(redacted, {
+      ...row,
+      highestBidderId: null,
+      winnerNotifiedUserId: null,
+    });
+    assert.equal(row.highestBidderId, "user_a");
+  }
+});
+
+test("an item row keeps bidder ids for self, the owner and VISIBLE", () => {
+  const row = makeRow();
+  for (const [viewerId, bidderVisibility] of [
+    ["user_a", "ANONYMOUS"],
+    ["owner", "ANONYMOUS"],
+    ["owner", "PER_BID"],
+    ["viewer", "VISIBLE"],
+  ]) {
+    const redacted = redactListedItemBidderIds(row, viewerId, bidderVisibility);
+    assert.equal(redacted.highestBidderId, "user_a");
+    assert.equal(redacted.winnerNotifiedUserId, "user_a");
+  }
+});
+
+test("each bidder id on an item row is judged on its own", () => {
+  // The viewer was told they won, but a later bidder now leads.
+  const row = makeRow({
+    highestBidderId: "user_b",
+    winnerNotifiedUserId: "me",
+  });
+  const redacted = redactListedItemBidderIds(row, "me", "ANONYMOUS");
+  assert.equal(redacted.highestBidderId, null);
+  assert.equal(redacted.winnerNotifiedUserId, "me");
+
+  const empty = redactListedItemBidderIds(
+    makeRow({ highestBidderId: null, winnerNotifiedUserId: null }),
+    "viewer",
+    "VISIBLE",
+  );
+  assert.equal(empty.highestBidderId, null);
+  assert.equal(empty.winnerNotifiedUserId, null);
 });
