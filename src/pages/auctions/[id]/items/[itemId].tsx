@@ -13,7 +13,7 @@ import { AuctionAccessLost } from "@/components/auction/AuctionAccessLost";
 import { Button } from "@/components/ui/button";
 import { RichTextRenderer } from "@/components/ui/rich-text-editor";
 import { useToast } from "@/components/ui/toast";
-import { usePollingInterval } from "@/hooks/ui";
+import { useCurrentItemGuard, usePollingInterval } from "@/hooks/ui";
 import {
   useAuctionChannelKey,
   useItemChannel,
@@ -32,12 +32,13 @@ import {
 import { withAuth } from "@/lib/auth/withAuth";
 import useSWR from "swr";
 import { fetcher } from "@/lib/fetcher";
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import * as auctionService from "@/lib/services/auction.service";
 import * as itemService from "@/lib/services/item.service";
 import * as userService from "@/lib/services/user.service";
 import { formatAuctionBidDisplay } from "@/lib/currency-display";
 import { isResultItemEnded } from "@/lib/results-summary";
+import { withViewedItemState } from "@/lib/item-sidebar";
 
 interface Bid {
   id: string;
@@ -182,6 +183,8 @@ export default function ItemDetailPage({
   const tAuction = useTranslations("auction");
   const tEdit = useTranslations("item.edit");
   const { showToast } = useToast();
+  const format = useFormatter();
+  const isCurrentItem = useCurrentItemGuard(initialItem.id);
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
   const [bidAmount, setBidAmount] = useState("");
   const [selectedCurrencyProfileId, setSelectedCurrencyProfileId] =
@@ -378,19 +381,26 @@ export default function ItemDetailPage({
     ? item.currentBid + item.minBidIncrement
     : item.startingBid;
 
-  const formatDate = (dateStr: string | null) => {
-    if (!dateStr) return "No end date";
-    return new Date(dateStr).toLocaleDateString("en-US", {
+  const formatEndDate = (dateStr: string) =>
+    format.dateTime(new Date(dateStr), {
       year: "numeric",
       month: "long",
       day: "numeric",
       hour: "2-digit",
       minute: "2-digit",
     });
-  };
+
+  const formatBidTime = (dateStr: string) =>
+    format.dateTime(new Date(dateStr), {
+      dateStyle: "medium",
+      timeStyle: "short",
+    });
+
+  const sidebarItems = withViewedItemState(auctionItems, item, user.id);
 
   const handleBid = async (e: React.FormEvent) => {
     e.preventDefault();
+    const requestItemId = item.id;
     setError(null);
     setIsLoading(true);
 
@@ -453,6 +463,8 @@ export default function ItemDetailPage({
       );
 
       const result = await res.json();
+      if (res.ok) await mutate();
+      if (!isCurrentItem(requestItemId)) return;
 
       if (!res.ok) {
         const ruleViolations =
@@ -472,16 +484,13 @@ export default function ItemDetailPage({
           setError(result.message || tErrors("bid.placeFailed"));
         }
       } else {
-        // Refetch item and bids from the server so the page shows the
-        // authoritative state (current bid, bidder, extended end date).
-        await mutate();
         setBidAmount("");
         setDenominationBid({});
       }
     } catch {
-      setError(tErrors("generic"));
+      if (isCurrentItem(requestItemId)) setError(tErrors("generic"));
     } finally {
-      setIsLoading(false);
+      if (isCurrentItem(requestItemId)) setIsLoading(false);
     }
   };
 
@@ -501,6 +510,7 @@ export default function ItemDetailPage({
   };
 
   const handleEndItem = async () => {
+    const requestItemId = item.id;
     setIsEndingItem(true);
     try {
       const res = await fetch(`/api/auctions/${auction.id}/items/${item.id}`, {
@@ -511,16 +521,18 @@ export default function ItemDetailPage({
 
       if (!res.ok) {
         const data = await res.json();
+        if (!isCurrentItem(requestItemId)) return;
         showToast(data.message || tEdit("endFailed"), "error");
       } else {
-        showToast(tEdit("endNowSuccess"), "success");
         await mutate();
+        if (!isCurrentItem(requestItemId)) return;
+        showToast(tEdit("endNowSuccess"), "success");
         setShowEndModal(false);
       }
     } catch {
-      showToast(tErrors("generic"), "error");
+      if (isCurrentItem(requestItemId)) showToast(tErrors("generic"), "error");
     } finally {
-      setIsEndingItem(false);
+      if (isCurrentItem(requestItemId)) setIsEndingItem(false);
     }
   };
 
@@ -552,7 +564,7 @@ export default function ItemDetailPage({
         <div className="flex h-[calc(100vh-64px)]">
           {/* Items Sidebar */}
           <ItemsSidebar
-            items={auctionItems}
+            items={sidebarItems}
             auctionId={auction.id}
             auctionEndDate={auction.endDate}
             currentItemId={initialItem.id}
@@ -802,7 +814,7 @@ export default function ItemDetailPage({
                                       )}
                                     </div>
                                     <div className="text-xs text-base-content/50">
-                                      {new Date(bid.createdAt).toLocaleString()}
+                                      {formatBidTime(bid.createdAt)}
                                     </div>
                                   </div>
                                 </div>
@@ -903,7 +915,7 @@ export default function ItemDetailPage({
                               :
                             </span>
                             <span className="font-mono">
-                              {formatDate(item.endDate)}
+                              {formatEndDate(item.endDate)}
                             </span>
                           </div>
                           {item.antiSnipeEnabled && !isEnded && (

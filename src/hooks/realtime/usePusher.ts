@@ -20,6 +20,7 @@ import {
 import { Events, Channels } from "@/lib/realtime/events";
 import type { EventPayloadMap, ChannelName } from "@/lib/realtime/events";
 import { resolveRealtimeSWRConfig } from "@/lib/realtime/fallback";
+import { createChannelSubscriptions } from "@/lib/realtime/channel-subscriptions";
 import type { RealtimeSWRConfig } from "@/lib/realtime/fallback";
 
 // Debug logging - enabled in development or via localStorage
@@ -318,8 +319,61 @@ export function releaseKeyedChannels(channelKey: string): void {
   notifyRealtimeListeners();
 }
 
+function bindSubscriptionState(channel: Channel, channelName: string): void {
+  channel.bind("pusher:subscription_succeeded", () => {
+    log(`Subscribed to channel: ${channelName}`);
+    channelRefusals.delete(channelName);
+    notifyRealtimeListeners();
+  });
+  channel.bind("pusher:subscription_error", (error: unknown) => {
+    logError(`Failed to subscribe to channel: ${channelName}`, error);
+    if (authErrorStatus(error) === 403) {
+      channelRefusals.set(
+        channelName,
+        (channelRefusals.get(channelName) ?? 0) + 1,
+      );
+      notifyRealtimeListeners();
+    }
+  });
+}
+
+function openChannel(channelName: string): void {
+  const pusher = pusherInstance;
+  if (!pusher || connectionFailed) return;
+
+  const existing = pusher.channel(channelName);
+  if (existing && !existing.subscriptionCancelled) return;
+
+  if (existing) {
+    log(`Resuming channel: ${channelName}`);
+    pusher.subscribe(channelName);
+  } else {
+    // Every channel is private, so a subscriber is signed in to the app.
+    // pusher-js signs in once and again after each reconnect.
+    pusher.signin();
+    log(`Subscribing to channel: ${channelName}`);
+    bindSubscriptionState(pusher.subscribe(channelName), channelName);
+  }
+  notifyRealtimeListeners();
+}
+
+function closeChannel(channelName: string): void {
+  if (!pusherInstance?.channel(channelName)) return;
+  log(`Unsubscribing from unused channel: ${channelName}`);
+  pusherInstance.unsubscribe(channelName);
+  channelRefusals.delete(channelName);
+  notifyRealtimeListeners();
+}
+
+const channelSubscriptions = createChannelSubscriptions({
+  open: openChannel,
+  close: closeChannel,
+  defer: (task) => setTimeout(task, 0),
+});
+
 /**
- * Hook to subscribe to a channel and listen for events
+ * Hook to subscribe to a channel and listen for events. The channel is
+ * unsubscribed once no mounted consumer holds it any more.
  * @param channelName - Must be created using Channels.item(), Channels.privateUser(), or Channels.privateAuction()
  */
 export function useChannel(channelName: ChannelName | null): Channel | null {
@@ -327,32 +381,14 @@ export function useChannel(channelName: ChannelName | null): Channel | null {
     (listener: () => void) => {
       if (!channelName) return () => {};
 
-      const unsubscribe = subscribeToRealtime(listener);
-      const pusher = getPusherClient();
-      if (pusher && !connectionFailed && !pusher.channel(channelName)) {
-        // Every channel is private, so a subscriber is signed in to the app.
-        // pusher-js signs in once and again after each reconnect.
-        pusher.signin();
-        log(`Subscribing to channel: ${channelName}`);
-        const channel = pusher.subscribe(channelName);
-        channel.bind("pusher:subscription_succeeded", () => {
-          log(`Subscribed to channel: ${channelName}`);
-          channelRefusals.delete(channelName);
-          notifyRealtimeListeners();
-        });
-        channel.bind("pusher:subscription_error", (error: unknown) => {
-          logError(`Failed to subscribe to channel: ${channelName}`, error);
-          if (authErrorStatus(error) === 403) {
-            channelRefusals.set(
-              channelName,
-              (channelRefusals.get(channelName) ?? 0) + 1,
-            );
-            notifyRealtimeListeners();
-          }
-        });
-        notifyRealtimeListeners();
-      }
-      return unsubscribe;
+      const stopListening = subscribeToRealtime(listener);
+      const releaseChannel = getPusherClient()
+        ? channelSubscriptions.hold(channelName)
+        : () => {};
+      return () => {
+        stopListening();
+        releaseChannel();
+      };
     },
     [channelName],
   );

@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { getPublicUrl } from "@/lib/storage";
+import { getAbsolutePublicUrl, getPublicUrl } from "@/lib/storage";
 import { queueNewItemEmails } from "@/lib/email/service";
 import * as notificationService from "./notification.service";
 import { Events } from "@/lib/realtime";
@@ -903,21 +903,21 @@ export async function announceItemIfFirstPublished(
 
     const { auctionId, creatorId } = item;
 
-    // Get the first image URL for notifications
-    const appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://www.auktiva.org";
-    const firstImageUrl =
-      item.images.length > 0
-        ? item.images[0].url.startsWith("http")
-          ? item.images[0].url
-          : `${appUrl}${item.images[0].url}`
-        : null;
+    const firstImagePath = item.images[0]?.url;
+    const firstImageUrl = firstImagePath ? getPublicUrl(firstImagePath) : null;
+    const firstImageEmailUrl = firstImagePath
+      ? getAbsolutePublicUrl(
+          firstImagePath,
+          process.env.NEXT_PUBLIC_APP_URL || "https://www.auktiva.org",
+        )
+      : null;
 
     // Queue new item notification emails (await to ensure it completes on serverless)
     await queueNewItemEmails({
       itemId: item.id,
       itemName: item.name,
       itemDescription: item.description,
-      itemImageUrl: firstImageUrl,
+      itemImageUrl: firstImageEmailUrl,
       auctionId,
       auctionName: item.auction.name || "Auction",
       creatorId,

@@ -288,6 +288,7 @@ interface AffectedItem {
   itemId: string;
   itemName: string;
   newHighestBid: number | null;
+  previousHighestBidderId: string | null;
   newHighestBidderId: string | null;
   currencySymbol: string;
   currencyCode: string;
@@ -388,6 +389,7 @@ async function cleanupMemberBidsAndRemove(
         where: { id: itemId },
         select: {
           name: true,
+          highestBidderId: true,
           currency: { select: { symbol: true, code: true } },
         },
       });
@@ -410,6 +412,7 @@ async function cleanupMemberBidsAndRemove(
         itemId,
         itemName: item?.name || "",
         newHighestBid: highestBid?.amount ?? null,
+        previousHighestBidderId: item?.highestBidderId ?? null,
         newHighestBidderId: highestBid?.userId ?? null,
         currencySymbol: item?.currency.symbol || "",
         currencyCode: item?.currency.code || "",
@@ -436,6 +439,15 @@ async function cleanupMemberBidsAndRemove(
   return { affectedItems };
 }
 
+export function bidderWhoRegainedLead(
+  item: Pick<AffectedItem, "previousHighestBidderId" | "newHighestBidderId">,
+): string | null {
+  const { previousHighestBidderId, newHighestBidderId } = item;
+  return newHighestBidderId && newHighestBidderId !== previousHighestBidderId
+    ? newHighestBidderId
+    : null;
+}
+
 /**
  * After the transaction commits, publish realtime events for each affected
  * item so other clients see updated bids. Also notify restored highest bidders.
@@ -459,10 +471,11 @@ function publishBidUpdatesAndNotify(
     );
 
     // Notify the restored highest bidder (if any) that they're winning again
-    if (item.newHighestBidderId && item.newHighestBid !== null) {
+    const regainedLeaderId = bidderWhoRegainedLead(item);
+    if (regainedLeaderId && item.newHighestBid !== null) {
       notificationService
         .createNotification({
-          userId: item.newHighestBidderId,
+          userId: regainedLeaderId,
           type: "OUTBID",
           title: "You're back in the lead!",
           message: `Your bid of ${item.currencySymbol}${item.newHighestBid.toFixed(2)} on "${item.itemName}" is now the highest again`,

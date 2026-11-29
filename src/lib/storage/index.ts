@@ -137,6 +137,14 @@ export function getPublicUrl(filePath: string): string {
   return buildLocalUrl(filePath);
 }
 
+export function getAbsolutePublicUrl(filePath: string, appUrl: string): string {
+  const publicUrl = getPublicUrl(filePath);
+  if (/^https?:\/\//.test(publicUrl)) {
+    return publicUrl;
+  }
+  return `${appUrl.replace(/\/+$/, "")}${publicUrl}`;
+}
+
 function buildS3Url(filePath: string): string {
   const bucket = process.env.S3_BUCKET;
   const region = process.env.S3_REGION || "us-east-1";
