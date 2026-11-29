@@ -2,8 +2,9 @@
 
 ## Route every coding effort
 
-- Research, investigation, design, or planning goes to `openspec-planner`. A research-only request stops after its explore phase with findings. Once the plan is ready, present the proposal, design, spec deltas, and tasks together and wait for explicit approval of that named change.
-- An approved OpenSpec change goes to `openspec-implementer`. Every other coding request, including fixes and refactors, goes to `direct-code`. Follow-up fixes stay with the effort's current orchestrator.
+- Use `openspec-planner` only when the user explicitly asks for research, exploration, planning, design, or deep analysis. A research-only request stops after its explore phase with findings. Once the plan is ready, present the proposal, design, spec deltas, and tasks together and wait for explicit approval of that named change.
+- An approved planned change goes to `openspec-implementer`.
+- Every other coding request, including features, fixes, and refactors, goes to `direct-code`. It records a tiny OpenSpec change with `openspec-ff-change` and implements it without a planning or approval round. Follow-up fixes stay with the effort's current orchestrator.
 - Run the orchestrator role in the main session: read its file in `.claude/agents/` (Codex: `.codex/agents/`) and follow it, then spawn only the specialists `developer`, `qa`, `browser-qa`, `reflector`, and `publisher`. Spawn an orchestrator as a separate agent only when the session itself was started as that agent or the client supports nested dispatch.
 - Hand the integrated change to `publisher` only after the final gate passes. Respect any user instruction to keep the result local or in a draft. The [agent workflow](docs/agent-workflow.md) gives the overview.
 
