@@ -522,7 +522,8 @@ async function bidNewEvents(scenario: Scenario) {
       event.name === "bid:new" && event.data.itemId === scenario.itemId,
   );
   assert.equal(events.length, 2, `${scenario.key}: two bid:new events`);
-  // Item events go out on the channel keyed with the auction's current key.
+  // Bid events go out on the item and auction channels, keyed with the
+  // auction's current key, in one trigger.
   const { channelKey } = await services.prisma.auction.findUniqueOrThrow({
     where: { id: scenario.auctionId },
     select: { channelKey: true },
@@ -531,6 +532,7 @@ async function bidNewEvents(scenario: Scenario) {
   for (const event of events) {
     assert.deepEqual(event.channels, [
       Channels.item(scenario.itemId, channelKey),
+      Channels.privateAuction(scenario.auctionId, channelKey),
     ]);
   }
   return {
@@ -856,7 +858,10 @@ test("ITEM_CHOICE: a bid after the migration is published without identity", asy
     select: { channelKey: true },
   });
   assert.ok(channelKey, "the legacy auction has a channel key");
-  assert.deepEqual(event.channels, [Channels.item(LEGACY.itemId, channelKey)]);
+  assert.deepEqual(event.channels, [
+    Channels.item(LEGACY.itemId, channelKey),
+    Channels.privateAuction(LEGACY.auctionId, channelKey),
+  ]);
   assert.equal(event.data.amount, 20);
   assert.equal(leaksUser(event.raw, LEGACY.rival), false, event.raw);
   assert.equal("bidderId" in event.data, false, event.raw);

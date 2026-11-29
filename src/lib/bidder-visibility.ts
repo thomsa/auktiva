@@ -4,6 +4,8 @@
  * database.
  */
 
+import type { LadderBid } from "./ladder-bid";
+
 export interface BidderIdentityInput {
   /**
    * The auction's stored `bidderVisibility`: VISIBLE, ANONYMOUS or PER_BID.
@@ -128,5 +130,43 @@ export function redactListedItemBidderIds<
       viewerId,
       context,
     ),
+  };
+}
+
+export interface MemberViewBidSource {
+  id: string;
+  amount: number;
+  enteredRepresentation: unknown;
+  currencyProfileId: string | null;
+  createdAt: Date | string;
+  isAnonymous: boolean;
+  userId: string;
+  user: { name: string | null } | null;
+}
+
+export interface MemberViewBidContext {
+  bidderVisibility: string;
+  itemBidderAnonymous: boolean;
+}
+
+export function toMemberViewBid(
+  bid: MemberViewBidSource,
+  context: MemberViewBidContext,
+  viewerId: string,
+): LadderBid {
+  const hidden = isBidderIdentityHidden({
+    bidderVisibility: context.bidderVisibility,
+    bidIsAnonymous: bid.isAnonymous,
+    itemBidderAnonymous: context.itemBidderAnonymous,
+  });
+  return {
+    id: bid.id,
+    amount: bid.amount,
+    enteredRepresentation: bid.enteredRepresentation ?? null,
+    currencyProfileId: bid.currencyProfileId,
+    createdAt: new Date(bid.createdAt).toISOString(),
+    bidderName: hidden ? null : (bid.user?.name ?? null),
+    isAnonymous: hidden,
+    isMine: bid.userId === viewerId,
   };
 }

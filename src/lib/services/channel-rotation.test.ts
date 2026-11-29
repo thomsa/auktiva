@@ -430,7 +430,10 @@ test("bid, discussion and reopen publishes use the key current at publish time",
     let current = await keyOf("a1");
     assert.notEqual(current, before);
     await waitFor(() => channelsOf("bid:new").length > 0, "bid:new");
-    assert.deepEqual(channelsOf("bid:new"), [`private-item-item1-${current}`]);
+    assert.deepEqual(channelsOf("bid:new"), [
+      `private-item-item1-${current}`,
+      `private-auction-a1-${current}`,
+    ]);
 
     // A new discussion, then its deletion.
     before = current;

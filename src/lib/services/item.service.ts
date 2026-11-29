@@ -16,7 +16,10 @@ import {
   redactHighestBidderId,
   redactListedHighestBidderId,
   redactListedItemBidderIds,
+  toMemberViewBid,
 } from "@/lib/bidder-visibility";
+import { LADDER_LENGTH, type AuctionItemLadderFields } from "@/lib/ladder-bid";
+import { assignLotNumbers } from "@/lib/lot-number";
 
 const logger = createLogger("item-service");
 
@@ -24,7 +27,7 @@ const logger = createLogger("item-service");
 // Types
 // ============================================================================
 
-export interface ItemListItem {
+export interface ItemListItem extends AuctionItemLadderFields {
   id: string;
   name: string;
   description: string | null;
@@ -34,6 +37,7 @@ export interface ItemListItem {
   endDate: string | null;
   createdAt: string;
   creatorId: string;
+  isPublished: boolean;
   thumbnailUrl: string | null;
   highestBidderId: string | null;
   userHasBid: boolean;
@@ -589,9 +593,25 @@ export async function getAuctionItemsForListPage(
         select: { bids: true },
       },
       auction: { select: { bidderVisibility: true } },
+      bids: {
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        take: LADDER_LENGTH,
+        select: {
+          id: true,
+          amount: true,
+          enteredRepresentation: true,
+          currencyProfileId: true,
+          createdAt: true,
+          isAnonymous: true,
+          userId: true,
+          user: { select: { name: true } },
+        },
+      },
     },
     orderBy: { createdAt: "desc" },
   });
+
+  const lotNumbers = assignLotNumbers(items);
 
   // Get items user has bid on
   const userBids = await prisma.bid.findMany({
@@ -627,7 +647,33 @@ export async function getAuctionItemsForListPage(
       symbol: item.currency.symbol,
     },
     _count: item._count,
+    lotNumber: lotNumbers.get(item.id) ?? null,
+    lastBidAt: item.bids[0]?.createdAt.toISOString() ?? null,
+    lastBids: item.bids.map((bid) =>
+      toMemberViewBid(
+        bid,
+        {
+          bidderVisibility: item.auction.bidderVisibility,
+          itemBidderAnonymous: item.bidderAnonymous,
+        },
+        userId,
+      ),
+    ),
   }));
+}
+
+export async function getItemLotNumber(itemId: string): Promise<number | null> {
+  const item = await prisma.auctionItem.findUnique({
+    where: { id: itemId },
+    select: { auctionId: true, isPublished: true },
+  });
+  if (!item?.isPublished) return null;
+
+  const publishedItems = await prisma.auctionItem.findMany({
+    where: { auctionId: item.auctionId, isPublished: true },
+    select: { id: true, isPublished: true, announcedAt: true, createdAt: true },
+  });
+  return assignLotNumbers(publishedItems).get(itemId) ?? null;
 }
 
 /**

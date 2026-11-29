@@ -93,6 +93,27 @@ export async function publishToItem<E extends keyof EventPayloadMap>(
   await publish(Channels.item(itemId, channelKey), event, data);
 }
 
+export async function publishBidToItemAndAuction<
+  E extends keyof EventPayloadMap,
+>(
+  auctionId: string,
+  itemId: string,
+  event: E,
+  data: EventPayloadMap[E],
+): Promise<void> {
+  if (!isRealtimeEnabled()) return;
+  const channelKey = await getAuctionChannelKey(auctionId);
+  if (!channelKey) return;
+  await publishToMany(
+    [
+      Channels.item(itemId, channelKey),
+      Channels.privateAuction(auctionId, channelKey),
+    ],
+    event,
+    data,
+  );
+}
+
 /**
  * After a rotation commits, send `channels:rotated` to every remaining member
  * of each auction on their own user channel, so their open pages fetch the

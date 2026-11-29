@@ -5,6 +5,8 @@ import {
   redactHighestBidderId,
   redactListedHighestBidderId,
   redactListedItemBidderIds,
+  toMemberViewBid,
+  type MemberViewBidSource,
 } from "./bidder-visibility";
 
 const hidden = (
@@ -264,4 +266,140 @@ test("each bidder id on an item row is judged on its own", () => {
   );
   assert.equal(empty.highestBidderId, null);
   assert.equal(empty.winnerNotifiedUserId, null);
+});
+
+const VIEWER = "viewer";
+const BIDDER = "user_bea_7f";
+
+const ladderSource = (
+  overrides: Partial<MemberViewBidSource> = {},
+): MemberViewBidSource => ({
+  id: "bid_1",
+  amount: 25,
+  enteredRepresentation: { units: 25 },
+  currencyProfileId: "profile_1",
+  createdAt: new Date("2026-11-30T10:00:00.000Z"),
+  isAnonymous: false,
+  userId: BIDDER,
+  user: { name: "Bea Bidder" },
+  ...overrides,
+});
+
+const memberView = (
+  bidderVisibility: string,
+  overrides: Partial<MemberViewBidSource> = {},
+  itemBidderAnonymous = false,
+  viewerId = VIEWER,
+) =>
+  toMemberViewBid(
+    ladderSource(overrides),
+    { bidderVisibility, itemBidderAnonymous },
+    viewerId,
+  );
+
+const visibility = (bid: ReturnType<typeof memberView>) => ({
+  bidderName: bid.bidderName,
+  isAnonymous: bid.isAnonymous,
+  isMine: bid.isMine,
+});
+
+const NAMED = { bidderName: "Bea Bidder", isAnonymous: false, isMine: false };
+const HIDDEN = { bidderName: null, isAnonymous: true, isMine: false };
+
+test("toMemberViewBid: keeps the bid fields and serializes the time", () => {
+  assert.deepEqual(memberView("VISIBLE"), {
+    id: "bid_1",
+    amount: 25,
+    enteredRepresentation: { units: 25 },
+    currencyProfileId: "profile_1",
+    createdAt: "2026-11-30T10:00:00.000Z",
+    bidderName: "Bea Bidder",
+    isAnonymous: false,
+    isMine: false,
+  });
+  assert.equal(
+    memberView("VISIBLE", { createdAt: "2026-11-30T11:00:00.000Z" }).createdAt,
+    "2026-11-30T11:00:00.000Z",
+  );
+  assert.equal(
+    memberView("VISIBLE", { enteredRepresentation: undefined })
+      .enteredRepresentation,
+    null,
+  );
+});
+
+test("toMemberViewBid: never carries the bidder's id", () => {
+  for (const mode of ["VISIBLE", "ANONYMOUS", "PER_BID"]) {
+    const serialized = JSON.stringify(memberView(mode));
+    assert.equal(serialized.includes(BIDDER), false, mode);
+    assert.equal("userId" in memberView(mode), false, mode);
+  }
+});
+
+test("toMemberViewBid: VISIBLE names every bidder", () => {
+  assert.deepEqual(visibility(memberView("VISIBLE")), NAMED);
+  assert.deepEqual(
+    visibility(memberView("VISIBLE", { isAnonymous: true })),
+    NAMED,
+  );
+});
+
+test("toMemberViewBid: ANONYMOUS hides every bidder", () => {
+  assert.deepEqual(visibility(memberView("ANONYMOUS")), HIDDEN);
+  assert.deepEqual(
+    visibility(memberView("ANONYMOUS", { isAnonymous: true })),
+    HIDDEN,
+  );
+});
+
+test("toMemberViewBid: PER_BID names named bids and hides anonymous ones", () => {
+  assert.deepEqual(visibility(memberView("PER_BID")), NAMED);
+  assert.deepEqual(
+    visibility(memberView("PER_BID", { isAnonymous: true })),
+    HIDDEN,
+  );
+});
+
+test("toMemberViewBid: the legacy ITEM_CHOICE and unknown modes hide the bidder", () => {
+  for (const mode of ["ITEM_CHOICE", "", "visible", "SOMETHING_NEW"]) {
+    assert.deepEqual(visibility(memberView(mode)), HIDDEN, mode);
+  }
+});
+
+test("toMemberViewBid: the item flag hides the bidder in every mode", () => {
+  for (const mode of ["VISIBLE", "ANONYMOUS", "PER_BID", "ITEM_CHOICE"]) {
+    assert.deepEqual(visibility(memberView(mode, {}, true)), HIDDEN, mode);
+  }
+});
+
+test("toMemberViewBid: the item owner gets the same member view", () => {
+  for (const mode of ["ANONYMOUS", "PER_BID"]) {
+    assert.deepEqual(
+      visibility(memberView(mode, { isAnonymous: true }, false, "owner")),
+      HIDDEN,
+      mode,
+    );
+  }
+});
+
+test("toMemberViewBid: the viewer's own bid is marked, and stays unnamed when hidden", () => {
+  const own = { userId: VIEWER, user: { name: "Vera Viewer" } };
+  assert.deepEqual(visibility(memberView("VISIBLE", own)), {
+    bidderName: "Vera Viewer",
+    isAnonymous: false,
+    isMine: true,
+  });
+  assert.deepEqual(
+    visibility(memberView("PER_BID", { ...own, isAnonymous: true })),
+    { bidderName: null, isAnonymous: true, isMine: true },
+  );
+  assert.deepEqual(visibility(memberView("ANONYMOUS", own)), {
+    bidderName: null,
+    isAnonymous: true,
+    isMine: true,
+  });
+});
+
+test("toMemberViewBid: a bidder without a loaded user has no name", () => {
+  assert.equal(memberView("VISIBLE", { user: null }).bidderName, null);
 });

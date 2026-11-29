@@ -2,6 +2,13 @@ import { createHandler, withAuth, withMembership } from "@/lib/api";
 import type { ApiHandler } from "@/lib/api/types";
 import * as auctionService from "@/lib/services/auction.service";
 import * as itemService from "@/lib/services/item.service";
+import type { AuctionDetailForPage } from "@/lib/services/auction.service";
+import type { ItemListItem } from "@/lib/services/item.service";
+
+export interface AuctionDetailsResponse {
+  auction: AuctionDetailForPage;
+  items: ItemListItem[];
+}
 
 /**
  * GET /api/auctions/[id]/details - Get auction details with items for the detail page
@@ -20,10 +27,8 @@ const getAuctionDetails: ApiHandler = async (_req, res, ctx) => {
   // Get items for list page
   const items = await itemService.getAuctionItemsForListPage(auctionId, userId);
 
-  res.status(200).json({
-    auction,
-    items,
-  });
+  const body: AuctionDetailsResponse = { auction, items };
+  res.status(200).json(body);
 };
 
 export default createHandler({
