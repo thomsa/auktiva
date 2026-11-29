@@ -270,7 +270,11 @@ async function announceReopenedItems(
         auctionId: auction.id,
         changes: { endDate: null },
       };
-      await publish(Channels.item(item.id), Events.ITEM_UPDATED, event);
+      await publish(
+        Channels.item(item.id, auction.channelKey),
+        Events.ITEM_UPDATED,
+        event,
+      );
     } catch (err) {
       reopenLogger.error(
         { err, auctionId: auction.id, itemId: item.id },

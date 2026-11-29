@@ -42,7 +42,8 @@ const REQUEST_CONTEXT = Symbol.for("@vercel/request-context");
 const backgroundWork: Promise<unknown>[] = [];
 
 const AUCTION = "auction";
-const AUCTION_CHANNEL = `private-auction-${AUCTION}`;
+const CHANNEL_KEY = "0123456789abcdef0123456789abcdef";
+const AUCTION_CHANNEL = `private-auction-${AUCTION}-${CHANNEL_KEY}`;
 const CREATOR = "owner";
 const MEMBERS = ["alice", "bob"];
 
@@ -116,7 +117,12 @@ before(async () => {
     })),
   });
   await prisma.auction.create({
-    data: { id: AUCTION, name: "Spring Gala", creatorId: CREATOR },
+    data: {
+      id: AUCTION,
+      name: "Spring Gala",
+      creatorId: CREATOR,
+      channelKey: CHANNEL_KEY,
+    },
   });
   await prisma.auctionMember.createMany({
     data: [
@@ -365,8 +371,11 @@ test("the migration marks existing items, drafts included, as announced", async 
   });
   try {
     const migrations = listMigrations();
-    const last = migrations.at(-1)!;
-    assert.match(last, /_add_item_announced_at$/);
+    const index = migrations.findIndex((name) =>
+      name.endsWith("_add_item_announced_at"),
+    );
+    assert.ok(index >= 0);
+    const last = migrations[index];
     const run = (name: string) =>
       client.executeMultiple(
         fs.readFileSync(
@@ -380,7 +389,7 @@ test("the migration marks existing items, drafts included, as announced", async 
           "utf8",
         ),
       );
-    for (const name of migrations.slice(0, -1)) await run(name);
+    for (const name of migrations.slice(0, index)) await run(name);
 
     await client.executeMultiple(`
       INSERT INTO "users" ("id", "email", "createdAt", "updatedAt")

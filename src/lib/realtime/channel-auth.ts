@@ -6,6 +6,7 @@
  */
 
 import { isItemVisibleTo } from "../services/item-visibility";
+import { channelKeysMatch } from "./channel-key";
 
 /** Pusher socket ids are two unsigned 64-bit integers joined by a dot. */
 const SOCKET_ID = /^\d{1,20}\.\d{1,20}$/;
@@ -13,17 +14,27 @@ const SOCKET_ID = /^\d{1,20}\.\d{1,20}$/;
 /** Characters and length Pusher allows in a channel name. */
 const CHANNEL_NAME = /^[A-Za-z0-9_\-=@,.;]{1,200}$/;
 
-/** The private channels Auktiva publishes to (see `Channels` in events.ts). */
-const PRIVATE_CHANNEL = /^private-(user|auction|item)-([A-Za-z0-9_-]{1,64})$/;
+/**
+ * The private channels Auktiva publishes to (see `Channels` in events.ts):
+ * `private-user-{id}`, and `private-auction-{id}-{key}` and
+ * `private-item-{id}-{key}`, where the key is the auction's channel key.
+ *
+ * The key has a fixed length (CHANNEL_KEY_PATTERN in events.ts) and ends the
+ * name, so the id is everything between the prefix and the dash 33
+ * characters from the end. That split is the only one, even for an id that
+ * contains dashes.
+ */
+const USER_CHANNEL = /^private-user-([A-Za-z0-9_-]{1,64})$/;
+const KEYED_CHANNEL =
+  /^private-(auction|item)-([A-Za-z0-9_-]{1,64})-([A-Za-z0-9_-]{32})$/;
 
 const LOG_VALUE_MAX = 100;
 
 export type PrivateChannelKind = "user" | "auction" | "item";
 
-export interface PrivateChannel {
-  kind: PrivateChannelKind;
-  id: string;
-}
+export type PrivateChannel =
+  | { kind: "user"; id: string }
+  | { kind: "auction" | "item"; id: string; channelKey: string };
 
 /** The socket id when it is a string in Pusher's format, else null. */
 export function parseSocketId(value: unknown): string | null {
@@ -39,9 +50,16 @@ export function parseChannelName(value: unknown): string | null {
 export function parsePrivateChannel(
   channelName: string,
 ): PrivateChannel | null {
-  const match = PRIVATE_CHANNEL.exec(channelName);
-  if (!match) return null;
-  return { kind: match[1] as PrivateChannelKind, id: match[2] };
+  const user = USER_CHANNEL.exec(channelName);
+  if (user) return { kind: "user", id: user[1] };
+
+  const keyed = KEYED_CHANNEL.exec(channelName);
+  if (!keyed) return null;
+  return {
+    kind: keyed[1] as "auction" | "item",
+    id: keyed[2],
+    channelKey: keyed[3],
+  };
 }
 
 /** Control characters and the Unicode line and paragraph separators. */
@@ -73,40 +91,51 @@ export interface ChannelAccessDb {
   auctionMember: {
     findUnique(args: {
       where: { auctionId_userId: { auctionId: string; userId: string } };
-      select: { id: true };
-    }): Promise<{ id: string } | null>;
+      select: { auction: { select: { channelKey: true } } };
+    }): Promise<{ auction: { channelKey: string } } | null>;
   };
   auctionItem: {
     findUnique(args: {
       where: { id: string };
-      select: { auctionId: true; isPublished: true; creatorId: true };
+      select: {
+        auctionId: true;
+        isPublished: true;
+        creatorId: true;
+        auction: { select: { channelKey: true } };
+      };
     }): Promise<{
       auctionId: string;
       isPublished: boolean;
       creatorId: string;
+      auction: { channelKey: string };
     } | null>;
   };
 }
 
-async function isMember(
+/** The auction's current channel key when the user is a member, else null. */
+async function memberChannelKey(
   db: ChannelAccessDb,
   auctionId: string,
   userId: string,
-): Promise<boolean> {
+): Promise<string | null> {
   const membership = await db.auctionMember.findUnique({
     where: { auctionId_userId: { auctionId, userId } },
-    select: { id: true },
+    select: { auction: { select: { channelKey: true } } },
   });
-  return membership !== null;
+  return membership?.auction.channelKey ?? null;
 }
 
 /**
  * Whether the user may subscribe to the channel.
  *
  * - `private-user-{id}`: only that user.
- * - `private-auction-{id}`: members of the auction.
- * - `private-item-{id}`: members of the item's auction who can see the item,
- *   so a draft is only open to its creator.
+ * - `private-auction-{id}-{key}`: members of the auction, with the auction's
+ *   current channel key.
+ * - `private-item-{id}-{key}`: members of the item's auction who can see the
+ *   item (a draft only its creator), with the auction's current channel key.
+ *
+ * A key from before the last rotation is refused, so a page that missed the
+ * rotation fetches the current key before it subscribes again.
  */
 export async function canAccessChannel(
   db: ChannelAccessDb,
@@ -117,16 +146,31 @@ export async function canAccessChannel(
     case "user":
       return channel.id === userId;
 
-    case "auction":
-      return isMember(db, channel.id, userId);
+    case "auction": {
+      const currentKey = await memberChannelKey(db, channel.id, userId);
+      return (
+        currentKey !== null && channelKeysMatch(channel.channelKey, currentKey)
+      );
+    }
 
     case "item": {
       const item = await db.auctionItem.findUnique({
         where: { id: channel.id },
-        select: { auctionId: true, isPublished: true, creatorId: true },
+        select: {
+          auctionId: true,
+          isPublished: true,
+          creatorId: true,
+          auction: { select: { channelKey: true } },
+        },
       });
-      if (!item || !isItemVisibleTo(item, userId)) return false;
-      return isMember(db, item.auctionId, userId);
+      if (
+        !item ||
+        !isItemVisibleTo(item, userId) ||
+        !channelKeysMatch(channel.channelKey, item.auction.channelKey)
+      ) {
+        return false;
+      }
+      return (await memberChannelKey(db, item.auctionId, userId)) !== null;
     }
   }
 }

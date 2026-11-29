@@ -2,8 +2,9 @@ import { prisma } from "@/lib/prisma";
 import { getPublicUrl } from "@/lib/storage";
 import { queueNewItemEmails } from "@/lib/email/service";
 import * as notificationService from "./notification.service";
-import { publish, Events, Channels } from "@/lib/realtime";
+import { Events } from "@/lib/realtime";
 import { runInBackground } from "@/lib/realtime/background";
+import { publishToAuction } from "./realtime-channel.service";
 import { createLogger } from "@/lib/logger";
 import type { ItemCreatedEvent } from "@/lib/realtime/events";
 import type { AuctionItem, AuctionMember } from "@/generated/prisma/client";
@@ -986,12 +987,7 @@ export async function announceItemIfFirstPublished(
       currencyCode: item.currencyCode,
     };
     runInBackground(
-      () =>
-        publish(
-          Channels.privateAuction(auctionId),
-          Events.ITEM_CREATED,
-          itemCreatedEvent,
-        ),
+      () => publishToAuction(auctionId, Events.ITEM_CREATED, itemCreatedEvent),
       "item:created publish",
     );
   } catch (err) {

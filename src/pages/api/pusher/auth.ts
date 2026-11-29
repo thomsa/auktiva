@@ -3,9 +3,14 @@
  *
  * Authorizes the private channels Auktiva publishes to:
  * - private-user-{userId}: personal notifications, for that user only
- * - private-auction-{auctionId}: auction events, for members only
- * - private-item-{itemId}: item events (bids, discussions), for members of
- *   the item's auction who can see the item (a draft only for its creator)
+ * - private-auction-{auctionId}-{channelKey}: auction events, for members
+ *   only
+ * - private-item-{itemId}-{channelKey}: item events (bids, discussions), for
+ *   members of the item's auction who can see the item (a draft only for its
+ *   creator)
+ *
+ * The channel key must be the auction's current key; a name with an older
+ * key is refused with 403 (see canAccessChannel).
  */
 
 import {

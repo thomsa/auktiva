@@ -8,7 +8,14 @@ import {
   sanitizeForLog,
   type ChannelAccessDb,
 } from "./channel-auth";
+import { generateChannelKey } from "./channel-key";
+import { CHANNEL_KEY_PATTERN, Channels } from "./events";
 
+const KEY = "0123456789abcdef0123456789abcdef";
+const OLD_KEY = "fedcba9876543210fedcba9876543210";
+const auctions: Record<string, { channelKey: string }> = {
+  "auction-1": { channelKey: KEY },
+};
 const members = new Set(["auction-1:member", "auction-1:creator"]);
 const items = {
   published: {
@@ -22,11 +29,15 @@ const items = {
 const db: ChannelAccessDb = {
   auctionMember: {
     findUnique: async ({ where: { auctionId_userId: key } }) =>
-      members.has(`${key.auctionId}:${key.userId}`) ? { id: "m" } : null,
+      members.has(`${key.auctionId}:${key.userId}`)
+        ? { auction: auctions[key.auctionId] }
+        : null,
   },
   auctionItem: {
-    findUnique: async ({ where: { id } }) =>
-      items[id as keyof typeof items] ?? null,
+    findUnique: async ({ where: { id } }) => {
+      const item = items[id as keyof typeof items];
+      return item ? { ...item, auction: auctions[item.auctionId] } : null;
+    },
   },
 };
 
@@ -42,34 +53,74 @@ test("a user channel is only for that user", async () => {
 });
 
 test("an auction channel is for members only", async () => {
-  assert.equal(await access("private-auction-auction-1", "member"), true);
-  assert.equal(await access("private-auction-auction-1", "outsider"), false);
-  assert.equal(await access("private-auction-auction-2", "member"), false);
+  assert.equal(
+    await access(`private-auction-auction-1-${KEY}`, "member"),
+    true,
+  );
+  assert.equal(
+    await access(`private-auction-auction-1-${KEY}`, "outsider"),
+    false,
+  );
+  assert.equal(
+    await access(`private-auction-auction-2-${KEY}`, "member"),
+    false,
+  );
 });
 
 test("a published item's channel is open to members of its auction", async () => {
-  assert.equal(await access("private-item-published", "member"), true);
-  assert.equal(await access("private-item-published", "creator"), true);
-  assert.equal(await access("private-item-published", "outsider"), false);
+  assert.equal(await access(`private-item-published-${KEY}`, "member"), true);
+  assert.equal(await access(`private-item-published-${KEY}`, "creator"), true);
+  assert.equal(
+    await access(`private-item-published-${KEY}`, "outsider"),
+    false,
+  );
 });
 
 test("a draft item's channel is open only to its creator", async () => {
-  assert.equal(await access("private-item-draft", "creator"), true);
-  assert.equal(await access("private-item-draft", "member"), false);
-  assert.equal(await access("private-item-draft", "outsider"), false);
+  assert.equal(await access(`private-item-draft-${KEY}`, "creator"), true);
+  assert.equal(await access(`private-item-draft-${KEY}`, "member"), false);
+  assert.equal(await access(`private-item-draft-${KEY}`, "outsider"), false);
 });
 
 test("a creator who left the auction cannot open its draft's channel", async () => {
   members.delete("auction-1:creator");
   try {
-    assert.equal(await access("private-item-draft", "creator"), false);
+    assert.equal(await access(`private-item-draft-${KEY}`, "creator"), false);
   } finally {
     members.add("auction-1:creator");
   }
 });
 
 test("a missing item's channel is refused", async () => {
-  assert.equal(await access("private-item-missing", "member"), false);
+  assert.equal(await access(`private-item-missing-${KEY}`, "member"), false);
+});
+
+test("auction and item channels under an old channel key are refused", async () => {
+  assert.equal(
+    await access(`private-auction-auction-1-${OLD_KEY}`, "member"),
+    false,
+  );
+  assert.equal(
+    await access(`private-item-published-${OLD_KEY}`, "member"),
+    false,
+  );
+  assert.equal(await access(`private-item-draft-${OLD_KEY}`, "creator"), false);
+  // A key that differs only in case is another key.
+  assert.equal(
+    await access(`private-item-published-${KEY.toUpperCase()}`, "member"),
+    false,
+  );
+});
+
+test("auction and item channels without a channel key are not recognised", () => {
+  for (const name of [
+    "private-auction-auction-1",
+    "private-item-published",
+    `private-item-published-${KEY.slice(1)}`,
+    `private-item-published${KEY}`,
+  ]) {
+    assert.equal(parsePrivateChannel(name), null, name);
+  }
 });
 
 test("socket ids must be strings in Pusher's format", () => {
@@ -109,8 +160,13 @@ test("channel names must be strings Pusher accepts", () => {
 });
 
 test("only Auktiva's private channel kinds are recognised", () => {
-  assert.deepEqual(parsePrivateChannel("private-item-cl9abc_12-x"), {
+  assert.deepEqual(parsePrivateChannel(`private-item-cl9abc_12-x-${KEY}`), {
     kind: "item",
+    id: "cl9abc_12-x",
+    channelKey: KEY,
+  });
+  assert.deepEqual(parsePrivateChannel("private-user-cl9abc_12-x"), {
+    kind: "user",
     id: "cl9abc_12-x",
   });
   for (const name of [
@@ -118,12 +174,42 @@ test("only Auktiva's private channel kinds are recognised", () => {
     "private-encrypted-item-1",
     "private-other-1",
     "private-item-",
+    `private-item--${KEY}`,
     "public-item-1",
-    `private-item-${"a".repeat(65)}`,
-    "private-item-a.b",
+    `private-item-${"a".repeat(65)}-${KEY}`,
+    `private-item-a.b-${KEY}`,
+    "private-user-a.b",
   ]) {
     assert.equal(parsePrivateChannel(name), null, name);
   }
+});
+
+test("the channel key splits off an id that contains dashes", () => {
+  // The key has a fixed length, so the last 32 characters are always the
+  // key, even when the id itself ends in something that looks like one.
+  const trickyId = `a-${"b".repeat(32)}`;
+  assert.deepEqual(parsePrivateChannel(Channels.item(trickyId, KEY)), {
+    kind: "item",
+    id: trickyId,
+    channelKey: KEY,
+  });
+});
+
+test("generated keys are new, URL-safe and fit the channel name rules", () => {
+  const keys = new Set(Array.from({ length: 200 }, generateChannelKey));
+  assert.equal(keys.size, 200);
+  for (const key of keys) {
+    assert.match(key, CHANNEL_KEY_PATTERN);
+    const auction = Channels.privateAuction("c".repeat(25), key);
+    assert.equal(parseChannelName(auction), auction);
+    assert.deepEqual(parsePrivateChannel(auction), {
+      kind: "auction",
+      id: "c".repeat(25),
+      channelKey: key,
+    });
+  }
+  // The longest name: an id at the 64-character cap.
+  assert.ok(Channels.privateAuction("c".repeat(64), KEY).length <= 200);
 });
 
 test("log values lose control characters and are capped", () => {

@@ -7,6 +7,10 @@ import {
   terminateUserConnections,
 } from "@/lib/realtime";
 import * as notificationService from "./notification.service";
+import {
+  announceChannelRotation,
+  rotateAuctionChannelKey,
+} from "./realtime-channel.service";
 
 // ============================================================================
 // Types
@@ -145,17 +149,19 @@ export async function removeMember(memberId: string): Promise<void> {
 
   if (!member) return;
 
-  const { affectedItems } = await cleanupMemberBidsAndRemove(
+  const { affectedItems, channelKey } = await cleanupMemberBidsAndRemove(
     member.auctionId,
     member.userId,
   );
 
-  // Close the removed user's open sockets so they stop receiving this
-  // auction's events. Never throws.
+  // The channel key was rotated in the same transaction, so nothing is
+  // published on the channels the removed user may still hold. Also close
+  // their signed-in sockets so their open pages notice at once. Never throws.
   await terminateUserConnections(member.userId);
+  announceChannelRotation([member.auctionId]);
 
   // Publish realtime events and notify restored bidders (fire-and-forget)
-  publishBidUpdatesAndNotify(member.auctionId, affectedItems);
+  publishBidUpdatesAndNotify(member.auctionId, channelKey, affectedItems);
 }
 
 // ============================================================================
@@ -261,18 +267,20 @@ export async function leaveAuction(
   auctionId: string,
   userId: string,
 ): Promise<void> {
-  const { affectedItems } = await cleanupMemberBidsAndRemove(
+  const { affectedItems, channelKey } = await cleanupMemberBidsAndRemove(
     auctionId,
     userId,
     true, // enforce preflight checks inside the transaction
   );
 
-  // Close the user's open sockets so they stop receiving this auction's
-  // events; their pages reconnect without it. Never throws.
+  // The channel key was rotated in the same transaction; also close the
+  // user's signed-in sockets, so their pages reconnect without this auction.
+  // Never throws.
   await terminateUserConnections(userId);
+  announceChannelRotation([auctionId]);
 
   // Publish realtime events and notify restored bidders (fire-and-forget)
-  publishBidUpdatesAndNotify(auctionId, affectedItems);
+  publishBidUpdatesAndNotify(auctionId, channelKey, affectedItems);
 }
 
 // ============================================================================
@@ -294,15 +302,16 @@ interface AffectedItem {
  * - Only deletes bids on active items (preserves ended item results)
  * - Recalculates currentBid/highestBidderId for affected active items
  * - Deletes the membership record
+ * - Rotates the auction's channel key and returns the new one
  */
 async function cleanupMemberBidsAndRemove(
   auctionId: string,
   userId: string,
   enforcePreflight = false,
-): Promise<{ affectedItems: AffectedItem[] }> {
+): Promise<{ affectedItems: AffectedItem[]; channelKey: string }> {
   const affectedItems: AffectedItem[] = [];
 
-  await prisma.$transaction(async (tx) => {
+  const channelKey = await prisma.$transaction(async (tx) => {
     // 1. Verify membership and optionally enforce preflight inside the tx
     if (enforcePreflight) {
       const membership = await tx.auctionMember.findUnique({
@@ -421,9 +430,13 @@ async function cleanupMemberBidsAndRemove(
       create: { auctionId, userId },
       update: { leftAt: new Date() },
     });
+
+    // 8. Move the auction to new channel names. Sockets still subscribed to
+    // the old ones, signed in or not, receive nothing from now on.
+    return rotateAuctionChannelKey(tx, auctionId);
   });
 
-  return { affectedItems };
+  return { affectedItems, channelKey };
 }
 
 /**
@@ -432,11 +445,12 @@ async function cleanupMemberBidsAndRemove(
  */
 function publishBidUpdatesAndNotify(
   auctionId: string,
+  channelKey: string,
   affectedItems: AffectedItem[],
 ): void {
   for (const item of affectedItems) {
     // Publish ITEM_UPDATED so clients refetch bid data
-    publish(Channels.item(item.itemId), Events.ITEM_UPDATED, {
+    publish(Channels.item(item.itemId, channelKey), Events.ITEM_UPDATED, {
       itemId: item.itemId,
       auctionId,
       changes: {},

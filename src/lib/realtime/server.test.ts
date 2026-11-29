@@ -53,7 +53,7 @@ test("realtime publishes fail safely", async (t) => {
   const realtimeLogger = child.mock.calls[0].result;
   assert.ok(realtimeLogger);
   const error = t.mock.method(realtimeLogger, "error", () => {});
-  const channel = Channels.item("item-id");
+  const channel = Channels.item("item-id", "0123456789abcdef0123456789abcdef");
   const event = Events.ITEM_UPDATED;
   const data = { itemId: "item-id", auctionId: "auction-id", changes: {} };
 

@@ -249,6 +249,76 @@ export function useOnRealtimeReconnect(
 }
 
 /**
+ * Refresh a mounted consumer once after it moves to a different channel
+ * (an auction's channel key rotated) and the new subscription succeeded, so
+ * it catches up on events published while it was moving.
+ */
+export function useOnChannelChange(
+  channel: Channel | null,
+  refresh: () => unknown,
+) {
+  const { isConnected } = useRealtimeStatus(channel);
+  const name = channel?.name ?? null;
+  const lastName = useRef(name);
+
+  useEffect(() => {
+    if (!name || !isConnected || lastName.current === name) return;
+    const moved = lastName.current !== null;
+    lastName.current = name;
+    if (moved) void refresh();
+  }, [isConnected, name, refresh]);
+}
+
+/** Channel authorizations refused with 403, counted per channel name. */
+const channelRefusals = new Map<string, number>();
+
+function authErrorStatus(error: unknown): number | undefined {
+  return typeof error === "object" &&
+    error !== null &&
+    "status" in error &&
+    typeof error.status === "number"
+    ? error.status
+    : undefined;
+}
+
+/**
+ * How many times the app refused this channel's authorization (403) since
+ * the page subscribed. A refusal means the user lost access or the page
+ * holds an old channel key; the consumer then fetches the current key.
+ */
+export function useChannelRefusals(channelName: ChannelName | null): number {
+  return useSyncExternalStore(
+    subscribeToRealtime,
+    () => (channelName ? (channelRefusals.get(channelName) ?? 0) : 0),
+    () => 0,
+  );
+}
+
+/**
+ * Unsubscribe from every auction and item channel under this channel key,
+ * after the key rotated or the user lost access to its auction. pusher-js
+ * would otherwise keep the channels and authorize them again after each
+ * reconnect.
+ */
+export function releaseKeyedChannels(channelKey: string): void {
+  if (!pusherInstance) return;
+  const suffix = `-${channelKey}`;
+  for (const channel of pusherInstance.allChannels()) {
+    const { name } = channel;
+    if (
+      (name.startsWith("private-auction-") ||
+        name.startsWith("private-item-")) &&
+      name.endsWith(suffix)
+    ) {
+      log(`Unsubscribing from channel: ${name}`);
+      pusherInstance.unsubscribe(name);
+      channelRefusals.delete(name);
+    }
+  }
+  notifyRealtimeListeners();
+}
+
+/**
  * Hook to subscribe to a channel and listen for events
  * @param channelName - Must be created using Channels.item(), Channels.privateUser(), or Channels.privateAuction()
  */
@@ -267,10 +337,18 @@ export function useChannel(channelName: ChannelName | null): Channel | null {
         const channel = pusher.subscribe(channelName);
         channel.bind("pusher:subscription_succeeded", () => {
           log(`Subscribed to channel: ${channelName}`);
+          channelRefusals.delete(channelName);
           notifyRealtimeListeners();
         });
         channel.bind("pusher:subscription_error", (error: unknown) => {
           logError(`Failed to subscribe to channel: ${channelName}`, error);
+          if (authErrorStatus(error) === 403) {
+            channelRefusals.set(
+              channelName,
+              (channelRefusals.get(channelName) ?? 0) + 1,
+            );
+            notifyRealtimeListeners();
+          }
         });
         notifyRealtimeListeners();
       }
@@ -326,26 +404,43 @@ export function usePrivateUserChannel(): Channel | null {
 }
 
 /**
- * Hook to subscribe to an auction's private channel (for members only)
+ * Hook to subscribe to an auction's private channel (for members only).
+ * `channelKey` is the auction's current key (see useAuctionChannelKey);
+ * without one nothing is subscribed.
  */
 export function usePrivateAuctionChannel(
   auctionId: string | null,
+  channelKey: string | null,
 ): Channel | null {
-  return useChannel(auctionId ? Channels.privateAuction(auctionId) : null);
+  return useChannel(
+    auctionId && channelKey
+      ? Channels.privateAuction(auctionId, channelKey)
+      : null,
+  );
 }
 
 /**
- * Hook to subscribe to an item's private channel (for bid updates)
+ * Hook to subscribe to an item's private channel (for bid updates).
+ * `channelKey` is the current key of the item's auction; without one nothing
+ * is subscribed.
  */
-export function useItemChannel(itemId: string | null): Channel | null {
-  return useChannel(itemId ? Channels.item(itemId) : null);
+export function useItemChannel(
+  itemId: string | null,
+  channelKey: string | null,
+): Channel | null {
+  return useChannel(
+    itemId && channelKey ? Channels.item(itemId, channelKey) : null,
+  );
 }
 
 /**
  * Hook to subscribe to an auction's private channel
  */
-export function useAuctionChannel(auctionId: string | null): Channel | null {
-  return useChannel(auctionId ? Channels.privateAuction(auctionId) : null);
+export function useAuctionChannel(
+  auctionId: string | null,
+  channelKey: string | null,
+): Channel | null {
+  return usePrivateAuctionChannel(auctionId, channelKey);
 }
 
 /**

@@ -4,8 +4,12 @@
  * Channel naming conventions:
  * All channels are private (require authentication):
  * - private-user-{userId}: Personal notifications
- * - private-auction-{auctionId}: Auction-wide events (new items)
- * - private-item-{itemId}: Item events (bids, discussions)
+ * - private-auction-{auctionId}-{channelKey}: Auction-wide events (new items)
+ * - private-item-{itemId}-{channelKey}: Item events (bids, discussions)
+ *
+ * `channelKey` is the auction's current channel key (`Auction.channelKey`).
+ * It changes when a member loses access, which moves the auction and all of
+ * its items to new channel names; nothing is published on the old ones.
  */
 
 // =============================================================================
@@ -28,16 +32,27 @@ export type ChannelName = ItemChannel | UserChannel | AuctionChannel;
 // Channel Factories (Create type-safe channel names)
 // =============================================================================
 
+/**
+ * An auction channel key: 32 URL-safe characters (nanoid's alphabet, which
+ * includes the lowercase hex keys the migration created). Every character is
+ * one Pusher allows in a channel name.
+ */
+export const CHANNEL_KEY_PATTERN = /^[A-Za-z0-9_-]{32}$/;
+
 export const Channels = {
-  /** Private item channel - for bid updates and discussions (members only) */
-  item: (itemId: string): ItemChannel => `private-item-${itemId}`,
+  /**
+   * Private item channel - for bid updates and discussions (members only).
+   * `channelKey` is the current key of the item's auction.
+   */
+  item: (itemId: string, channelKey: string): ItemChannel =>
+    `private-item-${itemId}-${channelKey}`,
 
   /** Private user channel - for personal notifications (outbid, etc.) */
   privateUser: (userId: string): UserChannel => `private-user-${userId}`,
 
   /** Private auction channel - for auction events (new items, member changes) */
-  privateAuction: (auctionId: string): AuctionChannel =>
-    `private-auction-${auctionId}`,
+  privateAuction: (auctionId: string, channelKey: string): AuctionChannel =>
+    `private-auction-${auctionId}-${channelKey}`,
 } as const;
 
 // =============================================================================
@@ -67,6 +82,9 @@ export const Events = {
   AUCTION_UPDATED: "auction:updated",
   AUCTION_CLOSED: "auction:closed",
   MEMBER_JOINED: "member:joined",
+
+  // Channel events (private user channel)
+  CHANNELS_ROTATED: "channels:rotated",
 } as const;
 
 // =============================================================================
@@ -203,6 +221,16 @@ export interface MemberJoinedEvent {
   role: string;
 }
 
+/**
+ * The auction's channel key changed (private user channel, sent to each
+ * remaining member). It carries no key: the client fetches the current one
+ * from `GET /api/auctions/{auctionId}/realtime-channels`, which only members
+ * can read.
+ */
+export interface ChannelsRotatedEvent {
+  auctionId: string;
+}
+
 // =============================================================================
 // Type Map for Event Payloads
 // =============================================================================
@@ -221,4 +249,5 @@ export interface EventPayloadMap {
   [Events.AUCTION_UPDATED]: AuctionUpdatedEvent;
   [Events.AUCTION_CLOSED]: AuctionClosedEvent;
   [Events.MEMBER_JOINED]: MemberJoinedEvent;
+  [Events.CHANNELS_ROTATED]: ChannelsRotatedEvent;
 }

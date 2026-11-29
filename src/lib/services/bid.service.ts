@@ -317,7 +317,12 @@ export async function placeBid(
       include: {
         currency: true,
         auction: {
-          select: { id: true, name: true, bidderVisibility: true },
+          select: {
+            id: true,
+            name: true,
+            bidderVisibility: true,
+            channelKey: true,
+          },
         },
       },
     }),
@@ -401,7 +406,12 @@ export async function placeBid(
     newEndDate: newEndDate?.toISOString() || undefined,
   });
   runInBackground(
-    () => publish(Channels.item(itemId), Events.BID_NEW, bidEvent),
+    () =>
+      publish(
+        Channels.item(itemId, item.auction.channelKey),
+        Events.BID_NEW,
+        bidEvent,
+      ),
     "bid:new publish",
   );
 

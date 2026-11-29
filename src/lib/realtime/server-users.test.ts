@@ -132,11 +132,15 @@ test("realtime user authentication and connection termination", async (t) => {
       requests.length = 0;
       error.mock.resetCalls();
       await terminateUserConnections("user-1");
-      await publish(Channels.item("item-id"), Events.ITEM_UPDATED, {
-        itemId: "item-id",
-        auctionId: "auction-id",
-        changes: {},
-      });
+      await publish(
+        Channels.item("item-id", "0123456789abcdef0123456789abcdef"),
+        Events.ITEM_UPDATED,
+        {
+          itemId: "item-id",
+          auctionId: "auction-id",
+          changes: {},
+        },
+      );
       assert.equal(requests.length, 2);
       assert.equal(error.mock.callCount(), 2);
       for (const { arguments: args } of error.mock.calls) {

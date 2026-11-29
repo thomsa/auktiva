@@ -173,6 +173,7 @@ export async function createDiscussion(
       auctionItem: {
         select: {
           auctionId: true,
+          auction: { select: { channelKey: true } },
         },
       },
     },
@@ -191,7 +192,11 @@ export async function createDiscussion(
   };
   runInBackground(
     () =>
-      publish(Channels.item(itemId), Events.DISCUSSION_NEW, discussionEvent),
+      publish(
+        Channels.item(itemId, discussion.auctionItem.auction.channelKey),
+        Events.DISCUSSION_NEW,
+        discussionEvent,
+      ),
     "discussion:new publish",
   );
 
@@ -249,7 +254,10 @@ export async function deleteDiscussion(discussionId: string): Promise<void> {
   // Get discussion info before deleting for realtime event
   const discussion = await prisma.itemDiscussion.findUnique({
     where: { id: discussionId },
-    select: { auctionItemId: true },
+    select: {
+      auctionItemId: true,
+      auctionItem: { select: { auction: { select: { channelKey: true } } } },
+    },
   });
 
   await prisma.itemDiscussion.delete({
@@ -265,7 +273,10 @@ export async function deleteDiscussion(discussionId: string): Promise<void> {
     runInBackground(
       () =>
         publish(
-          Channels.item(discussion.auctionItemId),
+          Channels.item(
+            discussion.auctionItemId,
+            discussion.auctionItem.auction.channelKey,
+          ),
           Events.DISCUSSION_DELETED,
           deleteEvent,
         ),

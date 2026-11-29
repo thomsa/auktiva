@@ -156,7 +156,13 @@ model Auction {
   defaultAntiSnipe             Boolean  @default(false)   // Whether new items get anti-snipe by default
   defaultAntiSnipeThreshold    Int      @default(300)     // Seconds before end that triggers extension (60-3600)
   defaultAntiSnipeExtension    Int      @default(300)     // Seconds to extend by (5-3600)
-  
+
+  // Random part of the realtime channel names of the auction and its items:
+  // 32 URL-safe characters (nanoid for new auctions and rotations, hex for
+  // auctions the migration backfilled). Replaced whenever a member loses
+  // access, so sockets still subscribed to the old names receive nothing.
+  channelKey        String            @unique @default(nanoid(32))
+
   // Metadata
   createdAt         DateTime          @default(now())
   updatedAt         DateTime          @updatedAt
