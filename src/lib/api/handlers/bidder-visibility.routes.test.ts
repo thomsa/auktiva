@@ -5,6 +5,7 @@ import http from "node:http";
 import type net from "node:net";
 import os from "node:os";
 import path from "node:path";
+import { Channels } from "@/lib/realtime/events";
 import { applyMigrations } from "@/lib/testing/apply-migrations";
 import type { NextApiRequest, NextApiResponse } from "next";
 
@@ -458,14 +459,22 @@ async function surfacesFor(scenario: Scenario, viewer: ViewerKey) {
   };
 }
 
-function bidNewEvents(scenario: Scenario) {
+async function bidNewEvents(scenario: Scenario) {
   const events = published.filter(
     (event) =>
       event.name === "bid:new" && event.data.itemId === scenario.itemId,
   );
   assert.equal(events.length, 2, `${scenario.key}: two bid:new events`);
+  // Item events go out on the channel keyed with the auction's current key.
+  const { channelKey } = await services.prisma.auction.findUniqueOrThrow({
+    where: { id: scenario.auctionId },
+    select: { channelKey: true },
+  });
+  assert.ok(channelKey, `${scenario.key}: auction has a channel key`);
   for (const event of events) {
-    assert.deepEqual(event.channels, [`private-item-${scenario.itemId}`]);
+    assert.deepEqual(event.channels, [
+      Channels.item(scenario.itemId, channelKey),
+    ]);
   }
   return {
     bob: events.find((event) => event.data.amount === 10)!,
@@ -502,8 +511,8 @@ function assertEventFor(
 }
 
 for (const scenario of SCENARIOS) {
-  test(`${scenario.key}: the bid:new payload carries only visible bidders`, () => {
-    const events = bidNewEvents(scenario);
+  test(`${scenario.key}: the bid:new payload carries only visible bidders`, async () => {
+    const events = await bidNewEvents(scenario);
     assertEventFor(events.bob, "bob", scenario.bobHidden, "Bob's bid:new");
     assertEventFor(
       events.alice,
