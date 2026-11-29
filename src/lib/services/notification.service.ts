@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { NotificationType } from "@/generated/prisma/client";
 import type { Notification } from "@/generated/prisma/client";
 import { publish, Events, Channels } from "@/lib/realtime";
+import { runInBackground } from "@/lib/realtime/background";
 import { formatAuctionAmount } from "@/lib/currency-display";
 import { queueBiddingReopenedEmail } from "@/lib/email/service";
 import { createLogger } from "@/lib/logger";
@@ -122,19 +123,27 @@ export async function createNotification(
     itemId: notification.itemId,
     createdAt: notification.createdAt.toISOString(),
   };
-  publish(
-    Channels.privateUser(input.userId),
-    Events.NOTIFICATION_NEW,
-    notificationEvent,
+  runInBackground(
+    () =>
+      publish(
+        Channels.privateUser(input.userId),
+        Events.NOTIFICATION_NEW,
+        notificationEvent,
+      ),
+    "notification:new publish",
   );
 
   // Also publish updated unread count
   const unreadCount = await getUnreadCount(input.userId);
   const countEvent: NotificationCountEvent = { unreadCount };
-  publish(
-    Channels.privateUser(input.userId),
-    Events.NOTIFICATION_COUNT,
-    countEvent,
+  runInBackground(
+    () =>
+      publish(
+        Channels.privateUser(input.userId),
+        Events.NOTIFICATION_COUNT,
+        countEvent,
+      ),
+    "notification:count publish",
   );
 
   return notification;

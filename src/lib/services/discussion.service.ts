@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import type { AuctionMember } from "@/generated/prisma/client";
 import { publish, Events, Channels } from "@/lib/realtime";
+import { runInBackground } from "@/lib/realtime/background";
 import type {
   DiscussionNewEvent,
   DiscussionDeletedEvent,
@@ -188,7 +189,11 @@ export async function createDiscussion(
     createdAt: discussion.createdAt.toISOString(),
     parentId: discussion.parentId,
   };
-  publish(Channels.item(itemId), Events.DISCUSSION_NEW, discussionEvent);
+  runInBackground(
+    () =>
+      publish(Channels.item(itemId), Events.DISCUSSION_NEW, discussionEvent),
+    "discussion:new publish",
+  );
 
   return {
     id: discussion.id,
@@ -257,10 +262,14 @@ export async function deleteDiscussion(discussionId: string): Promise<void> {
       discussionId,
       itemId: discussion.auctionItemId,
     };
-    publish(
-      Channels.item(discussion.auctionItemId),
-      Events.DISCUSSION_DELETED,
-      deleteEvent,
+    runInBackground(
+      () =>
+        publish(
+          Channels.item(discussion.auctionItemId),
+          Events.DISCUSSION_DELETED,
+          deleteEvent,
+        ),
+      "discussion:deleted publish",
     );
   }
 }
