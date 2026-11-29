@@ -209,6 +209,8 @@ Use the `soketi` driver with any self-hosted Pusher-compatible server, such as S
 
 Server-side publishes use the `SOKETI_*` endpoint overrides first, then the matching `NEXT_PUBLIC_SOKETI_*` values. The defaults are `127.0.0.1`, port `6001`, and no TLS. The public hostname must be reachable by browsers. Rebuild the app after changing any `NEXT_PUBLIC_*` values. For Docker, pass them as build arguments. See [Build-time variables](/developers/deployment#build-time-variables).
 
+Auktiva needs no extra variable for user authentication, but the realtime server must allow it. Set `SOCKUDO_DEFAULT_APP_ENABLE_USER_AUTHENTICATION=true` on Sockudo or `SOKETI_DEFAULT_APP_USER_AUTHENTICATION=true` on Soketi. Without it, removed members keep receiving an auction's events on pages they already have open. See [Revoking access](/developers/realtime#revoking-access).
+
 #### Vercel with a self-hosted realtime server
 
 Use the push server's public hostname for both HTTPS publishes and browser WebSockets. Set these variables in the Vercel environment, then redeploy without the build cache. See the [realtime deployment runbook](/developers/realtime).

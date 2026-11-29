@@ -36,6 +36,8 @@ openssl rand -hex 32
 
 In `.env`, set `REALTIME_HOSTNAME=push.example.org` and `ACME_EMAIL`. Set `REALTIME_APP_KEY` and `REALTIME_APP_SECRET` to the generated values respectively, and choose a `REALTIME_APP_ID`. Set `REALTIME_ALLOWED_ORIGINS` to the comma-separated list of Auktiva browser origins, for example `https://auctions.example.org`. Include the scheme and any non-default port, with no trailing slash. Keep the file readable only by the deployment user.
 
+Auktiva signs every browser connection in with Pusher user authentication, so it can close a user's connections when they lose access to an auction. Sockudo and Soketi refuse sign-ins unless user authentication is enabled for the app. For Sockudo, set `SOCKUDO_DEFAULT_APP_ENABLE_USER_AUTHENTICATION=true` in the service environment. For Soketi, set `SOKETI_DEFAULT_APP_USER_AUTHENTICATION=true`. Without it, live updates still work, but removed members keep their open connections until they reload. See [Revoking access](#revoking-access).
+
 Start the bundle and inspect both services:
 
 ```bash
@@ -116,7 +118,7 @@ PUSHER_SECRET="your-app-secret"
 
 ### Option 3: Disabled (Polling Fallback)
 
-Set `NEXT_PUBLIC_REALTIME_DRIVER=disabled` or leave realtime unconfigured to use polling. When realtime is enabled, the app polls at its normal intervals while the WebSocket is disconnected. The browser retries automatically and stops polling when it reconnects. The item page, discussions, and notifications then refetch once to catch up on missed events.
+Set `NEXT_PUBLIC_REALTIME_DRIVER=disabled` or leave realtime unconfigured to use polling. When realtime is enabled, the app polls at its normal intervals while the WebSocket is disconnected. The browser retries automatically and stops polling when it reconnects. When the server closes the connection with a code pusher-js does not retry, such as 4009 after a user's connections are ended, the browser reconnects after 1, 2, 5, 10 and 30 seconds. A connection that stays up for a minute resets that count. After the last attempt the page keeps polling until it is reloaded. The item page, discussions, and notifications then refetch once to catch up on missed events.
 
 Polling intervals:
 
@@ -166,32 +168,78 @@ All events are sent on private channels that require authentication.
 
 **All channels in Auktiva are private** and require authentication. This ensures that only authorized users can receive realtime updates.
 
-| Channel                       | Who Can Subscribe                  |
-| ----------------------------- | ---------------------------------- |
-| `private-user-{userId}`       | Only the user with matching ID     |
-| `private-auction-{auctionId}` | Only members of the auction        |
-| `private-item-{itemId}`       | Only members of the item's auction |
+| Channel                       | Who Can Subscribe                                                                                            |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `private-user-{userId}`       | Only the user with matching ID                                                                               |
+| `private-auction-{auctionId}` | Only members of the auction                                                                                  |
+| `private-item-{itemId}`       | Members of the item's auction who can see the item: any member for a published item, the creator for a draft |
 
 ### Authentication Flow
 
-Private channels use Pusher's authentication protocol:
+The browser opens a connection only when a page subscribes to a private channel, so signed-out visitors hold none.
+
+**User authentication.** Before subscribing, the client calls `pusher.signin()`. pusher-js posts the socket ID to `/api/pusher/user-auth`. The endpoint requires a NextAuth session and signs user data that holds only the session's user ID (`{ "id": "..." }`), never a name or e-mail and never an ID the client sends. pusher-js signs in again after every reconnect.
+
+**Channel authorization.** Private channels use Pusher's authorization protocol:
 
 1. Client attempts to subscribe to `private-user-abc123`
 2. Pusher client automatically calls `/api/pusher/auth` with socket ID and channel name
 3. Server validates:
-   - User is logged in (NextAuth session)
-   - User has permission for this channel (e.g., `userId === channelUserId`)
-4. Server signs the auth response with `SOKETI_APP_SECRET` (HMAC-SHA256)
-5. Client presents signed auth to Soketi/Pusher
-6. Soketi/Pusher verifies signature and allows subscription
+   - User is logged in (NextAuth session, `401` otherwise)
+   - `socket_id` and `channel_name` are strings in Pusher's format (`400` otherwise)
+   - The channel is one of Auktiva's private channel kinds and the user may subscribe to it (`403` otherwise)
+4. Server signs the auth response with `SOKETI_APP_SECRET` or `PUSHER_SECRET` (HMAC-SHA256)
+5. Client presents signed auth to Sockudo, Soketi or Pusher
+6. The realtime server verifies the signature and allows the subscription
+
+Refused channel names are logged through the structured logger, with control characters replaced and the value cut to 100 characters.
 
 ### Authorization Rules
 
-| Channel Pattern               | Who Can Subscribe                  |
-| ----------------------------- | ---------------------------------- |
-| `private-user-{userId}`       | Only the user with matching ID     |
-| `private-auction-{auctionId}` | Only members of the auction        |
-| `private-item-{itemId}`       | Only members of the item's auction |
+| Channel Pattern               | Who Can Subscribe                                                                                            |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `private-user-{userId}`       | Only the user with matching ID                                                                               |
+| `private-auction-{auctionId}` | Only members of the auction                                                                                  |
+| `private-item-{itemId}`       | Members of the item's auction who can see the item: any member for a published item, the creator for a draft |
+
+The item rule matches the item page and the item lists. Owners and admins get no exception for drafts there, so they get none on the channel.
+
+### Revoking access
+
+Channel authorization only runs when a socket subscribes. When a user loses access, Auktiva closes their open connections with the provider's `terminate_connections` API:
+
+| Action                             | Whose connections close |
+| ---------------------------------- | ----------------------- |
+| An owner or admin removes a member | The removed member      |
+| A member leaves the auction        | That member             |
+| A user deletes their account       | That user               |
+
+The call runs after the database change commits, within the 5-second publish timeout. A failure is logged and never fails the membership change. Deleting an auction closes no connections, because nothing is published to its channels afterwards.
+
+Termination closes every connection the user holds, including their own channel and other auctions. The server closes them with code 4009, and pusher-js does not reconnect after codes 4000 to 4099, so the client reconnects with the bounded backoff described under [Option 3](#option-3-disabled-polling-fallback). Every channel is then authorized again. The lost auction's channels are refused with `403` and those parts of the page fall back to polling, while the user's other channels stay live. pusher-js does not retry a refused subscription on its own, only on the next reconnect.
+
+Termination needs user authentication on the realtime server. Pusher Channels supports both user authentication and terminating user connections. Sockudo and Soketi need user authentication enabled, as described under [Option 1](#option-1-self-hosted-realtime-server). With it enabled, the server closes connections that neither sign in nor subscribe to a private channel in time: Sockudo after 3600 seconds by default, Soketi after 30 seconds by default. Auktiva opens a connection only for a private channel and signs in first.
+
+### Rate limits
+
+Both endpoints use the in-memory rate limiter, keyed by client IP address:
+
+| Endpoint                | Limit                 | Reason                                                                                                                                                                                        |
+| ----------------------- | --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/api/pusher/auth`      | 240 requests a minute | One request per private channel. A reconnect authorizes every channel the tab holds again, including channels from pages visited earlier. Tabs and people behind one address share the limit. |
+| `/api/pusher/user-auth` | 60 requests a minute  | One sign-in per connection and one per reconnect.                                                                                                                                             |
+
+A refused request returns `429`, and the affected channel falls back to polling. On serverless hosts such as Vercel each instance keeps its own count, so the limits are a coarse guard.
+
+### Content Security Policy
+
+`next.config.ts` builds `connect-src` at build time with `buildConnectSrc` in `src/lib/realtime/csp.ts`:
+
+- Every build allows `'self'`, `https://www.google.com`, `https:` and `wss://*.pusher.com`.
+- Development builds also allow `ws://` and `wss://` on `localhost` and `127.0.0.1` on any port. Production builds (`NODE_ENV=production`, which `next build` sets) leave them out.
+- With the `soketi` driver, the configured browser origin is always added, for example `wss://push.example.org:443`. When `NEXT_PUBLIC_SOKETI_HOST` is unset, the client's default `ws://127.0.0.1:6001` is added.
+
+The `https:` source stays for now. The browser connections in the code are the app's own origin (API routes, image uploads through the API, images through `/api/uploads`, Vercel Analytics at `/_vercel/insights`), reCAPTCHA on `www.google.com` or `www.recaptcha.net`, the Vercel Toolbar on preview deployments (`https://vercel.live` and Pusher WebSockets), Pusher Channels over `wss://ws-{cluster}.pusher.com` with stats and HTTP fallbacks disabled, and the self-hosted realtime origin. The GitHub release checks run on the server. An explicit list has not been tested against production reCAPTCHA and the Vercel Toolbar yet. In browsers that follow CSP Level 3, `https:` also matches any `wss:` origin.
 
 ### Security Best Practices
 
@@ -204,12 +252,13 @@ Private channels use Pusher's authentication protocol:
 
 - **Their own notifications** - Only via `private-user-{theirId}`
 - **Auction events** - Only if they're a member of that auction
-- **Item events (bids, discussions)** - Only if they're a member of the item's auction
+- **Item events (bids, discussions)** - Only if they're a member of the item's auction and can see the item. A draft's events reach only its creator.
 
 Users **cannot**:
 
 - Subscribe to other users' private channels
-- Access auction or item channels without membership
+- Access auction or item channels without membership, or the channel of a draft they did not create
+- Keep receiving an auction's events on an open page after they are removed or leave, when the realtime server supports user authentication
 - Forge authentication (requires server-side secret)
 
 ## Troubleshooting
@@ -244,9 +293,14 @@ If you see "PUSHER LIMIT EXCEEDED" in logs:
 
 Private channels require authentication. Check:
 
-1. User is logged in
+1. User is logged in (`401`)
 2. `/api/pusher/auth` endpoint is accessible
-3. User has permission to access the channel (e.g., auction member)
+3. User has permission to access the channel, for example an auction member who can see the item (`403`)
+4. The client is under the rate limit (`429`)
+
+### Removed members still receive events
+
+Check that the realtime server accepts user authentication. With `REALTIME_DEBUG` enabled in the browser, a `pusher:error` after the request to `/api/pusher/user-auth` means the server refused the sign-in. Enable user authentication for the app as described under [Option 1](#option-1-self-hosted-realtime-server). Then remove a test member and check the realtime server's logs for the `terminate_connections` request.
 
 ## Local Development
 
