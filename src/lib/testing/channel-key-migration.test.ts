@@ -8,13 +8,16 @@ import { PrismaLibSql } from "@prisma/adapter-libsql";
 import { PrismaClient } from "@/generated/prisma/client";
 import { applyMigrations, listMigrations } from "./apply-migrations";
 import { migrateLikeTurso } from "./v1-22-upgrade-fixture";
+import { CHANNEL_KEY_PATTERN } from "@/lib/realtime/events";
 
 /**
  * The migration that adds `auctions.channelKey` rebuilds the auctions table.
  * On a database with data it must give every existing auction its own key
  * and keep every row that references an auction, both the way
  * `npm run db:migrate:turso` applies it (libSQL, whole script) and the way
- * the test helper applies it (Prisma, one statement at a time).
+ * the test helper applies it (Prisma, one statement at a time). A client
+ * built before the column (v1.24.0, during the deploy or after a rollback)
+ * must still be able to create auctions, so the column has a SQL default.
  */
 
 const MIGRATION = "20261129180000_add_auction_channel_key";
@@ -60,6 +63,30 @@ const COUNTS = `SELECT
   (SELECT count(*) FROM "auction_leaves") AS leaves`;
 
 type Row = Record<string, unknown>;
+
+/**
+ * The INSERT a v1.24.0 client sends for a new auction: every column it knows,
+ * none of them channelKey.
+ */
+const OLD_CLIENT_INSERTS = ["old1", "old2"].map(
+  (id) => `INSERT INTO "auctions" ("id", "name", "description", "joinMode",
+     "memberCanInvite", "inviteToken", "bidderVisibility", "endDate",
+     "itemEndMode", "thumbnailUrl", "defaultItemsEditableByAdmin",
+     "defaultAntiSnipe", "defaultAntiSnipeThreshold",
+     "defaultAntiSnipeExtension", "createdAt", "updatedAt", "creatorId")
+   VALUES ('${id}', 'Created by v1.24.0', NULL, 'INVITE_ONLY', false, NULL,
+     'VISIBLE', NULL, 'CUSTOM', NULL, false, false, 300, 300,
+     '2026-11-30T00:00:00.000Z', '2026-11-30T00:00:00.000Z', 'u1')`,
+);
+const OLD_CLIENT_KEYS = `SELECT "channelKey" FROM "auctions" ORDER BY "id"`;
+
+/** Every auction, old-client ones included, has its own valid key. */
+function assertDistinctKeys(rows: Row[], count: number) {
+  const keys = rows.map((row) => row.channelKey as string);
+  assert.equal(keys.length, count);
+  for (const key of keys) assert.match(key, CHANNEL_KEY_PATTERN);
+  assert.equal(new Set(keys).size, keys.length, "every auction has its own");
+}
 
 function assertMigrated(
   auctions: Row[],
@@ -121,14 +148,34 @@ test("libSQL (Turso): existing auctions get unique keys and keep their rows", as
   const indexes = await client.execute(`PRAGMA index_list("auctions")`);
   assertMigrated(auctions.rows, counts.rows[0], fk.rows, indexes.rows);
 
-  // A new auction gets a key from the Prisma client (nanoid), not from SQL.
+  // A v1.24.0 client inserts without channelKey: the SQL default fills it.
+  for (const insert of OLD_CLIENT_INSERTS) await client.execute(insert);
+  const old = await client.execute(
+    `SELECT "channelKey" FROM "auctions" WHERE "id" LIKE 'old%' ORDER BY "id"`,
+  );
+  for (const row of old.rows) {
+    assert.match(row.channelKey as string, /^[0-9a-f]{32}$/);
+  }
+
+  // The current Prisma client, given no key, gets the default back too.
   const prisma = new PrismaClient({ adapter: new PrismaLibSql({ url }) });
   prismaClients.push(prisma);
   const created = await prisma.auction.create({
     data: { id: "a4", name: "Four", creatorId: "u1" },
     select: { channelKey: true },
   });
-  assert.match(created.channelKey, /^[A-Za-z0-9_-]{32}$/);
+  assert.match(created.channelKey, CHANNEL_KEY_PATTERN);
+  assert.equal(
+    (
+      await prisma.auction.findUniqueOrThrow({
+        where: { id: "a4" },
+        select: { channelKey: true },
+      })
+    ).channelKey,
+    created.channelKey,
+  );
+
+  assertDistinctKeys((await client.execute(OLD_CLIENT_KEYS)).rows, 6);
 });
 
 test("Prisma, one statement at a time: the same result", async () => {
@@ -152,4 +199,9 @@ test("Prisma, one statement at a time: the same result", async () => {
     `PRAGMA index_list("auctions")`,
   );
   assertMigrated(auctions, counts, fk, indexes);
+
+  for (const insert of OLD_CLIENT_INSERTS) {
+    await prisma.$executeRawUnsafe(insert);
+  }
+  assertDistinctKeys(await prisma.$queryRawUnsafe<Row[]>(OLD_CLIENT_KEYS), 5);
 });

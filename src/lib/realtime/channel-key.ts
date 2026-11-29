@@ -11,8 +11,9 @@
 import { randomBytes, timingSafeEqual } from "node:crypto";
 
 /**
- * A new random channel key: 24 random bytes as base64url, 32 characters from
- * nanoid's alphabet, the same shape as the Prisma default for new auctions.
+ * A new random channel key: 24 random bytes as base64url, 32 characters
+ * from `A-Z`, `a-z`, `0-9`, `_` and `-`. The database default for auctions
+ * created by older clients is 32 lowercase hex characters, the same shape.
  */
 export function generateChannelKey(): string {
   return randomBytes(24).toString("base64url");

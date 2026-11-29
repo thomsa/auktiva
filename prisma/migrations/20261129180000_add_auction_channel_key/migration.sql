@@ -1,8 +1,11 @@
 -- Adds "channelKey", the random part of an auction's realtime channel names
 -- (private-auction-<id>-<key>, private-item-<itemId>-<key>). The app
 -- replaces it whenever a member loses access, so sockets still subscribed to
--- the old names stop receiving the auction's events. New auctions get a key
--- from the Prisma client (@default(nanoid(32))).
+-- the old names stop receiving the auction's events. The app writes a key
+-- when it creates an auction. The column's SQL default gives one to auctions
+-- created by a client that does not know the column (v1.24.0 during the
+-- deploy or after a rollback): 32 lowercase hex characters from a random
+-- 128-bit value. The schema declares it as @default(dbgenerated()).
 --
 -- SQLite cannot add a NOT NULL column without a constant default, so the
 -- table is rebuilt (Prisma's RedefineTables). The copy gives every existing
@@ -29,7 +32,7 @@ CREATE TABLE "new_auctions" (
     "defaultAntiSnipe" BOOLEAN NOT NULL DEFAULT false,
     "defaultAntiSnipeThreshold" INTEGER NOT NULL DEFAULT 300,
     "defaultAntiSnipeExtension" INTEGER NOT NULL DEFAULT 300,
-    "channelKey" TEXT NOT NULL,
+    "channelKey" TEXT NOT NULL DEFAULT (lower(hex(randomblob(16)))),
     "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" DATETIME NOT NULL,
     "creatorId" TEXT NOT NULL,

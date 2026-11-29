@@ -33,9 +33,10 @@ export type ChannelName = ItemChannel | UserChannel | AuctionChannel;
 // =============================================================================
 
 /**
- * An auction channel key: 32 URL-safe characters (nanoid's alphabet, which
- * includes the lowercase hex keys the migration created). Every character is
- * one Pusher allows in a channel name.
+ * An auction channel key: 32 URL-safe characters, either base64url from the
+ * app or lowercase hex from the database default (the migration's backfill
+ * and auctions an older client created). Every character is one Pusher
+ * allows in a channel name.
  */
 export const CHANNEL_KEY_PATTERN = /^[A-Za-z0-9_-]{32}$/;
 
