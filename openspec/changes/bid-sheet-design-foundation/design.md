@@ -322,7 +322,9 @@ they ship with the lot marker and tickets in change 2.
 `::selection` in pen, `caret-color: var(--pen)`, and a global
 `prefers-reduced-motion: reduce` rule that collapses animation and
 transition durations (as in the prototype). Components that animate state,
-such as the Live dot and garland twinkle, also have explicit steady styles.
+such as the Live dot and garland twinkle, also have explicit steady styles. Controls revealed only on hover (`group-hover:opacity-100`) also appear
+while keyboard focus is on them or inside their group, so no focus target is
+invisible.
 
 ### D11. Root `DESIGN.md` is rewritten in this change
 

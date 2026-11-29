@@ -307,7 +307,7 @@ Depth is paper on a desk: nearly flat. daisyUI's depth and noise are off (`--dep
 - **Lift Hover** (`shadow-lift-hover`; `0 14px 28px -16px rgb(20 33 61 / 0.35), 0 2px 6px rgb(20 33 61 / 0.06)`): hovered cards, popovers, dialogs and the toast. Dark: `0 18px 30px -18px rgb(0 0 0 / 0.8), 0 0 0 1px rgb(233 238 249 / 0.08)`.
 - **Field Border**: inputs, selects and textareas rest on a 1px border of ink at 55%, composited over the field's own sheet fill. 55% is the lowest whole step that meets 3:1 against the sheet, the desk and the deep desk in both themes, the season's desk tints included (light: 3.71, 3.39 and 3.12; light season: 3.33 on the green desk and 3.01 on its deep desk; dark and dark season: 5.14 or more). It darkens to 66% ink on hover.
 - **Field Ring** (`0 0 0 3px` of the field colour at 18%): a focused input, select or textarea, with its border in pen blue (danger on an invalid field).
-- **Focus Outline**: every other focusable element shows a 2px pen outline with a 2px offset, in and out of season. Links, ghost buttons and controls that daisyUI outlines in `currentColor` are pinned to the pen too. Menu items draw it inset.
+- **Focus Outline**: every other focusable element shows a 2px pen outline with a 2px offset, in and out of season. Links, ghost buttons and controls that daisyUI outlines in `currentColor` are pinned to the pen too. Menu items draw it inset. The outline appears at once rather than fading in, and controls that appear only on hover (`group-hover:opacity-100`, such as card Edit links, gallery arrows and the image-upload overlay) also appear while keyboard focus is on them or inside their group.
 
 ### Named Rules
 
