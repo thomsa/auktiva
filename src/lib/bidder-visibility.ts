@@ -1,21 +1,48 @@
 /**
- * Pure bidder-identity rules shared by the bid publisher and the item APIs.
- * Kept free of Prisma so they can be unit tested without a database.
+ * Pure bidder-identity rules shared by the bid publisher, the item APIs and
+ * the results page. Kept free of Prisma so they can be unit tested without a
+ * database.
  */
 
+export interface BidderIdentityInput {
+  /**
+   * The auction's stored `bidderVisibility`: VISIBLE, ANONYMOUS or PER_BID.
+   * Auctions created before the mode was introduced held the legacy
+   * `ITEM_CHOICE` default; migration
+   * 20261129190000_migrate_item_choice_bidder_visibility turns them into
+   * ANONYMOUS, and any value that escapes it is still treated as hidden.
+   */
+  bidderVisibility: string;
+  /**
+   * The stored `Bid.isAnonymous` (only ever true for PER_BID bids). Pass
+   * `true` when the bid is not loaded, so an unknown bid stays hidden.
+   */
+  bidIsAnonymous: boolean;
+  /** The deprecated per-item `AuctionItem.bidderAnonymous` flag. */
+  itemBidderAnonymous: boolean;
+}
+
 /**
- * Whether a bid's bidder must stay hidden from members other than the item
- * owner: every bid in an ANONYMOUS auction, and bids placed anonymously in a
- * PER_BID auction. `Bid.isAnonymous` is only ever stored for PER_BID bids.
- * Any other mode follows the per-bid flag, like the item API's bid list.
+ * Whether a bid's bidder is hidden from a viewer without extra privilege.
+ * Callers decide privilege themselves (the item owner everywhere; on the
+ * results page also auction admins and the bidder).
+ *
+ * The bidder is hidden when the item carries the legacy `bidderAnonymous`
+ * flag, in ANONYMOUS and legacy ITEM_CHOICE auctions, in any mode this code
+ * does not know, and for anonymous bids in a PER_BID auction. Only VISIBLE
+ * auctions and named PER_BID bids show the bidder.
  */
-export function isBidderIdentityHidden(
-  bidderVisibility: string,
-  bidIsAnonymous: boolean,
-): boolean {
-  if (bidderVisibility === "VISIBLE") return false;
-  if (bidderVisibility === "ANONYMOUS") return true;
-  return bidIsAnonymous;
+export function isBidderIdentityHidden(input: BidderIdentityInput): boolean {
+  if (input.itemBidderAnonymous) return true;
+  switch (input.bidderVisibility) {
+    case "VISIBLE":
+      return false;
+    case "PER_BID":
+      return input.bidIsAnonymous;
+    default:
+      // ANONYMOUS, the legacy ITEM_CHOICE default, and unknown modes.
+      return true;
+  }
 }
 
 /**
@@ -38,24 +65,37 @@ export function redactHighestBidderId(
   return null;
 }
 
+export interface ListedBidderContext {
+  isItemOwner: boolean;
+  bidderVisibility: string;
+  /** The item's deprecated `bidderAnonymous` flag. */
+  itemBidderAnonymous: boolean;
+}
+
 /**
  * Redact `highestBidderId` in list contexts (auction item lists, the item
  * page sidebar, the dashboard), which do not load the top bid. The id is kept
  * when it is the viewer's own, when the viewer created the item (the owner
- * sees every bidder), or in a VISIBLE auction. Every other case is `null`,
+ * sees every bidder), or when `isBidderIdentityHidden` shows every bid of the
+ * item (a VISIBLE auction without the item flag). Every other case is `null`,
  * PER_BID included, because a list cannot tell whether the top bid was
  * placed anonymously.
  */
 export function redactListedHighestBidderId(
   highestBidderId: string | null,
   viewerId: string,
-  context: { isItemOwner: boolean; bidderVisibility: string },
+  context: ListedBidderContext,
 ): string | null {
   if (!highestBidderId) return null;
   if (highestBidderId === viewerId) return highestBidderId;
   if (context.isItemOwner) return highestBidderId;
-  if (context.bidderVisibility === "VISIBLE") return highestBidderId;
-  return null;
+  const hidden = isBidderIdentityHidden({
+    bidderVisibility: context.bidderVisibility,
+    // The top bid is not loaded here, so treat it as possibly anonymous.
+    bidIsAnonymous: true,
+    itemBidderAnonymous: context.itemBidderAnonymous,
+  });
+  return hidden ? null : highestBidderId;
 }
 
 /**
@@ -66,13 +106,15 @@ export function redactListedHighestBidderId(
 export function redactListedItemBidderIds<
   T extends {
     creatorId: string;
+    bidderAnonymous: boolean;
     highestBidderId: string | null;
     winnerNotifiedUserId: string | null;
   },
 >(item: T, viewerId: string, bidderVisibility: string): T {
-  const context = {
+  const context: ListedBidderContext = {
     isItemOwner: item.creatorId === viewerId,
     bidderVisibility,
+    itemBidderAnonymous: item.bidderAnonymous,
   };
   return {
     ...item,

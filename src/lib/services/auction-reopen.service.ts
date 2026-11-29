@@ -2,10 +2,11 @@ import { prisma } from "@/lib/prisma";
 import type { Auction, Prisma } from "@/generated/prisma/client";
 import { BadRequestError, NotFoundError } from "@/lib/api/errors";
 import { isResultItemEnded } from "@/lib/results-summary";
-import { publish, Events, Channels } from "@/lib/realtime";
+import { Events } from "@/lib/realtime";
 import type { ItemUpdatedEvent } from "@/lib/realtime/events";
 import { createLogger } from "@/lib/logger";
 import * as notificationService from "./notification.service";
+import { publishToItem } from "./realtime-channel.service";
 
 const reopenLogger = createLogger("auction-reopen");
 
@@ -270,7 +271,9 @@ async function announceReopenedItems(
         auctionId: auction.id,
         changes: { endDate: null },
       };
-      await publish(Channels.item(item.id), Events.ITEM_UPDATED, event);
+      // The key is read again here: a removal that committed after the
+      // transition must not get this event on the old channel name.
+      await publishToItem(auction.id, item.id, Events.ITEM_UPDATED, event);
     } catch (err) {
       reopenLogger.error(
         { err, auctionId: auction.id, itemId: item.id },

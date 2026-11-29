@@ -12,6 +12,7 @@ import {
   type ResultSourceItem,
   type WinnerVisibilityInput,
 } from "@/lib/results-summary";
+import { isBidderIdentityHidden } from "@/lib/bidder-visibility";
 
 const NOW = new Date("2026-06-15T12:00:00.000Z");
 const PAST = "2026-06-14T12:00:00.000Z";
@@ -91,8 +92,43 @@ test("plain bidder: an unknown mode hides the winner", () => {
   assert.deepEqual(visibility({ bidderVisibility: "SOMETHING_ELSE" }), HIDDEN);
 });
 
+test("plain bidder: the legacy ITEM_CHOICE mode hides the winner", () => {
+  for (const bidIsAnonymous of [false, true]) {
+    assert.deepEqual(
+      visibility({ bidderVisibility: "ITEM_CHOICE", bidIsAnonymous }),
+      HIDDEN,
+    );
+  }
+});
+
+test("plain bidder: the verdict matches the shared isBidderIdentityHidden rule", () => {
+  for (const bidderVisibility of [
+    "VISIBLE",
+    "ANONYMOUS",
+    "PER_BID",
+    "ITEM_CHOICE",
+    "SOMETHING_ELSE",
+  ]) {
+    for (const bidIsAnonymous of [false, true]) {
+      for (const itemBidderAnonymous of [false, true]) {
+        const expected = !isBidderIdentityHidden({
+          bidderVisibility,
+          bidIsAnonymous,
+          itemBidderAnonymous,
+        });
+        assert.equal(
+          visibility({ bidderVisibility, bidIsAnonymous, itemBidderAnonymous })
+            .showIdentity,
+          expected,
+          `${bidderVisibility}/${bidIsAnonymous}/${itemBidderAnonymous}`,
+        );
+      }
+    }
+  }
+});
+
 test("item creator sees name and email in every mode once ended", () => {
-  for (const mode of ["VISIBLE", "ANONYMOUS", "PER_BID"]) {
+  for (const mode of ["VISIBLE", "ANONYMOUS", "PER_BID", "ITEM_CHOICE"]) {
     assert.deepEqual(
       visibility({
         bidderVisibility: mode,
@@ -106,7 +142,7 @@ test("item creator sees name and email in every mode once ended", () => {
 });
 
 test("admin sees name and email in every mode once ended", () => {
-  for (const mode of ["VISIBLE", "ANONYMOUS", "PER_BID"]) {
+  for (const mode of ["VISIBLE", "ANONYMOUS", "PER_BID", "ITEM_CHOICE"]) {
     assert.deepEqual(
       visibility({
         bidderVisibility: mode,
@@ -135,7 +171,7 @@ test("creator and admin get no email while the item is still open", () => {
 });
 
 test("the winning bidder always sees themselves, without the email", () => {
-  for (const mode of ["VISIBLE", "ANONYMOUS", "PER_BID"]) {
+  for (const mode of ["VISIBLE", "ANONYMOUS", "PER_BID", "ITEM_CHOICE"]) {
     assert.deepEqual(
       visibility({
         bidderVisibility: mode,
@@ -262,7 +298,7 @@ test("groupTotalsByCurrency skips non-finite amounts", () => {
 // ---------------------------------------------------------------------------
 
 test("legacy item bidderAnonymous hides the winner from other members", () => {
-  for (const mode of ["VISIBLE", "PER_BID"]) {
+  for (const mode of ["VISIBLE", "PER_BID", "ITEM_CHOICE"]) {
     assert.deepEqual(
       visibility({ bidderVisibility: mode, itemBidderAnonymous: true }),
       HIDDEN,

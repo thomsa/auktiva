@@ -13,6 +13,7 @@ import { useSession } from "next-auth/react";
 import PusherJS from "pusher-js";
 import type { Channel, Options as PusherOptions } from "pusher-js";
 import {
+  createReconnectPolicy,
   getClientConfig,
   isClientRealtimeEnabled,
 } from "@/lib/realtime/client";
@@ -55,10 +56,35 @@ let pusherInstance: PusherJS | null = null;
 let connectionFailed = false;
 let hasConnected = false;
 let reconnectCount = 0;
+let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
+const reconnectPolicy = createReconnectPolicy();
 const realtimeListeners = new Set<() => void>();
 
 function notifyRealtimeListeners() {
   for (const listener of realtimeListeners) listener();
+}
+
+/**
+ * pusher-js does not reconnect after close codes 4000-4099. The server sends
+ * 4009 when it ends a user's connections (for example after they leave an
+ * auction), so reconnect a bounded number of times: every channel is then
+ * authorized again, and channels the user lost are refused.
+ */
+function scheduleReconnect() {
+  if (reconnectTimer !== undefined || !pusherInstance) return;
+
+  const delay = reconnectPolicy.disconnected();
+  if (delay === null) {
+    logError("Connection closed by the server. Falling back to polling.");
+    return;
+  }
+
+  const jitteredDelay = delay + Math.round(Math.random() * delay * 0.2);
+  log(`Disconnected by the server. Reconnecting in ${jitteredDelay} ms`);
+  reconnectTimer = setTimeout(() => {
+    reconnectTimer = undefined;
+    pusherInstance?.connect();
+  }, jitteredDelay);
 }
 
 function handleConnectionState({
@@ -73,7 +99,10 @@ function handleConnectionState({
   if (current === "connected") {
     if (hasConnected) reconnectCount += 1;
     hasConnected = true;
+    reconnectPolicy.connected();
     log("Connected successfully!");
+  } else if (current === "disconnected") {
+    scheduleReconnect();
   } else if (current === "unavailable") {
     logError("Connection unavailable. Retrying.");
   } else if (current === "failed") {
@@ -115,6 +144,12 @@ function getPusherClient(): PusherJS | null {
       enabledTransports: config.enabledTransports,
       disableStats: config.disableStats,
       authEndpoint: config.authEndpoint,
+      // Signing in lets the server close this user's sockets when they lose
+      // access to an auction.
+      userAuthentication: {
+        endpoint: config.userAuthEndpoint,
+        transport: "ajax",
+      },
     };
 
     // Soketi-specific options
@@ -152,9 +187,13 @@ function getPusherClient(): PusherJS | null {
   return connectionFailed ? null : pusherInstance;
 }
 
+/**
+ * Listen for connection and subscription changes. Only a channel subscription
+ * opens the connection, so signed-out visitors, who have no private channels,
+ * hold no socket the realtime server would close for not signing in.
+ */
 function subscribeToRealtime(listener: () => void): () => void {
   realtimeListeners.add(listener);
-  getPusherClient();
   return () => {
     realtimeListeners.delete(listener);
   };
@@ -210,6 +249,76 @@ export function useOnRealtimeReconnect(
 }
 
 /**
+ * Refresh a mounted consumer once after it moves to a different channel
+ * (an auction's channel key rotated) and the new subscription succeeded, so
+ * it catches up on events published while it was moving.
+ */
+export function useOnChannelChange(
+  channel: Channel | null,
+  refresh: () => unknown,
+) {
+  const { isConnected } = useRealtimeStatus(channel);
+  const name = channel?.name ?? null;
+  const lastName = useRef(name);
+
+  useEffect(() => {
+    if (!name || !isConnected || lastName.current === name) return;
+    const moved = lastName.current !== null;
+    lastName.current = name;
+    if (moved) void refresh();
+  }, [isConnected, name, refresh]);
+}
+
+/** Channel authorizations refused with 403, counted per channel name. */
+const channelRefusals = new Map<string, number>();
+
+function authErrorStatus(error: unknown): number | undefined {
+  return typeof error === "object" &&
+    error !== null &&
+    "status" in error &&
+    typeof error.status === "number"
+    ? error.status
+    : undefined;
+}
+
+/**
+ * How many times the app refused this channel's authorization (403) since
+ * the page subscribed. A refusal means the user lost access or the page
+ * holds an old channel key; the consumer then fetches the current key.
+ */
+export function useChannelRefusals(channelName: ChannelName | null): number {
+  return useSyncExternalStore(
+    subscribeToRealtime,
+    () => (channelName ? (channelRefusals.get(channelName) ?? 0) : 0),
+    () => 0,
+  );
+}
+
+/**
+ * Unsubscribe from every auction and item channel under this channel key,
+ * after the key rotated or the user lost access to its auction. pusher-js
+ * would otherwise keep the channels and authorize them again after each
+ * reconnect.
+ */
+export function releaseKeyedChannels(channelKey: string): void {
+  if (!pusherInstance) return;
+  const suffix = `-${channelKey}`;
+  for (const channel of pusherInstance.allChannels()) {
+    const { name } = channel;
+    if (
+      (name.startsWith("private-auction-") ||
+        name.startsWith("private-item-")) &&
+      name.endsWith(suffix)
+    ) {
+      log(`Unsubscribing from channel: ${name}`);
+      pusherInstance.unsubscribe(name);
+      channelRefusals.delete(name);
+    }
+  }
+  notifyRealtimeListeners();
+}
+
+/**
  * Hook to subscribe to a channel and listen for events
  * @param channelName - Must be created using Channels.item(), Channels.privateUser(), or Channels.privateAuction()
  */
@@ -219,16 +328,27 @@ export function useChannel(channelName: ChannelName | null): Channel | null {
       if (!channelName) return () => {};
 
       const unsubscribe = subscribeToRealtime(listener);
-      const pusher = pusherInstance;
+      const pusher = getPusherClient();
       if (pusher && !connectionFailed && !pusher.channel(channelName)) {
+        // Every channel is private, so a subscriber is signed in to the app.
+        // pusher-js signs in once and again after each reconnect.
+        pusher.signin();
         log(`Subscribing to channel: ${channelName}`);
         const channel = pusher.subscribe(channelName);
         channel.bind("pusher:subscription_succeeded", () => {
           log(`Subscribed to channel: ${channelName}`);
+          channelRefusals.delete(channelName);
           notifyRealtimeListeners();
         });
         channel.bind("pusher:subscription_error", (error: unknown) => {
           logError(`Failed to subscribe to channel: ${channelName}`, error);
+          if (authErrorStatus(error) === 403) {
+            channelRefusals.set(
+              channelName,
+              (channelRefusals.get(channelName) ?? 0) + 1,
+            );
+            notifyRealtimeListeners();
+          }
         });
         notifyRealtimeListeners();
       }
@@ -284,26 +404,43 @@ export function usePrivateUserChannel(): Channel | null {
 }
 
 /**
- * Hook to subscribe to an auction's private channel (for members only)
+ * Hook to subscribe to an auction's private channel (for members only).
+ * `channelKey` is the auction's current key (see useAuctionChannelKey);
+ * without one nothing is subscribed.
  */
 export function usePrivateAuctionChannel(
   auctionId: string | null,
+  channelKey: string | null,
 ): Channel | null {
-  return useChannel(auctionId ? Channels.privateAuction(auctionId) : null);
+  return useChannel(
+    auctionId && channelKey
+      ? Channels.privateAuction(auctionId, channelKey)
+      : null,
+  );
 }
 
 /**
- * Hook to subscribe to an item's private channel (for bid updates)
+ * Hook to subscribe to an item's private channel (for bid updates).
+ * `channelKey` is the current key of the item's auction; without one nothing
+ * is subscribed.
  */
-export function useItemChannel(itemId: string | null): Channel | null {
-  return useChannel(itemId ? Channels.item(itemId) : null);
+export function useItemChannel(
+  itemId: string | null,
+  channelKey: string | null,
+): Channel | null {
+  return useChannel(
+    itemId && channelKey ? Channels.item(itemId, channelKey) : null,
+  );
 }
 
 /**
  * Hook to subscribe to an auction's private channel
  */
-export function useAuctionChannel(auctionId: string | null): Channel | null {
-  return useChannel(auctionId ? Channels.privateAuction(auctionId) : null);
+export function useAuctionChannel(
+  auctionId: string | null,
+  channelKey: string | null,
+): Channel | null {
+  return usePrivateAuctionChannel(auctionId, channelKey);
 }
 
 /**

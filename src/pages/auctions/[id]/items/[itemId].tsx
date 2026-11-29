@@ -7,15 +7,19 @@ import { SeasonGarland } from "@/components/seasonal";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import { ItemsSidebar, SidebarItem } from "@/components/item/ItemsSidebar";
 import { DiscussionSection } from "@/components/item/DiscussionSection";
+import { AuctionAccessLost } from "@/components/auction/AuctionAccessLost";
 import { Button } from "@/components/ui/button";
 import { RichTextRenderer } from "@/components/ui/rich-text-editor";
 import { useToast } from "@/components/ui/toast";
 import { usePollingInterval } from "@/hooks/ui";
 import {
+  useAuctionChannelKey,
   useItemChannel,
   useEvent,
+  useOnChannelChange,
   useOnRealtimeReconnect,
   useRealtimeSWRConfig,
+  Channels,
   Events,
 } from "@/hooks/realtime";
 import type { BidNewEvent } from "@/lib/realtime/events";
@@ -81,6 +85,8 @@ interface ItemDetailProps {
     bidderVisibility: string;
     /** Ends items that have no end date of their own. */
     endDate: string | null;
+    /** Current realtime channel key; only members receive it. */
+    channelKey: string;
   };
   auctionItems: SidebarItem[];
   itemSidebarCollapsed: boolean;
@@ -201,20 +207,58 @@ export default function ItemDetailPage({
     disabled: !!initialIsEnded,
   });
 
-  const itemChannel = useItemChannel(initialItem.id);
+  // The auction's channel key follows rotations (a member lost access). When
+  // this viewer is the one who lost access, the page stops fetching and
+  // shows why.
+  const realtimeAccess = useAuctionChannelKey(
+    auction.id,
+    auction.channelKey,
+    (channelKey) => Channels.item(initialItem.id, channelKey),
+  );
+  const { accessLost, markAccessLost } = realtimeAccess;
+  const itemChannel = useItemChannel(initialItem.id, realtimeAccess.channelKey);
 
   // Get SWR config based on realtime connection status
   // When realtime is connected: disables polling (updates come via WebSocket)
   // When realtime is disconnected: falls back to polling
   const swrConfig = useRealtimeSWRConfig(baseRefreshInterval, itemChannel);
 
+  // A 403 means the viewer is no longer a member of the auction.
+  const handleFetchError = useCallback(
+    (fetchError: { status?: number }) => {
+      if (fetchError?.status === 403) markAccessLost();
+    },
+    [markAccessLost],
+  );
+
   // Live bids that still need the item API: a currency profile this page
   // could not resolve yet, or a hidden bidder this viewer may know more about.
-  const [bidRevalidation] = useState(createBidRevalidationTracker);
+  const [bidRevalidation, setBidRevalidation] = useState(
+    createBidRevalidationTracker,
+  );
+
+  // The page stays mounted when the sidebar or a notification moves to
+  // another item, so the state that belongs to one item starts fresh: a bid
+  // typed for one item must never be sent for the next. The auction-wide
+  // access state follows the auction id in useAuctionChannelKey.
+  const [stateItemId, setStateItemId] = useState(initialItem.id);
+  if (stateItemId !== initialItem.id) {
+    setStateItemId(initialItem.id);
+    setSelectedImageIndex(0);
+    setBidAmount("");
+    setSelectedCurrencyProfileId("");
+    setDenominationBid({});
+    setBidAsAnonymous(false);
+    setError(null);
+    setIsLoading(false);
+    setShowEndModal(false);
+    setIsEndingItem(false);
+    setBidRevalidation(createBidRevalidationTracker());
+  }
 
   // Fetch latest item data with SWR
   const { data, mutate } = useSWR<ItemResponse>(
-    `/api/auctions/${auction.id}/items/${initialItem.id}`,
+    accessLost ? null : `/api/auctions/${auction.id}/items/${initialItem.id}`,
     fetcher,
     {
       fallbackData: { item: initialItem, bids: initialBids },
@@ -225,16 +269,20 @@ export default function ItemDetailPage({
       // SWR reports success only for a fetch no later mutation overlapped,
       // so its bids include every bid merged from realtime events so far.
       onSuccess: bidRevalidation.settle,
+      onError: handleFetchError,
     },
   );
   useOnRealtimeReconnect(itemChannel, mutate);
+  // After a key rotation, catch up once on the new channel.
+  useOnChannelChange(itemChannel, mutate);
 
   const { data: currencyContext } = useSWR<AuctionCurrencyContextResponse>(
-    `/api/auctions/${auction.id}/currencies`,
+    accessLost ? null : `/api/auctions/${auction.id}/currencies`,
     fetcher,
     {
       revalidateOnFocus: false,
       dedupingInterval: 30000,
+      onError: handleFetchError,
     },
   );
 
@@ -472,6 +520,20 @@ export default function ItemDetailPage({
       setIsEndingItem(false);
     }
   };
+
+  if (accessLost) {
+    return (
+      <div className="min-h-screen bg-base-200 relative overflow-x-hidden">
+        <div className="relative z-10 mb-5 sm:mb-0">
+          <Navbar user={user} />
+          <main className="min-h-[calc(100vh-64px)]">
+            <AuctionAccessLost auctionName={auction.name} />
+          </main>
+        </div>
+        <MobileBottomNav />
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-base-200 relative overflow-x-hidden">
@@ -757,8 +819,10 @@ export default function ItemDetailPage({
 
                       {/* Discussions Section */}
                       <DiscussionSection
+                        key={initialItem.id}
                         auctionId={auction.id}
                         itemId={initialItem.id}
+                        channelKey={realtimeAccess.channelKey}
                         currentUserId={user.id}
                         itemCreatorId={initialItem.creator.id}
                         isOwnerOrAdmin={isOwnerOrAdmin}
@@ -1184,6 +1248,7 @@ export const getServerSideProps = withAuth(async (context) => {
         name: membership.auction.name,
         bidderVisibility: membership.auction.bidderVisibility,
         endDate: membership.auction.endDate?.toISOString() ?? null,
+        channelKey: membership.auction.channelKey,
       },
       auctionItems,
       itemSidebarCollapsed: userSettings?.itemSidebarCollapsed ?? false,

@@ -25,7 +25,13 @@ export interface ClientRealtimeConfig {
   enabledTransports: ("ws" | "wss")[];
   disableStats: boolean;
   authEndpoint: string;
+  userAuthEndpoint: string;
 }
+
+const AUTH_ENDPOINTS = {
+  authEndpoint: "/api/pusher/auth",
+  userAuthEndpoint: "/api/pusher/user-auth",
+} as const;
 
 /**
  * Get client-side Pusher configuration from environment variables
@@ -43,7 +49,7 @@ export function getClientConfig(): ClientRealtimeConfig {
       forceTLS: false,
       enabledTransports: [],
       disableStats: true,
-      authEndpoint: "/api/pusher/auth",
+      ...AUTH_ENDPOINTS,
     };
   }
 
@@ -62,10 +68,14 @@ export function getClientConfig(): ClientRealtimeConfig {
       wsPort: useTLS ? undefined : port,
       wssPort: useTLS ? port : undefined,
       forceTLS: useTLS,
-      // pusher-js uses the ws strategy with a secure URL when forceTLS is true.
-      enabledTransports: useTLS ? ["ws"] : ["ws", "wss"],
+      // Only pusher-js's "ws" transport: it connects to wss://host:wssPort
+      // when forceTLS is true and to ws://host:wsPort otherwise. Its "wss"
+      // transport is a TLS fallback tried only without forceTLS, and with no
+      // wssPort it would dial wss://host:443, which is not this server and
+      // which the CSP's connect-src blocks.
+      enabledTransports: ["ws"],
       disableStats: true,
-      authEndpoint: "/api/pusher/auth",
+      ...AUTH_ENDPOINTS,
     };
   }
 
@@ -77,7 +87,7 @@ export function getClientConfig(): ClientRealtimeConfig {
     forceTLS: true,
     enabledTransports: ["ws", "wss"],
     disableStats: true,
-    authEndpoint: "/api/pusher/auth",
+    ...AUTH_ENDPOINTS,
   };
 }
 
@@ -87,4 +97,58 @@ export function getClientConfig(): ClientRealtimeConfig {
 export function isClientRealtimeEnabled(): boolean {
   const config = getClientConfig();
   return config.driver !== "disabled" && !!config.key;
+}
+
+/**
+ * Waits before each reconnect after the server closed the connection with a
+ * code pusher-js does not retry (4000-4099, such as 4009 when the app ends a
+ * user's connections). After the last one the client stays on polling until
+ * the page is reloaded.
+ */
+export const REALTIME_RECONNECT_DELAYS_MS = [1000, 2000, 5000, 10000, 30000];
+
+/** A connection that lasted this long resets the reconnect attempts. */
+export const REALTIME_STABLE_CONNECTION_MS = 60_000;
+
+export interface ReconnectPolicy {
+  /** Call when the connection reaches "connected". */
+  connected(): void;
+  /**
+   * Call when the connection reaches "disconnected". Returns the delay before
+   * the next attempt, or null when the attempts are used up.
+   */
+  disconnected(): number | null;
+}
+
+/**
+ * Bounded reconnects after the server refuses or ends a connection. The
+ * attempts reset only after a connection stays up, so a server that accepts
+ * and then closes every connection cannot keep the client looping.
+ */
+export function createReconnectPolicy({
+  delays = REALTIME_RECONNECT_DELAYS_MS,
+  stableMs = REALTIME_STABLE_CONNECTION_MS,
+  now = Date.now,
+}: {
+  delays?: readonly number[];
+  stableMs?: number;
+  now?: () => number;
+} = {}): ReconnectPolicy {
+  let attempts = 0;
+  let connectedAt: number | null = null;
+
+  return {
+    connected() {
+      connectedAt = now();
+    },
+    disconnected() {
+      if (connectedAt !== null && now() - connectedAt >= stableMs) {
+        attempts = 0;
+      }
+      connectedAt = null;
+
+      if (attempts >= delays.length) return null;
+      return delays[attempts++];
+    },
+  };
 }

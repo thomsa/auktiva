@@ -24,6 +24,14 @@ export function v122Migrations(): string[] {
   return listMigrations().filter((name) => name < V1_23_MIGRATIONS[0]);
 }
 
+/**
+ * Migrations added after v1.23.0. The upgrade tests run the current code,
+ * so a migration run applies these too.
+ */
+export function laterMigrations(): string[] {
+  return listMigrations().filter((name) => name > V1_23_MIGRATIONS.at(-1)!);
+}
+
 export interface MigrateRun {
   applied: string[];
   skipped: string[];

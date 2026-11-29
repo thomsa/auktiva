@@ -6,6 +6,7 @@ import {
   MemberRole,
 } from "../src/generated/prisma/client.js";
 import { createPrismaClient } from "../src/lib/prisma";
+import { generateChannelKey } from "../src/lib/realtime/channel-key";
 import { faker } from "@faker-js/faker";
 import { hash } from "bcryptjs";
 import { seedCurrencies } from "./seed-currencies";
@@ -401,6 +402,9 @@ async function main() {
 
     const auction = await prisma.auction.create({
       data: {
+        // Written here, as createAuction does, so the seed also works on a
+        // database created with `prisma db push`, which lacks the SQL default.
+        channelKey: generateChannelKey(),
         name: scenario.name,
         description: scenario.description,
         joinMode: scenario.joinMode,

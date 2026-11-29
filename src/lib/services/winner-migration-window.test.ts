@@ -9,11 +9,13 @@ import { PrismaLibSql } from "@prisma/adapter-libsql";
 import { PrismaClient } from "@/generated/prisma/client";
 import {
   diagnoseTable,
+  laterMigrations,
   migrateLikeTurso,
   readUpgradeSql,
   runV122Notifier,
   seedV122Data,
   v122Migrations,
+  V1_23_MIGRATIONS,
 } from "@/lib/testing/v1-22-upgrade-fixture";
 import {
   runSqlStatements,
@@ -129,8 +131,18 @@ async function verifyChecks() {
 }
 
 test("deploy first: v1.23.0 code cannot read items on the v1.22.0 schema", async (t) => {
+  // Selects the columns v1.23.0 added: the current client also reads
+  // columns from later migrations, which would fail first.
   const error = await prisma.auctionItem
-    .findFirst({ where: { id: "charity-own" } })
+    .findFirst({
+      where: { id: "charity-own" },
+      select: {
+        id: true,
+        winnerNotifiedUserId: true,
+        winnerNotifiedAmount: true,
+        winnerNotifiedAt: true,
+      },
+    })
     .then(
       () => null,
       (err: Error) => err,
@@ -146,7 +158,7 @@ test("deploy first: v1.23.0 code cannot read items on the v1.22.0 schema", async
 
 test("window: the v1.22.0 notifier on the migrated schema", async (t) => {
   const run = await migrateLikeTurso(migrator);
-  assert.equal(run.applied.length, 2);
+  assert.deepEqual(run.applied, [...V1_23_MIGRATIONS, ...laterMigrations()]);
 
   const windowStart = new Date();
   const sent = await runV122Notifier(prisma);

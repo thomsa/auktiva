@@ -3,3 +3,4 @@
  */
 
 export * from "./usePusher";
+export * from "./useAuctionChannelKey";

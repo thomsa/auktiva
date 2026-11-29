@@ -103,12 +103,13 @@ docker start soketi
 
 # Or create new container
 docker run -d --name soketi --restart unless-stopped \
-  -p 6001:6001 \
+  -p 127.0.0.1:6001:6001 \
   -e SOKETI_DEFAULT_APP_ID=auktiva \
   -e SOKETI_DEFAULT_APP_KEY=your-key \
   -e SOKETI_DEFAULT_APP_SECRET=your-secret \
-  -e SOKETI_DEFAULT_APP_HOST=0.0.0.0 \
-  quay.io/soketi/soketi:latest
+  -e SOKETI_DEFAULT_APP_USER_AUTHENTICATION=true \
+  -e SOKETI_DEFAULT_APP_ENABLE_CLIENT_MESSAGES=false \
+  quay.io/soketi/soketi:1.6.1-16-debian@sha256:713223456cf16459833f9cccef5711055e9c546bf88d910bbd817601563ef762
 ```
 
 ### WebSocket connection fails in browser

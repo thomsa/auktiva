@@ -7,13 +7,56 @@ import {
   redactListedItemBidderIds,
 } from "./bidder-visibility";
 
-test("isBidderIdentityHidden follows the auction mode and per-bid flag", () => {
-  assert.equal(isBidderIdentityHidden("VISIBLE", false), false);
-  assert.equal(isBidderIdentityHidden("VISIBLE", true), false);
-  assert.equal(isBidderIdentityHidden("ANONYMOUS", false), true);
-  assert.equal(isBidderIdentityHidden("ANONYMOUS", true), true);
-  assert.equal(isBidderIdentityHidden("PER_BID", false), false);
-  assert.equal(isBidderIdentityHidden("PER_BID", true), true);
+const hidden = (
+  bidderVisibility: string,
+  bidIsAnonymous: boolean,
+  itemBidderAnonymous = false,
+) =>
+  isBidderIdentityHidden({
+    bidderVisibility,
+    bidIsAnonymous,
+    itemBidderAnonymous,
+  });
+
+test("isBidderIdentityHidden: VISIBLE shows every bid", () => {
+  assert.equal(hidden("VISIBLE", false), false);
+  // Bid.isAnonymous is only stored for PER_BID and is ignored here.
+  assert.equal(hidden("VISIBLE", true), false);
+});
+
+test("isBidderIdentityHidden: ANONYMOUS hides every bid", () => {
+  assert.equal(hidden("ANONYMOUS", false), true);
+  assert.equal(hidden("ANONYMOUS", true), true);
+});
+
+test("isBidderIdentityHidden: PER_BID follows the per-bid flag", () => {
+  assert.equal(hidden("PER_BID", false), false);
+  assert.equal(hidden("PER_BID", true), true);
+});
+
+test("isBidderIdentityHidden: the legacy ITEM_CHOICE mode hides every bid", () => {
+  assert.equal(hidden("ITEM_CHOICE", false), true);
+  assert.equal(hidden("ITEM_CHOICE", true), true);
+});
+
+test("isBidderIdentityHidden: unknown modes hide every bid", () => {
+  for (const mode of ["", "visible", "SOMETHING_NEW", "per_bid"]) {
+    assert.equal(hidden(mode, false), true, mode);
+    assert.equal(hidden(mode, true), true, mode);
+  }
+});
+
+test("isBidderIdentityHidden: the item flag hides the bidder in every mode", () => {
+  for (const mode of [
+    "VISIBLE",
+    "ANONYMOUS",
+    "PER_BID",
+    "ITEM_CHOICE",
+    "UNKNOWN",
+  ]) {
+    assert.equal(hidden(mode, false, true), true, mode);
+    assert.equal(hidden(mode, true, true), true, mode);
+  }
 });
 
 const named = (id: string) => ({ user: { id } });
@@ -61,26 +104,36 @@ test("no highest bidder or no bids gives null", () => {
   assert.equal(redactHighestBidderId("user_a", "viewer", []), null);
 });
 
-const member = { isItemOwner: false };
+const ALL_MODES = ["VISIBLE", "ANONYMOUS", "PER_BID", "ITEM_CHOICE", "UNKNOWN"];
+const member = { isItemOwner: false, itemBidderAnonymous: false };
 
 test("a listed item keeps the viewer's own highest bid in every mode", () => {
-  for (const bidderVisibility of ["VISIBLE", "ANONYMOUS", "PER_BID"]) {
-    assert.equal(
-      redactListedHighestBidderId("me", "me", { ...member, bidderVisibility }),
-      "me",
-    );
+  for (const bidderVisibility of ALL_MODES) {
+    for (const itemBidderAnonymous of [false, true]) {
+      assert.equal(
+        redactListedHighestBidderId("me", "me", {
+          isItemOwner: false,
+          bidderVisibility,
+          itemBidderAnonymous,
+        }),
+        "me",
+      );
+    }
   }
 });
 
 test("the item owner keeps the listed highest bidder in every mode", () => {
-  for (const bidderVisibility of ["VISIBLE", "ANONYMOUS", "PER_BID"]) {
-    assert.equal(
-      redactListedHighestBidderId("user_a", "owner", {
-        isItemOwner: true,
-        bidderVisibility,
-      }),
-      "user_a",
-    );
+  for (const bidderVisibility of ALL_MODES) {
+    for (const itemBidderAnonymous of [false, true]) {
+      assert.equal(
+        redactListedHighestBidderId("user_a", "owner", {
+          isItemOwner: true,
+          bidderVisibility,
+          itemBidderAnonymous,
+        }),
+        "user_a",
+      );
+    }
   }
 });
 
@@ -94,15 +147,32 @@ test("a VISIBLE auction keeps the listed highest bidder for members", () => {
   );
 });
 
-test("ANONYMOUS and PER_BID lists hide another member's highest bid", () => {
+test("the item flag hides the listed highest bidder even in a VISIBLE auction", () => {
+  assert.equal(
+    redactListedHighestBidderId("user_a", "viewer", {
+      isItemOwner: false,
+      bidderVisibility: "VISIBLE",
+      itemBidderAnonymous: true,
+    }),
+    null,
+  );
+});
+
+test("ANONYMOUS, PER_BID, ITEM_CHOICE and unknown lists hide another member's highest bid", () => {
   // PER_BID too: a list does not load the top bid's anonymity flag.
-  for (const bidderVisibility of ["ANONYMOUS", "PER_BID", "UNKNOWN"]) {
+  for (const bidderVisibility of [
+    "ANONYMOUS",
+    "PER_BID",
+    "ITEM_CHOICE",
+    "UNKNOWN",
+  ]) {
     assert.equal(
       redactListedHighestBidderId("user_a", "viewer", {
         ...member,
         bidderVisibility,
       }),
       null,
+      bidderVisibility,
     );
   }
 });
@@ -112,6 +182,7 @@ test("a listed item without a highest bidder stays null", () => {
     redactListedHighestBidderId(null, "viewer", {
       isItemOwner: true,
       bidderVisibility: "VISIBLE",
+      itemBidderAnonymous: false,
     }),
     null,
   );
@@ -122,6 +193,7 @@ function makeRow(overrides: Record<string, unknown> = {}) {
     id: "item_1",
     name: "Lantern",
     creatorId: "owner",
+    bidderAnonymous: false,
     currentBid: 360,
     highestBidderId: "user_a" as string | null,
     winnerNotifiedUserId: "user_a" as string | null,
@@ -132,11 +204,19 @@ function makeRow(overrides: Record<string, unknown> = {}) {
 }
 
 test("an item row hides both bidder ids from members of hidden modes", () => {
-  for (const bidderVisibility of ["ANONYMOUS", "PER_BID"]) {
-    const row = makeRow();
+  const cases: [string, boolean][] = [
+    ["ANONYMOUS", false],
+    ["PER_BID", false],
+    ["ITEM_CHOICE", false],
+    ["UNKNOWN", false],
+    // The item flag alone hides the bidder in a VISIBLE auction.
+    ["VISIBLE", true],
+  ];
+  for (const [bidderVisibility, bidderAnonymous] of cases) {
+    const row = makeRow({ bidderAnonymous });
     const redacted = redactListedItemBidderIds(row, "viewer", bidderVisibility);
-    assert.equal(redacted.highestBidderId, null);
-    assert.equal(redacted.winnerNotifiedUserId, null);
+    assert.equal(redacted.highestBidderId, null, bidderVisibility);
+    assert.equal(redacted.winnerNotifiedUserId, null, bidderVisibility);
     assert.equal(JSON.stringify(redacted).includes("user_a"), false);
     // Every other field is left as it was, and the input is not mutated.
     assert.deepEqual(redacted, {
@@ -149,13 +229,18 @@ test("an item row hides both bidder ids from members of hidden modes", () => {
 });
 
 test("an item row keeps bidder ids for self, the owner and VISIBLE", () => {
-  const row = makeRow();
-  for (const [viewerId, bidderVisibility] of [
-    ["user_a", "ANONYMOUS"],
-    ["owner", "ANONYMOUS"],
-    ["owner", "PER_BID"],
-    ["viewer", "VISIBLE"],
-  ]) {
+  const cases: [string, string, boolean][] = [
+    ["user_a", "ANONYMOUS", false],
+    ["user_a", "ITEM_CHOICE", false],
+    ["user_a", "VISIBLE", true],
+    ["owner", "ANONYMOUS", false],
+    ["owner", "PER_BID", false],
+    ["owner", "ITEM_CHOICE", false],
+    ["owner", "VISIBLE", true],
+    ["viewer", "VISIBLE", false],
+  ];
+  for (const [viewerId, bidderVisibility, bidderAnonymous] of cases) {
+    const row = makeRow({ bidderAnonymous });
     const redacted = redactListedItemBidderIds(row, viewerId, bidderVisibility);
     assert.equal(redacted.highestBidderId, "user_a");
     assert.equal(redacted.winnerNotifiedUserId, "user_a");

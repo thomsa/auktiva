@@ -1,6 +1,8 @@
 import { prisma } from "@/lib/prisma";
 import type { AuctionMember } from "@/generated/prisma/client";
-import { publish, Events, Channels } from "@/lib/realtime";
+import { Events } from "@/lib/realtime";
+import { runInBackground } from "@/lib/realtime/background";
+import { publishToItem } from "./realtime-channel.service";
 import type {
   DiscussionNewEvent,
   DiscussionDeletedEvent,
@@ -169,11 +171,7 @@ export async function createDiscussion(
           image: true,
         },
       },
-      auctionItem: {
-        select: {
-          auctionId: true,
-        },
-      },
+      auctionItem: { select: { auctionId: true } },
     },
   });
 
@@ -188,7 +186,16 @@ export async function createDiscussion(
     createdAt: discussion.createdAt.toISOString(),
     parentId: discussion.parentId,
   };
-  publish(Channels.item(itemId), Events.DISCUSSION_NEW, discussionEvent);
+  runInBackground(
+    () =>
+      publishToItem(
+        discussion.auctionItem.auctionId,
+        itemId,
+        Events.DISCUSSION_NEW,
+        discussionEvent,
+      ),
+    "discussion:new publish",
+  );
 
   return {
     id: discussion.id,
@@ -244,7 +251,10 @@ export async function deleteDiscussion(discussionId: string): Promise<void> {
   // Get discussion info before deleting for realtime event
   const discussion = await prisma.itemDiscussion.findUnique({
     where: { id: discussionId },
-    select: { auctionItemId: true },
+    select: {
+      auctionItemId: true,
+      auctionItem: { select: { auctionId: true } },
+    },
   });
 
   await prisma.itemDiscussion.delete({
@@ -257,10 +267,15 @@ export async function deleteDiscussion(discussionId: string): Promise<void> {
       discussionId,
       itemId: discussion.auctionItemId,
     };
-    publish(
-      Channels.item(discussion.auctionItemId),
-      Events.DISCUSSION_DELETED,
-      deleteEvent,
+    runInBackground(
+      () =>
+        publishToItem(
+          discussion.auctionItem.auctionId,
+          discussion.auctionItemId,
+          Events.DISCUSSION_DELETED,
+          deleteEvent,
+        ),
+      "discussion:deleted publish",
     );
   }
 }

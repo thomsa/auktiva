@@ -6,6 +6,7 @@ import {
   BadRequestError,
 } from "@/lib/api/errors";
 import * as itemService from "@/lib/services/item.service";
+import { isItemVisibleTo } from "@/lib/services/item-visibility";
 import { isResultItemEnded } from "@/lib/results-summary";
 import { redactHighestBidderId } from "@/lib/bidder-visibility";
 import { prisma } from "@/lib/prisma";
@@ -130,7 +131,14 @@ export const getItem: ApiHandler = async (_req, res, ctx) => {
   // membership and visibility rules.
   const item = await itemService.getItemForDetailPage(itemId, auctionId);
 
-  if (!item) {
+  // A draft is only visible to its creator; to anyone else it does not exist.
+  if (
+    !item ||
+    !isItemVisibleTo(
+      { isPublished: item.isPublished, creatorId: item.creator.id },
+      ctx.session!.user.id,
+    )
+  ) {
     throw new NotFoundError("Item not found");
   }
 
@@ -159,6 +167,7 @@ export const getItem: ApiHandler = async (_req, res, ctx) => {
     ctx.session!.user.id,
     item.creator.id,
     membership.auction.bidderVisibility,
+    item.bidderAnonymous,
   );
 
   // Get winner email if applicable

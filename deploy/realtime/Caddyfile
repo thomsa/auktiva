@@ -4,6 +4,12 @@
 
 {$REALTIME_HOSTNAME} {
 	@realtime path /app/* /apps/* /up
+	# Signed HTTP API: events, batch events and terminate_connections.
+	# Pusher events are at most a few KB; reject oversized bodies here.
+	@api path /apps/*
+	request_body @api {
+		max_size 1MB
+	}
 	route {
 		reverse_proxy @realtime realtime:6001
 		respond 404

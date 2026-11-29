@@ -1,7 +1,13 @@
 import { prisma } from "@/lib/prisma";
 import type { AuctionMember } from "@/generated/prisma/client";
-import { publish, Events, Channels } from "@/lib/realtime";
+import { Events, terminateUserConnections } from "@/lib/realtime";
+import { runInBackground } from "@/lib/realtime/background";
 import * as notificationService from "./notification.service";
+import {
+  announceChannelRotation,
+  publishToItem,
+  rotateAuctionChannelKey,
+} from "./realtime-channel.service";
 
 // ============================================================================
 // Types
@@ -145,6 +151,12 @@ export async function removeMember(memberId: string): Promise<void> {
     member.userId,
   );
 
+  // The channel key was rotated in the same transaction, so nothing is
+  // published on the channels the removed user may still hold. Also close
+  // their signed-in sockets so their open pages notice at once. Never throws.
+  await terminateUserConnections(member.userId);
+  announceChannelRotation([member.auctionId]);
+
   // Publish realtime events and notify restored bidders (fire-and-forget)
   publishBidUpdatesAndNotify(member.auctionId, affectedItems);
 }
@@ -258,6 +270,12 @@ export async function leaveAuction(
     true, // enforce preflight checks inside the transaction
   );
 
+  // The channel key was rotated in the same transaction; also close the
+  // user's signed-in sockets, so their pages reconnect without this auction.
+  // Never throws.
+  await terminateUserConnections(userId);
+  announceChannelRotation([auctionId]);
+
   // Publish realtime events and notify restored bidders (fire-and-forget)
   publishBidUpdatesAndNotify(auctionId, affectedItems);
 }
@@ -281,6 +299,7 @@ interface AffectedItem {
  * - Only deletes bids on active items (preserves ended item results)
  * - Recalculates currentBid/highestBidderId for affected active items
  * - Deletes the membership record
+ * - Rotates the auction's channel key
  */
 async function cleanupMemberBidsAndRemove(
   auctionId: string,
@@ -408,6 +427,10 @@ async function cleanupMemberBidsAndRemove(
       create: { auctionId, userId },
       update: { leftAt: new Date() },
     });
+
+    // 8. Move the auction to new channel names. Sockets still subscribed to
+    // the old ones, signed in or not, receive nothing from now on.
+    await rotateAuctionChannelKey(tx, auctionId);
   });
 
   return { affectedItems };
@@ -416,6 +439,8 @@ async function cleanupMemberBidsAndRemove(
 /**
  * After the transaction commits, publish realtime events for each affected
  * item so other clients see updated bids. Also notify restored highest bidders.
+ * Each publish reads the auction's key when it runs, so a second removal that
+ * commits in the meantime never gets an event on an outdated channel name.
  */
 function publishBidUpdatesAndNotify(
   auctionId: string,
@@ -423,11 +448,15 @@ function publishBidUpdatesAndNotify(
 ): void {
   for (const item of affectedItems) {
     // Publish ITEM_UPDATED so clients refetch bid data
-    publish(Channels.item(item.itemId), Events.ITEM_UPDATED, {
-      itemId: item.itemId,
-      auctionId,
-      changes: {},
-    });
+    runInBackground(
+      () =>
+        publishToItem(auctionId, item.itemId, Events.ITEM_UPDATED, {
+          itemId: item.itemId,
+          auctionId,
+          changes: {},
+        }),
+      "item:updated publish",
+    );
 
     // Notify the restored highest bidder (if any) that they're winning again
     if (item.newHighestBidderId && item.newHighestBid !== null) {

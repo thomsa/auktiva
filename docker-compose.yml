@@ -11,6 +11,22 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+      # NEXT_PUBLIC_* values are built into the image (browser bundle and CSP),
+      # so the runtime environment below cannot change them. Compose reads them
+      # from .env next to this file. Rebuild after changing them:
+      #   docker compose up -d --build
+      # Keep these defaults in sync with the runtime values below.
+      args:
+        NEXT_PUBLIC_REALTIME_DRIVER: ${NEXT_PUBLIC_REALTIME_DRIVER:-disabled}
+        NEXT_PUBLIC_SOKETI_APP_KEY: ${NEXT_PUBLIC_SOKETI_APP_KEY:-}
+        # Browsers must reach this host. The bundled soketi service is
+        # published on 127.0.0.1:6001 only. Use your public host (and a TLS
+        # proxy with NEXT_PUBLIC_SOKETI_USE_TLS=true) for remote users.
+        NEXT_PUBLIC_SOKETI_HOST: ${NEXT_PUBLIC_SOKETI_HOST:-localhost}
+        NEXT_PUBLIC_SOKETI_PORT: ${NEXT_PUBLIC_SOKETI_PORT:-6001}
+        NEXT_PUBLIC_SOKETI_USE_TLS: ${NEXT_PUBLIC_SOKETI_USE_TLS:-false}
+        NEXT_PUBLIC_PUSHER_KEY: ${NEXT_PUBLIC_PUSHER_KEY:-}
+        NEXT_PUBLIC_PUSHER_CLUSTER: ${NEXT_PUBLIC_PUSHER_CLUSTER:-}
     container_name: auktiva
     restart: unless-stopped
     ports:
@@ -50,10 +66,11 @@ services:
       # Optional: reCAPTCHA
       - NEXT_PUBLIC_RECAPTCHA_SITE_KEY=${NEXT_PUBLIC_RECAPTCHA_SITE_KEY:-}
       - RECAPTCHA_SECRET_KEY=${RECAPTCHA_SECRET_KEY:-}
-      # Optional: Realtime (Soketi)
+      # Optional: Realtime. The NEXT_PUBLIC_* values must match the build
+      # args above; the server publishes to the soketi service internally.
       - NEXT_PUBLIC_REALTIME_DRIVER=${NEXT_PUBLIC_REALTIME_DRIVER:-disabled}
       - NEXT_PUBLIC_SOKETI_APP_KEY=${NEXT_PUBLIC_SOKETI_APP_KEY:-}
-      - NEXT_PUBLIC_SOKETI_HOST=${NEXT_PUBLIC_SOKETI_HOST:-soketi}
+      - NEXT_PUBLIC_SOKETI_HOST=${NEXT_PUBLIC_SOKETI_HOST:-localhost}
       - NEXT_PUBLIC_SOKETI_PORT=${NEXT_PUBLIC_SOKETI_PORT:-6001}
       - NEXT_PUBLIC_SOKETI_USE_TLS=${NEXT_PUBLIC_SOKETI_USE_TLS:-false}
       - SOKETI_APP_ID=${SOKETI_APP_ID:-auktiva}
@@ -61,6 +78,11 @@ services:
       - SOKETI_HOST=soketi
       - SOKETI_PORT=6001
       - SOKETI_USE_TLS=false
+      # Optional: Realtime (Pusher Channels)
+      - NEXT_PUBLIC_PUSHER_KEY=${NEXT_PUBLIC_PUSHER_KEY:-}
+      - NEXT_PUBLIC_PUSHER_CLUSTER=${NEXT_PUBLIC_PUSHER_CLUSTER:-}
+      - PUSHER_APP_ID=${PUSHER_APP_ID:-}
+      - PUSHER_SECRET=${PUSHER_SECRET:-}
       # Features
       - ALLOW_OPEN_AUCTIONS=${ALLOW_OPEN_AUCTIONS:-false}
     volumes:
@@ -89,17 +111,28 @@ services:
   # Soketi - WebSocket Server (Optional, for realtime features)
   # ---------------------------------------------------------------------------
   soketi:
-    image: quay.io/soketi/soketi:latest
+    # Soketi 1.6.1 (latest release), pinned by digest. Never use latest.
+    # Keep in sync with SOKETI_IMAGE in cli/realtime-env.ts.
+    image: quay.io/soketi/soketi:1.6.1-16-debian@sha256:713223456cf16459833f9cccef5711055e9c546bf88d910bbd817601563ef762
     container_name: soketi
     restart: unless-stopped
+    # Plain ws:// on loopback only. The app reaches soketi:6001 on the Compose
+    # network. For remote browsers, put a TLS proxy on this host in front of
+    # 127.0.0.1:6001 (NEXT_PUBLIC_SOKETI_USE_TLS=true). Publishing on all
+    # interfaces ("6001:6001") sends realtime traffic unencrypted.
     ports:
-      - "6001:6001"
+      - "127.0.0.1:6001:6001"
     environment:
       - SOKETI_DEBUG=${SOKETI_DEBUG:-false}
+      # Listen on all container interfaces so the published port reaches it.
+      - SOKETI_HOST=0.0.0.0
       - SOKETI_DEFAULT_APP_ID=${SOKETI_APP_ID:-auktiva}
       - SOKETI_DEFAULT_APP_KEY=${NEXT_PUBLIC_SOKETI_APP_KEY:-}
       - SOKETI_DEFAULT_APP_SECRET=${SOKETI_APP_SECRET:-}
-      - SOKETI_DEFAULT_APP_HOST=0.0.0.0
+      # Needed for pusher:signin, which the app uses to terminate a removed
+      # member's connections. Soketi 1.6.1 has no allowed-origins setting.
+      - SOKETI_DEFAULT_APP_USER_AUTHENTICATION=true
+      - SOKETI_DEFAULT_APP_ENABLE_CLIENT_MESSAGES=false
     healthcheck:
       test:
         [

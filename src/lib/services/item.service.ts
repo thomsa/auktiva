@@ -2,15 +2,23 @@ import { prisma } from "@/lib/prisma";
 import { getPublicUrl } from "@/lib/storage";
 import { queueNewItemEmails } from "@/lib/email/service";
 import * as notificationService from "./notification.service";
-import { publish, Events, Channels } from "@/lib/realtime";
+import { Events } from "@/lib/realtime";
+import { runInBackground } from "@/lib/realtime/background";
+import { publishToAuction } from "./realtime-channel.service";
+import { createLogger } from "@/lib/logger";
 import type { ItemCreatedEvent } from "@/lib/realtime/events";
 import type { AuctionItem, AuctionMember } from "@/generated/prisma/client";
 import { isResultItemEnded } from "@/lib/results-summary";
+import { isItemVisibleTo, visibleItemsWhere } from "./item-visibility";
+import { runWithConcurrency } from "@/lib/utils/bounded-concurrency";
 import {
+  isBidderIdentityHidden,
   redactHighestBidderId,
   redactListedHighestBidderId,
   redactListedItemBidderIds,
 } from "@/lib/bidder-visibility";
+
+const logger = createLogger("item-service");
 
 // ============================================================================
 // Types
@@ -184,6 +192,55 @@ export interface ItemDetailPageData {
 }
 
 // ============================================================================
+// Bid visibility
+// ============================================================================
+
+/** A bid row as the bid readers load it (user id and name only). */
+type BidRowForDisplay = Omit<BidForDisplay, "createdAt" | "user"> & {
+  createdAt: Date;
+  user: { id: string; name: string | null };
+};
+
+interface BidDisplayContext {
+  isItemOwner: boolean;
+  bidderVisibility: string;
+  itemBidderAnonymous: boolean;
+}
+
+/**
+ * Serialize a bid for one viewer. The item owner sees every bidder with the
+ * stored per-bid flag; everyone else gets `user: null, isAnonymous: true`
+ * when `isBidderIdentityHidden` hides the bidder, and the named bidder with
+ * `isAnonymous: false` otherwise.
+ */
+function toBidForDisplay(
+  bid: BidRowForDisplay,
+  context: BidDisplayContext,
+): BidForDisplay {
+  const base = {
+    id: bid.id,
+    amount: bid.amount,
+    normalizedAmount: bid.normalizedAmount,
+    enteredRepresentation: bid.enteredRepresentation,
+    currencyProfile: bid.currencyProfile,
+    createdAt: bid.createdAt.toISOString(),
+  };
+
+  if (context.isItemOwner) {
+    return { ...base, isAnonymous: bid.isAnonymous, user: bid.user };
+  }
+
+  const hidden = isBidderIdentityHidden({
+    bidderVisibility: context.bidderVisibility,
+    bidIsAnonymous: bid.isAnonymous,
+    itemBidderAnonymous: context.itemBidderAnonymous,
+  });
+  return hidden
+    ? { ...base, isAnonymous: true, user: null }
+    : { ...base, isAnonymous: false, user: bid.user };
+}
+
+// ============================================================================
 // Query Functions
 // ============================================================================
 
@@ -271,7 +328,7 @@ export async function getItemDetailPageData(
   if (!item || item.auctionId !== auctionId) return null;
 
   // Check if user can view this item (must be published or creator)
-  if (!item.isPublished && item.creatorId !== viewerId) {
+  if (!isItemVisibleTo(item, viewerId)) {
     return null;
   }
 
@@ -312,58 +369,13 @@ export async function getItemDetailPageData(
   }
 
   // Filter user info based on visibility settings
-  const bids: BidForDisplay[] = bidsRaw.map((bid) => {
-    if (isItemOwner) {
-      return {
-        id: bid.id,
-        amount: bid.amount,
-        normalizedAmount: bid.normalizedAmount,
-        enteredRepresentation: bid.enteredRepresentation,
-        currencyProfile: bid.currencyProfile,
-        createdAt: bid.createdAt.toISOString(),
-        isAnonymous: bid.isAnonymous,
-        user: bid.user,
-      };
-    }
-
-    if (bidderVisibility === "VISIBLE") {
-      return {
-        id: bid.id,
-        amount: bid.amount,
-        normalizedAmount: bid.normalizedAmount,
-        enteredRepresentation: bid.enteredRepresentation,
-        currencyProfile: bid.currencyProfile,
-        createdAt: bid.createdAt.toISOString(),
-        isAnonymous: false,
-        user: bid.user,
-      };
-    }
-
-    if (bidderVisibility === "ANONYMOUS") {
-      return {
-        id: bid.id,
-        amount: bid.amount,
-        normalizedAmount: bid.normalizedAmount,
-        enteredRepresentation: bid.enteredRepresentation,
-        currencyProfile: bid.currencyProfile,
-        createdAt: bid.createdAt.toISOString(),
-        isAnonymous: true,
-        user: null,
-      };
-    }
-
-    // PER_BID
-    return {
-      id: bid.id,
-      amount: bid.amount,
-      normalizedAmount: bid.normalizedAmount,
-      enteredRepresentation: bid.enteredRepresentation,
-      currencyProfile: bid.currencyProfile,
-      createdAt: bid.createdAt.toISOString(),
-      isAnonymous: bid.isAnonymous,
-      user: bid.isAnonymous ? null : bid.user,
-    };
-  });
+  const bids: BidForDisplay[] = bidsRaw.map((bid) =>
+    toBidForDisplay(bid, {
+      isItemOwner,
+      bidderVisibility,
+      itemBidderAnonymous: item.bidderAnonymous,
+    }),
+  );
 
   // Get item images
   const images = await prisma.auctionItemImage.findMany({
@@ -524,15 +536,16 @@ export async function getItemForEditPage(
 }
 
 /**
- * Get all items for an auction, with the highest bidder and recorded winner
- * ids redacted for the viewer
+ * Get the items of an auction the viewer may see (published, or their own
+ * drafts), with the highest bidder and recorded winner ids redacted for the
+ * viewer
  */
 export async function getAuctionItems(
   auctionId: string,
   viewerId: string,
 ): Promise<AuctionItem[]> {
   const items = await prisma.auctionItem.findMany({
-    where: { auctionId },
+    where: { auctionId, ...visibleItemsWhere(viewerId) },
     include: {
       currency: true,
       creator: {
@@ -562,7 +575,7 @@ export async function getAuctionItemsForListPage(
   const items = await prisma.auctionItem.findMany({
     where: {
       auctionId,
-      OR: [{ isPublished: true }, { creatorId: userId }],
+      ...visibleItemsWhere(userId),
     },
     include: {
       currency: {
@@ -602,6 +615,7 @@ export async function getAuctionItemsForListPage(
     highestBidderId: redactListedHighestBidderId(item.highestBidderId, userId, {
       isItemOwner: item.creatorId === userId,
       bidderVisibility: item.auction.bidderVisibility,
+      itemBidderAnonymous: item.bidderAnonymous,
     }),
     userHasBid: userBidItemIds.has(item.id),
     endDate: item.endDate?.toISOString() || null,
@@ -627,7 +641,7 @@ export async function getAuctionItemsForSidebar(
   const items = await prisma.auctionItem.findMany({
     where: {
       auctionId,
-      OR: [{ isPublished: true }, { creatorId: userId }],
+      ...visibleItemsWhere(userId),
     },
     select: {
       id: true,
@@ -638,6 +652,7 @@ export async function getAuctionItemsForSidebar(
       createdAt: true,
       creatorId: true,
       highestBidderId: true,
+      bidderAnonymous: true,
       auction: { select: { bidderVisibility: true } },
       currency: {
         select: { symbol: true },
@@ -674,6 +689,7 @@ export async function getAuctionItemsForSidebar(
     highestBidderId: redactListedHighestBidderId(item.highestBidderId, userId, {
       isItemOwner: item.creatorId === userId,
       bidderVisibility: item.auction.bidderVisibility,
+      itemBidderAnonymous: item.bidderAnonymous,
     }),
     thumbnailUrl: item.images[0]?.url ? getPublicUrl(item.images[0].url) : null,
     userHasBid: userBidItemIds.has(item.id),
@@ -689,6 +705,8 @@ export async function getItemBidsForDisplay(
   viewerId: string,
   itemCreatorId: string,
   bidderVisibility: string,
+  /** The item's deprecated `bidderAnonymous` flag. */
+  itemBidderAnonymous: boolean,
 ): Promise<BidForDisplay[]> {
   const bidsRaw = await prisma.bid.findMany({
     where: { auctionItemId: itemId },
@@ -710,76 +728,12 @@ export async function getItemBidsForDisplay(
     orderBy: { amount: "desc" },
   });
 
-  const isItemOwner = itemCreatorId === viewerId;
-
-  return bidsRaw.map((bid) => {
-    // Item owner always sees bidder names
-    if (isItemOwner) {
-      return {
-        id: bid.id,
-        amount: bid.amount,
-        normalizedAmount: bid.normalizedAmount,
-        enteredRepresentation: bid.enteredRepresentation,
-        currencyProfile: bid.currencyProfile,
-        createdAt: bid.createdAt.toISOString(),
-        isAnonymous: bid.isAnonymous,
-        user: bid.user,
-      };
-    }
-
-    // Always visible - show all bidders
-    if (bidderVisibility === "VISIBLE") {
-      return {
-        id: bid.id,
-        amount: bid.amount,
-        normalizedAmount: bid.normalizedAmount,
-        enteredRepresentation: bid.enteredRepresentation,
-        currencyProfile: bid.currencyProfile,
-        createdAt: bid.createdAt.toISOString(),
-        isAnonymous: false,
-        user: bid.user,
-      };
-    }
-
-    // Always anonymous - hide all bidders
-    if (bidderVisibility === "ANONYMOUS") {
-      return {
-        id: bid.id,
-        amount: bid.amount,
-        normalizedAmount: bid.normalizedAmount,
-        enteredRepresentation: bid.enteredRepresentation,
-        currencyProfile: bid.currencyProfile,
-        createdAt: bid.createdAt.toISOString(),
-        isAnonymous: true,
-        user: null,
-      };
-    }
-
-    // PER_BID - respect each bid's isAnonymous setting
-    if (bid.isAnonymous) {
-      return {
-        id: bid.id,
-        amount: bid.amount,
-        normalizedAmount: bid.normalizedAmount,
-        enteredRepresentation: bid.enteredRepresentation,
-        currencyProfile: bid.currencyProfile,
-        createdAt: bid.createdAt.toISOString(),
-        isAnonymous: true,
-        user: null,
-      };
-    }
-
-    return {
-      id: bid.id,
-      amount: bid.amount,
-      normalizedAmount: bid.normalizedAmount,
-      enteredRepresentation: bid.enteredRepresentation,
-      currencyProfile: bid.currencyProfile,
-      createdAt: bid.createdAt.toISOString(),
-      isAnonymous: false,
-      user: bid.user,
-    };
-  });
+  const context: BidDisplayContext = {
+    isItemOwner: itemCreatorId === viewerId,
+    bidderVisibility,
+    itemBidderAnonymous,
+  };
+  return bidsRaw.map((bid) => toBidForDisplay(bid, context));
 }
 
 /**
@@ -843,12 +797,6 @@ export async function createItem(
   creatorId: string,
   input: CreateItemInput,
 ) {
-  // Get auction name for notifications
-  const auction = await prisma.auction.findUnique({
-    where: { id: auctionId },
-    select: { name: true },
-  });
-
   const item = await prisma.auctionItem.create({
     data: {
       auctionId,
@@ -886,58 +834,175 @@ export async function createItem(
     },
   });
 
-  // Get the first image URL for notifications
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://www.auktiva.org";
-  const firstImageUrl =
-    item.images.length > 0
-      ? item.images[0].url.startsWith("http")
-        ? item.images[0].url
-        : `${appUrl}${item.images[0].url}`
-      : null;
-
-  // Queue new item notification emails (await to ensure it completes on serverless)
-  await queueNewItemEmails({
-    itemId: item.id,
-    itemName: item.name,
-    itemDescription: item.description,
-    itemImageUrl: firstImageUrl,
-    auctionId,
-    auctionName: auction?.name || "Auction",
-    creatorId,
-  });
-
-  // Send in-app notifications to all auction members (except creator)
-  await sendNewItemNotifications(
-    auctionId,
-    creatorId,
-    item.name,
-    item.description,
-    firstImageUrl,
-    item.id,
-  );
-
-  // Publish realtime event for new item (private auction channel - members only)
-  const itemCreatedEvent: ItemCreatedEvent = {
-    itemId: item.id,
-    auctionId,
-    name: item.name,
-    creatorId,
-    creatorName: item.creator.name || "Unknown",
-    thumbnailUrl: firstImageUrl,
-    startingBid: item.startingBid,
-    currencyCode: item.currencyCode,
-  };
-  publish(
-    Channels.privateAuction(auctionId),
-    Events.ITEM_CREATED,
-    itemCreatedEvent,
-  );
+  // A draft is announced later, when it is first published.
+  if (item.isPublished) {
+    await announceItemIfFirstPublished(item.id);
+  }
 
   return item;
 }
 
 /**
- * Send new item notifications to auction members (fire and forget)
+ * Tells the auction's members (except the item's creator) about a newly
+ * published item: e-mails, in-app notifications and an `item:created` event
+ * on the private auction channel, which every member can subscribe to.
+ *
+ * Runs once per item. The first caller to find the item published and not
+ * yet announced records `announcedAt` in one conditional update, so
+ * concurrent publish requests cannot both announce it, and an item that is
+ * unpublished and published again is not announced again. A draft is never
+ * announced, nor an item unpublished between the claim and the send.
+ *
+ * Never throws: once claimed, a failure is logged and the item stays marked
+ * as announced rather than risking a second announcement.
+ *
+ * @returns true when this call announced the item
+ */
+export async function announceItemIfFirstPublished(
+  itemId: string,
+): Promise<boolean> {
+  try {
+    const claim = await prisma.auctionItem.updateMany({
+      where: { id: itemId, isPublished: true, announcedAt: null },
+      data: { announcedAt: new Date() },
+    });
+    if (claim.count !== 1) return false;
+  } catch (err) {
+    logger.error(
+      { itemId, error: err instanceof Error ? err.message : String(err) },
+      "Failed to claim new item announcement",
+    );
+    return false;
+  }
+
+  try {
+    const item = await prisma.auctionItem.findUnique({
+      where: { id: itemId },
+      include: {
+        auction: { select: { name: true } },
+        creator: { select: { name: true } },
+        images: {
+          orderBy: { order: "asc" },
+          take: 1,
+          select: { url: true },
+        },
+      },
+    });
+    if (!item) return true;
+    if (!item.isPublished) {
+      // Unpublished again since the claim: send nothing and give the claim
+      // back, so the item is announced when it is next published. Only this
+      // call set announcedAt (the claim required it to be empty), and the
+      // condition leaves it alone if the item was published again meanwhile.
+      await prisma.auctionItem.updateMany({
+        where: { id: itemId, isPublished: false },
+        data: { announcedAt: null },
+      });
+      return false;
+    }
+
+    const { auctionId, creatorId } = item;
+
+    // Get the first image URL for notifications
+    const appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://www.auktiva.org";
+    const firstImageUrl =
+      item.images.length > 0
+        ? item.images[0].url.startsWith("http")
+          ? item.images[0].url
+          : `${appUrl}${item.images[0].url}`
+        : null;
+
+    // Queue new item notification emails (await to ensure it completes on serverless)
+    await queueNewItemEmails({
+      itemId: item.id,
+      itemName: item.name,
+      itemDescription: item.description,
+      itemImageUrl: firstImageUrl,
+      auctionId,
+      auctionName: item.auction.name || "Auction",
+      creatorId,
+    });
+
+    // Send in-app notifications to all auction members (except creator)
+    await sendNewItemNotifications(
+      auctionId,
+      creatorId,
+      item.name,
+      item.description,
+      firstImageUrl,
+      item.id,
+    );
+
+    // Publish realtime event for new item (private auction channel - members only)
+    const itemCreatedEvent: ItemCreatedEvent = {
+      itemId: item.id,
+      auctionId,
+      name: item.name,
+      creatorId,
+      creatorName: item.creator.name || "Unknown",
+      thumbnailUrl: firstImageUrl,
+      startingBid: item.startingBid,
+      currencyCode: item.currencyCode,
+    };
+    runInBackground(
+      () => publishToAuction(auctionId, Events.ITEM_CREATED, itemCreatedEvent),
+      "item:created publish",
+    );
+  } catch (err) {
+    logger.error(
+      { itemId, error: err instanceof Error ? err.message : String(err) },
+      "Failed to announce new item",
+    );
+  }
+
+  return true;
+}
+
+/** The most item announcements one bulk request runs at the same time. */
+export const BULK_ANNOUNCE_CONCURRENCY = 4;
+
+/**
+ * Announces items a bulk request published, after the response is sent.
+ *
+ * Each item goes through `announceItemIfFirstPublished`, so it is still
+ * announced at most once. At most `BULK_ANNOUNCE_CONCURRENCY` run at a time,
+ * so a large batch neither delays the request nor floods the mail provider
+ * and database. On Vercel the work is kept alive with `waitUntil`; a failure
+ * is logged and the other items are still announced.
+ *
+ * @param itemIds - Items the request set to published
+ * @param announce - Announces one item; tests replace it
+ */
+export function announceItemsInBackground(
+  itemIds: readonly string[],
+  announce: (itemId: string) => Promise<unknown> = announceItemIfFirstPublished,
+): void {
+  if (itemIds.length === 0) return;
+  runInBackground(async () => {
+    const results = await runWithConcurrency(
+      itemIds,
+      BULK_ANNOUNCE_CONCURRENCY,
+      announce,
+    );
+    results.forEach((result, index) => {
+      if (result.status === "rejected") {
+        logger.error(
+          {
+            itemId: itemIds[index],
+            error:
+              result.reason instanceof Error
+                ? result.reason.message
+                : String(result.reason),
+          },
+          "Failed to announce new item",
+        );
+      }
+    });
+  }, "bulk item announcements");
+}
+
+/**
+ * Send new item notifications to auction members
  */
 async function sendNewItemNotifications(
   auctionId: string,
@@ -1039,7 +1104,7 @@ export async function updateItem(
     }
   }
 
-  return prisma.auctionItem.update({
+  const updated = await prisma.auctionItem.update({
     where: { id: itemId },
     data: updateData,
     include: {
@@ -1049,6 +1114,13 @@ export async function updateItem(
       },
     },
   });
+
+  // Announces the item if this update published it for the first time
+  if (updateData.isPublished === true) {
+    await announceItemIfFirstPublished(itemId);
+  }
+
+  return updated;
 }
 
 /**
@@ -1253,6 +1325,7 @@ export async function bulkUpdateItems(
   let updated = 0;
   let skipped = 0;
   const errors: BulkUpdateError[] = [];
+  const publishedIds: string[] = [];
 
   // Build update data based on what's allowed
   if (input.minBidIncrement !== undefined) {
@@ -1308,8 +1381,15 @@ export async function bulkUpdateItems(
         data: itemUpdateData,
       });
       updated++;
+      if (itemUpdateData.isPublished === true) {
+        publishedIds.push(item.id);
+      }
     }
   }
+
+  // Announce the items this request published for the first time, after the
+  // response is sent
+  announceItemsInBackground(publishedIds);
 
   return { updated, skipped, errors: errors.length > 0 ? errors : undefined };
 }

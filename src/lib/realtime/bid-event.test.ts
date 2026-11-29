@@ -18,6 +18,7 @@ function makeInput(
     bidderName: "Ada",
     bidIsAnonymous: false,
     bidderVisibility: "VISIBLE",
+    itemBidderAnonymous: false,
     timestamp: "2026-11-29T10:00:00.000Z",
     highestBid: 360,
     newEndDate: "2026-12-01T12:05:00.000Z",
@@ -91,6 +92,20 @@ test("a VISIBLE auction bid keeps the bidder id and name", () => {
     bidderName: "Ada",
     isAnonymous: false,
   });
+});
+
+test("a bid in a legacy ITEM_CHOICE auction is published without identity", () => {
+  assertHidden(makeInput({ bidderVisibility: "ITEM_CHOICE" }));
+});
+
+test("a bid in an unknown mode is published without identity", () => {
+  assertHidden(makeInput({ bidderVisibility: "SOMETHING_NEW" }));
+});
+
+test("the item's bidderAnonymous flag hides the bidder in every mode", () => {
+  for (const bidderVisibility of ["VISIBLE", "PER_BID", "ANONYMOUS"]) {
+    assertHidden(makeInput({ bidderVisibility, itemBidderAnonymous: true }));
+  }
 });
 
 test("a named bidder without a profile name is sent with a null name", () => {

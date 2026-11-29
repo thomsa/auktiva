@@ -110,14 +110,23 @@ before(async () => {
       { id: "bob", email: "bob@example.test", name: "Bob" },
     ],
   });
-  // Items follow their auction's end date (none of their own).
-  await prisma.auction.createMany({
-    data: [
-      { id: "ended", name: "Ended", endDate: PAST_END, creatorId: "owner" },
-      { id: "stale", name: "Stale", endDate: STALE_END, creatorId: "owner" },
-      { id: "open", name: "Open", endDate: FUTURE_END, creatorId: "owner" },
-    ],
-  });
+  // Items follow their auction's end date (none of their own). Raw SQL, like
+  // the items: the generated client knows auction columns that later
+  // migrations add.
+  for (const [id, name, endDate] of [
+    ["ended", "Ended", PAST_END],
+    ["stale", "Stale", STALE_END],
+    ["open", "Open", FUTURE_END],
+  ] as const) {
+    await prisma.$executeRawUnsafe(
+      `INSERT INTO "auctions" ("id", "name", "endDate", "creatorId", "updatedAt")
+       VALUES (?, ?, ?, 'owner', ?)`,
+      id,
+      name,
+      endDate.toISOString(),
+      PAST_END.toISOString(),
+    );
+  }
 
   // Unchanged past auction: Alice was told and still holds the highest bid.
   await insertItem({
