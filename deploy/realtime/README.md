@@ -11,22 +11,113 @@ proxy on the VM. This selects `realtime-local` with `127.0.0.1:6001` as the
 default host listener. Use the same profile for later Compose operations,
 or set `COMPOSE_PROFILES=no-proxy` in `.env` to make it the default.
 
+## Security hardening
+
+### Image pin
+
 Both profiles use the same immutable Sockudo image for Linux amd64 and arm64.
 
 ```text
 ghcr.io/sockudo/sockudo:master@sha256:a78a479bf105a06093982b41f23c86be0803ddc65e414dec4fad2b6a6fe1e9c6
 ```
 
-Sockudo 5.2.0 predates upstream private-channel security fixes. This digest
-pins the official Docker build for commit `2e9eae028808172b0870ce07a49c1e975ec2967e`.
-Switch to the first stable release that includes the fixes, and run the smoke
-check after updating.
-[Upstream advisories](https://github.com/sockudo/sockudo/security/advisories)
+This digest pins the official Docker build of `master` at commit
+`2e9eae028808172b0870ce07a49c1e975ec2967e` on purpose. Sockudo 5.2.0, the
+latest tag, is affected by these
+[upstream advisories](https://github.com/sockudo/sockudo/security/advisories):
+
+- `GHSA-gg5j-wcw2-v78r`: wildcard subscriptions receive private-channel
+  messages
+- `GHSA-r5q6-rw3h-q24r`
+- `GHSA-4795-c9wj-3q58`
+- `GHSA-xfrj-v26g-242j`
+
+The fixes ship in 5.2.1, which is not tagged yet. When it is released,
+resolve its digest with
+`docker buildx imagetools inspect ghcr.io/sockudo/sockudo:5.2.1`, switch the
+image line to `ghcr.io/sockudo/sockudo:5.2.1@sha256:<digest>`, and run the
+smoke check. Never use `latest` or another tag without a digest.
 [Docker workflow](https://github.com/sockudo/sockudo/actions/runs/45516957878)
 [Source commit](https://github.com/sockudo/sockudo/commit/2e9eae028808172b0870ce07a49c1e975ec2967e)
 
 The proxied profile uses `caddy:2.11.9-alpine` with
 [automatic HTTPS](https://caddyserver.com/docs/automatic-https).
+
+### Connection quota
+
+`SOCKUDO_DEFAULT_APP_MAX_CONNECTIONS` caps concurrent WebSocket connections
+for the app. Sockudo defaults to 100, which a single busy auction can exceed.
+The bundle sets `REALTIME_MAX_CONNECTIONS=1000` by default. Auktiva opens one
+connection per browser tab, so size it as:
+
+```text
+peak concurrent viewers x tabs per viewer (about 2) x 1.25 headroom
+```
+
+1000 covers about 400 viewers at once, for example a room of bidders on one
+venue network plus remote viewers. Each idle connection costs little memory,
+so raise it rather than cut it close. The quota is a backstop against
+connection floods, not a capacity plan.
+
+### Rate limits
+
+The rate limiter (`RATE_LIMITER_ENABLED=true`) counts per client IP:
+
+| Limit                 | Default         | Variable                           |
+| --------------------- | --------------- | ---------------------------------- |
+| WebSocket connects    | 300 per minute  | `REALTIME_WS_CONNECTS_PER_MINUTE`  |
+| Signed HTTP API calls | 1200 per minute | `REALTIME_API_REQUESTS_PER_MINUTE` |
+
+Many bidders at one venue share a NAT address, and every client reconnects at
+once after a network drop, so the WebSocket limit allows bursts of a few
+hundred. The Auktiva server publishes every bid, notification and
+`terminate_connections` call from a few addresses, so the API limit is well
+above the Sockudo default of 100 per minute.
+
+Sockudo reads the client address from `X-Forwarded-For`, counting
+`RATE_LIMITER_*_TRUST_HOPS` entries from the right. Both profiles have exactly
+one proxy in front, so the bundle sets `REALTIME_TRUST_HOPS=1`:
+
+- `proxy`: Caddy replaces any client-supplied `X-Forwarded-For` with the peer
+  address, and Sockudo is reachable only through Caddy.
+- `no-proxy`: the listener is on `127.0.0.1`, so only a proxy on the VM can
+  reach it. That proxy must set `X-Forwarded-For`, for example nginx with
+  `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`. Without the
+  header, every client shares the proxy's address and one limit.
+
+With zero hops Sockudo would count the proxy's address for every client, so
+the whole site would share one connect limit. Add one hop for each further
+proxy that appends to `X-Forwarded-For`, such as a CDN in front of Caddy. Set
+`REALTIME_TRUST_HOPS=0` only when clients connect to Sockudo directly.
+
+### HTTP API
+
+Caddy proxies only `/app/*` (WebSocket), `/apps/*` (signed HTTP API) and
+`/up`. Request bodies on `/apps/*` are limited to 1 MB. Auktiva signs browser
+connections in with Pusher user authentication (`pusher:signin`), so the
+bundle sets `SOCKUDO_DEFAULT_APP_ENABLE_USER_AUTHENTICATION=true`.
+Sockudo rejects `pusher:signin` without it, and with it closes connections
+that have not signed in within `USER_AUTHENTICATION_TIMEOUT` (3600 seconds
+by default). When a
+member is removed or leaves an auction, the server calls
+`POST /apps/{appId}/users/{userId}/terminate_connections`. Keep `/apps/*`
+proxied to Sockudo in any custom proxy configuration.
+
+`CONNECTION_RECOVERY_ENABLED` and `HTTP_API_USAGE_ENABLED` are set to `false`
+explicitly. Auktiva does not use connection recovery, and the usage endpoint
+reports server memory.
+
+### Production VM
+
+The production VM's Caddy and Sockudo configuration currently differ from
+this bundle: the Sockudo dashboard is served on the push host. The owner has
+accepted this for now and plans to move it behind Tailscale. Apply the
+settings above on the VM, either by deploying this bundle or by copying the
+Sockudo environment and the Caddy `request_body` limit, then redeploy with
+`docker compose pull` and `docker compose up -d`. Repeat the health and smoke
+checks afterwards.
+
+## Settings reference
 
 | Setting                                                                                                                                                      | Pinned upstream reference                                                                                                                                                                     |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -35,3 +126,6 @@ The proxied profile uses `caddy:2.11.9-alpine` with
 | `/up` reports dependency health                                                                                                                              | [Sockudo operational endpoints](https://github.com/sockudo/sockudo/blob/2e9eae028808172b0870ce07a49c1e975ec2967e/docs/content/docs/reference/http-endpoints.mdx#operational-endpoints)        |
 | `METRICS_ENABLED`, `METRICS_HOST`, `METRICS_PORT` enable the internal `9601` metrics listener                                                                | [Sockudo metrics variables](https://github.com/sockudo/sockudo/blob/2e9eae028808172b0870ce07a49c1e975ec2967e/docs/content/docs/reference/environment-variables.mdx#metrics-and-rate-limiting) |
 | `SOCKUDO_DEFAULT_APP_ALLOWED_ORIGINS` takes a comma-separated browser origin list. `SOCKUDO_DEFAULT_APP_ENABLE_CLIENT_MESSAGES=false` disables client events | [Sockudo default app variables](https://github.com/sockudo/sockudo/blob/2e9eae028808172b0870ce07a49c1e975ec2967e/docs/content/docs/reference/environment-variables.mdx#default-app-bootstrap) |
+| `SOCKUDO_DEFAULT_APP_ENABLE_USER_AUTHENTICATION`, `SOCKUDO_DEFAULT_APP_MAX_CONNECTIONS`                                                                      | [Sockudo default app parsing](https://github.com/sockudo/sockudo/blob/2e9eae028808172b0870ce07a49c1e975ec2967e/crates/sockudo-core/src/options/env/apps.rs)                                   |
+| `RATE_LIMITER_*`, `HTTP_API_USAGE_ENABLED`                                                                                                                   | [Sockudo runtime parsing](https://github.com/sockudo/sockudo/blob/2e9eae028808172b0870ce07a49c1e975ec2967e/crates/sockudo-core/src/options/env/runtime.rs)                                    |
+| `CONNECTION_RECOVERY_ENABLED`                                                                                                                                | [Sockudo maintenance parsing](https://github.com/sockudo/sockudo/blob/2e9eae028808172b0870ce07a49c1e975ec2967e/crates/sockudo-core/src/options/env/maintenance.rs)                            |
