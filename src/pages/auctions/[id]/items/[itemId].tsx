@@ -21,7 +21,10 @@ import {
   Events,
 } from "@/hooks/realtime";
 import type { BidNewEvent } from "@/lib/realtime/events";
-import { applyBidNewEvent } from "@/lib/realtime/bid-merge";
+import {
+  applyBidNewEvent,
+  createBidRevalidationTracker,
+} from "@/lib/realtime/bid-merge";
 import { withAuth } from "@/lib/auth/withAuth";
 import useSWR from "swr";
 import { fetcher } from "@/lib/fetcher";
@@ -208,6 +211,9 @@ export default function ItemDetailPage({
   // When realtime is disconnected: falls back to polling
   const swrConfig = useRealtimeSWRConfig(baseRefreshInterval, itemChannel);
 
+  // Live bids whose currency profile this page could not resolve yet.
+  const [bidRevalidation] = useState(createBidRevalidationTracker);
+
   // Fetch latest item data with SWR
   const { data, mutate } = useSWR<ItemResponse>(
     `/api/auctions/${auction.id}/items/${initialItem.id}`,
@@ -218,6 +224,9 @@ export default function ItemDetailPage({
       revalidateOnFocus: swrConfig.revalidateOnFocus,
       revalidateOnReconnect: swrConfig.revalidateOnReconnect,
       revalidateIfStale: swrConfig.revalidateIfStale,
+      // SWR reports success only for a fetch no later mutation overlapped,
+      // so its bids include every bid merged from realtime events so far.
+      onSuccess: bidRevalidation.settle,
     },
   );
   useOnRealtimeReconnect(itemChannel, mutate);
@@ -235,23 +244,23 @@ export default function ItemDetailPage({
   const currencyProfiles = currencyContext?.currencies;
   const handleNewBid = useCallback(
     (event: BidNewEvent) => {
-      let needsRevalidation = false;
       void mutate(
         (cached) => {
           // SWR renders fallbackData before storing a response in its cache.
           const current = cached ?? { item: initialItem, bids: initialBids };
           const result = applyBidNewEvent(current, event, currencyProfiles);
-          needsRevalidation = result.needsRevalidation;
+          bidRevalidation.record(result);
           return result.state;
         },
-        { revalidate: false }, // Apply the event without refetching
-      ).then(() => {
-        // The bid names a currency profile this page has not loaded yet, so
-        // fetch the authoritative bid list instead of keeping a plain amount.
-        if (needsRevalidation) void mutate();
-      });
+        {
+          // SWR asks after applying the update above. While a bid still lacks
+          // its currency profile, every bid mutation refetches, because SWR
+          // drops a refetch that a newer mutation overlaps.
+          revalidate: bidRevalidation.shouldRevalidate,
+        },
+      );
     },
-    [currencyProfiles, initialBids, initialItem, mutate],
+    [bidRevalidation, currencyProfiles, initialBids, initialItem, mutate],
   );
 
   useEvent(itemChannel, Events.BID_NEW, handleNewBid);

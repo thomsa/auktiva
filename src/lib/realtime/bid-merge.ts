@@ -92,8 +92,8 @@ export interface BidMergeResult<TState> {
 
 /**
  * Apply a `bid:new` event to the cached item state. Returns the unchanged
- * state when the bid is already present (own bids arrive via the POST
- * response and the realtime channel).
+ * state when the bid is already present: after placing a bid the page
+ * refetches the item, and the bidder also receives the bid's realtime echo.
  */
 export function applyBidNewEvent<TState extends LiveBidState>(
   current: TState,
@@ -135,5 +135,36 @@ export function applyBidNewEvent<TState extends LiveBidState>(
       bids: [newBid, ...current.bids],
     },
     needsRevalidation: !resolved,
+  };
+}
+
+export interface BidRevalidationTracker {
+  /** Remember that a merged bid still needs authoritative state. */
+  record(result: Pick<BidMergeResult<unknown>, "needsRevalidation">): void;
+  /** Whether a refetch is still owed for an earlier unresolved bid. */
+  shouldRevalidate(): boolean;
+  /** Call once a refetch has been applied to the cache. */
+  settle(): void;
+}
+
+/**
+ * Tracks whether any merged bid is still waiting for authoritative state.
+ * A later bid that resolves does not clear the debt: SWR discards a refetch
+ * that a newer mutation overlaps, so every bid mutation must keep asking for
+ * a refetch until one succeeds.
+ */
+export function createBidRevalidationTracker(): BidRevalidationTracker {
+  let pending = false;
+
+  return {
+    record(result) {
+      if (result.needsRevalidation) pending = true;
+    },
+    shouldRevalidate() {
+      return pending;
+    },
+    settle() {
+      pending = false;
+    },
   };
 }

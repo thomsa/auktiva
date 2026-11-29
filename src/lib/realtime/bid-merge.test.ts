@@ -4,6 +4,7 @@ import { formatAuctionBidDisplay } from "@/lib/currency-display";
 import type { BidNewEvent } from "./events";
 import {
   applyBidNewEvent,
+  createBidRevalidationTracker,
   resolveBidCurrencyProfile,
   type CurrencyProfileSource,
   type LiveBid,
@@ -223,4 +224,45 @@ test("resolveBidCurrencyProfile treats a missing id as resolved", () => {
     profile: null,
     resolved: true,
   });
+});
+
+test("a refetch stays owed until one succeeds, even after resolved bids", () => {
+  const tracker = createBidRevalidationTracker();
+  assert.equal(tracker.shouldRevalidate(), false);
+
+  // Bid A names a profile the page has not loaded.
+  const first = applyBidNewEvent(
+    makeState(),
+    makeEvent({ bidId: "bid_a", currencyProfileId: "profile_created_later" }),
+    profiles,
+  );
+  tracker.record(first);
+  assert.equal(tracker.shouldRevalidate(), true);
+
+  // Bid B resolves, and a repeat of B is a dedup. Its mutation would make
+  // SWR drop A's refetch, so B must ask for a refetch as well.
+  const second = applyBidNewEvent(
+    first.state,
+    makeEvent({ bidId: "bid_b", amount: 400, highestBid: 400 }),
+    profiles,
+  );
+  tracker.record(second);
+  assert.equal(second.needsRevalidation, false);
+  assert.equal(tracker.shouldRevalidate(), true);
+  tracker.record(
+    applyBidNewEvent(second.state, makeEvent({ bidId: "bid_b" }), profiles),
+  );
+  assert.equal(tracker.shouldRevalidate(), true);
+
+  // A kept refetch settles the debt; later resolved bids need none.
+  tracker.settle();
+  assert.equal(tracker.shouldRevalidate(), false);
+  tracker.record(
+    applyBidNewEvent(
+      second.state,
+      makeEvent({ bidId: "bid_c", amount: 450, highestBid: 450 }),
+      profiles,
+    ),
+  );
+  assert.equal(tracker.shouldRevalidate(), false);
 });
