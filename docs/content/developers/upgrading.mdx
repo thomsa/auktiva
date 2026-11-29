@@ -13,15 +13,136 @@ This guide covers how to upgrade your Auktiva installation to the latest version
 
 ## Upgrading from v1.24.0
 
-This release adds the migration `20261129120000_add_item_announced_at`. It adds a nullable `auction_items.announcedAt` column, the time members were first told an item is published, and sets it to `createdAt` for every existing item. Apply it as usual: `prisma migrate deploy` for SQLite, or `npm run db:migrate:turso` for Turso. The backfill only touches rows where `announcedAt` is empty.
+### What changes
+
+This release ships two migrations. Apply them as usual: `prisma migrate deploy` for SQLite, or `npm run db:migrate:turso` for Turso. On Vercel with this repository's `vercel.json`, the production build applies them itself, a few seconds after it starts and minutes before the new deployment goes live.
+
+- **`20261129120000_add_item_announced_at`** adds a nullable `auction_items.announcedAt` column, the time members were first told an item is published, and sets it to `createdAt` for every existing item. The backfill only touches rows where `announcedAt` is empty.
+- **`20261129180000_add_auction_channel_key`** adds a unique `auctions.channelKey` column and rebuilds the `auctions` table to give every existing auction its own random key. Rows that reference auctions are kept. The column has a SQL default (`lower(hex(randomblob(16)))`), so v1.24.0 can still create auctions on the migrated database.
 
 New items are now announced (email, in-app notification and realtime `item:created`) only when they are first published, never as drafts, and only once, even if the item is unpublished and published again. Drafts that existed before the upgrade are not announced when published, because older releases already announced them at creation.
 
-It also adds the migration `20261129180000_add_auction_channel_key`. It adds a unique `auctions.channelKey` column and rebuilds the `auctions` table to give every existing auction its own random key; rows that reference auctions are kept. Back up the database first, as for any table rebuild, and apply it with the same command. Realtime channel names change with this release (`private-auction-{auctionId}-{channelKey}`, `private-item-{itemId}-{channelKey}`), so tabs opened before the deploy fall back to polling until they are reloaded. When a member is removed, leaves or deletes their account, the app now replaces the auction's key, so sockets still subscribed to the old channels receive nothing more. See [Revoking access](/developers/realtime#revoking-access).
+Realtime channel names change (`private-auction-{auctionId}-{channelKey}`, `private-item-{itemId}-{channelKey}`). When a member is removed, leaves or deletes their account, the app replaces the auction's key, so sockets still subscribed to the old channels receive nothing more. See [Revoking access](/developers/realtime#revoking-access).
+
+Tabs opened before the deploy subscribed to the old, unkeyed names, which nothing publishes to any more. A tab whose socket stays open is still connected, so it does not poll either: it shows no new bids, comments or notifications until its socket reconnects or the page is reloaded. On reconnect the app refuses the old names, and the old page falls back to polling. With a self-hosted server, restart it after the deploy so every tab reconnects (step 3 under [Self-hosted realtime server](#self-hosted-realtime-server)). Pusher Channels cannot be restarted, so those tabs stay frozen until they reconnect or are reloaded.
 
 On Vercel, realtime publishes now run through `waitUntil` from `@vercel/functions` and finish after the response is sent. Self-hosted Node, Docker and PM2 installs need no change.
 
 Self-hosted realtime servers need user authentication enabled so that a removed member's open page learns at once that it lost access: `SOCKUDO_DEFAULT_APP_ENABLE_USER_AUTHENTICATION=true` for Sockudo, or `SOKETI_DEFAULT_APP_USER_AUTHENTICATION=true` for Soketi. Recreate the realtime container after changing it. See [Revoking access](/developers/realtime#revoking-access).
+
+### Back up and rehearse (Vercel and Turso)
+
+Pushing the release tag starts a Vercel build that migrates the production Turso database within seconds. Back up, and rehearse the migration on a copy, before you tag.
+
+1. **Back up** the database. Keep the backup until the release has run for a while:
+
+   ```bash
+   turso db shell <db-name> .dump > backup-<db-name>-$(date +%Y%m%d-%H%M%S).sql
+   ```
+
+2. **Make a copy to rehearse on**, and get its URL and a token:
+
+   ```bash
+   turso db create <db-name>-rehearse --from-db <db-name>
+   turso db show <db-name>-rehearse --url
+   turso db tokens create <db-name>-rehearse
+   ```
+
+3. **Count the rows** on the copy before you migrate it:
+
+   ```bash
+   turso db shell <db-name>-rehearse "SELECT
+     (SELECT count(*) FROM auctions) AS auctions,
+     (SELECT count(*) FROM auction_members) AS members,
+     (SELECT count(*) FROM auction_items) AS items,
+     (SELECT count(*) FROM bids) AS bids,
+     (SELECT count(*) FROM auction_leaves) AS leaves,
+     (SELECT count(*) FROM auction_invites) AS invites"
+   ```
+
+4. **Migrate the copy** from a checkout of the commit you are about to tag (the head of `main`):
+
+   ```bash
+   git fetch origin && git switch --detach origin/main
+   npm ci
+   DATABASE_URL="<rehearse-url>" DATABASE_AUTH_TOKEN="<rehearse-token>" \
+     npx tsx scripts/migrate-turso.ts
+   ```
+
+   It reports both migrations as applied.
+
+5. **Check the copy.** Run the count query from step 3 again and expect the same numbers. Then check that no foreign key is broken, that every auction has its own 32-character key, and that every item is marked as announced:
+
+   ```bash
+   turso db shell <db-name>-rehearse "PRAGMA foreign_key_check"
+   turso db shell <db-name>-rehearse "SELECT count(*) AS auctions,
+     count(DISTINCT channelKey) AS distinct_keys,
+     sum(length(channelKey) <> 32) AS bad_keys FROM auctions"
+   turso db shell <db-name>-rehearse "SELECT count(*) AS unannounced
+     FROM auction_items WHERE announcedAt IS NULL"
+   ```
+
+   `PRAGMA foreign_key_check` prints nothing, `distinct_keys` equals `auctions`, and `bad_keys` and `unannounced` are 0.
+
+6. **Remove the copy** with `turso db destroy <db-name>-rehearse`, then tag the release.
+
+### Deploy window and rollback
+
+Between the migration and the moment the new deployment serves traffic, v1.24.0 runs on the migrated database. On Vercel this is the rest of the build, a few minutes. A build that fails after the migration leaves v1.24.0 on the migrated database until a build succeeds. A code-only rollback to v1.24.0 (for example Vercel's **Instant Rollback**) does the same for as long as it lasts. v1.24.0 keeps working in all of these cases:
+
+- It never reads `announcedAt` or `channelKey`, and neither column needs anything from it: `announcedAt` may stay empty, and `channelKey` gets its SQL default when v1.24.0 creates an auction.
+- It publishes to the old, unkeyed channel names. Tabs opened on v1.24.0 receive them. Tabs opened on the new release subscribed to keyed names and get no live updates from v1.24.0 until they are reloaded.
+- It does not rotate keys. A member removed while v1.24.0 runs keeps receiving the auction's events on pages they already have open, as before this release.
+
+Items that v1.24.0 creates on the migrated database are announced at creation, as v1.24.0 always did, but their `announcedAt` stays empty. The new release then announces them a second time when it publishes them: a draft that is published, or an item that is published again through the edit form, bulk edit or the API. To prevent this, once the new release serves traffic, mark the items created while v1.24.0 ran on the migrated database. Use the time of the migration (or of the rollback) and the time the new release went live, in UTC:
+
+```sql
+UPDATE "auction_items"
+SET "announcedAt" = "createdAt"
+WHERE "announcedAt" IS NULL
+  AND (CASE WHEN typeof("createdAt") IN ('integer', 'real')
+            THEN CAST("createdAt" / 1000 AS INTEGER)
+            ELSE CAST(strftime('%s', "createdAt") AS INTEGER) END)
+      BETWEEN CAST(strftime('%s', '<window start, for example 2026-12-01 10:00:00>') AS INTEGER)
+          AND CAST(strftime('%s', '<window end>') AS INTEGER);
+```
+
+Run it with `turso db shell <db-name>` for Turso, or save it to a file and run `npx tsx scripts/upgrade/run-sql.ts <file>`, which uses `DATABASE_URL`. The new release creates no drafts before it goes live, so the window holds no draft that still needs its announcement. On Vercel the deploy window is short, so the update usually changes nothing.
+
+Rolling forward after a code-only rollback needs no migration, because both migrations are recorded as applied. Run the update above for the rollback window. Do not restore the backup to roll back: that loses every bid, item and membership change made since the migration, and v1.24.0 does not need it.
+
+### Self-hosted realtime server
+
+Follow this order on the realtime VM (the bundle in `deploy/realtime`):
+
+1. **Before you push the tag,** apply the new settings and recreate the container with `docker compose up -d`. v1.24.0 works with all of them:
+   - user authentication: `SOCKUDO_DEFAULT_APP_ENABLE_USER_AUTHENTICATION=true`;
+   - the connection quota, `REALTIME_MAX_CONNECTIONS`, sized as in the [bundle README](https://github.com/thomsa/auktiva/blob/main/deploy/realtime/README.md#connection-quota);
+   - the rate limiter, with `REALTIME_TRUST_HOPS` set to the number of proxies in front of Sockudo that append to `X-Forwarded-For` on the production chain (1 for Caddy alone, plus 1 for each CDN or load balancer in front of it), and `REALTIME_API_REQUESTS_PER_MINUTE` sized as in [Size the realtime API limit](#size-the-realtime-api-limit);
+   - Caddy's 1 MB `request_body` limit on `/apps/*`.
+
+   Run the health and smoke checks afterwards.
+
+2. **Push the tag** and wait until the new deployment is live.
+3. **Restart Sockudo** with `docker compose restart realtime` (`realtime-local` for the no-proxy profile). Every tab reconnects. Tabs on the new release subscribe under the keyed names. Tabs opened on v1.24.0 are refused on the old names and fall back to polling instead of staying frozen.
+
+### Check the deploy
+
+1. Run the smoke check against production: `npm run realtime:smoke -- --host push.example.org --port 443 --tls true --origin https://auctions.example.org`.
+2. Open the same item in two browser sessions and place a bid. It appears live in both.
+3. Add a test member, open the auction as that member, and remove them from another session. In the removed member's tab, the browser's developer tools show the WebSocket closed with code 4009, and the page shows the access-lost message. In another member's open tab, the item keeps updating live after it subscribes under the new key.
+4. In the Vercel logs, look for `Failed to terminate` and for publish errors that carry a response body. There should be none.
+5. Check that the production Caddy proxies `/apps/*/users/*/terminate_connections` to Sockudo. Step 3 fails without it, and the logs show terminate errors.
+
+### Size the realtime API limit
+
+Every publish, `terminate_connections` call and batch of `channels:rotated` is one signed HTTP request to the realtime server, and on Vercel they all come from the few addresses its functions use. A request over the limit gets `429`, and its event is lost: the app logs the failure and does not retry. Count, for the busiest minute:
+
+- a bid: about 4 requests (`bid:new`, `bid:outbid`, and the outbid notification, which is 2);
+- an item published in an auction with N members: 2 × (N − 1) + 1 requests (a notification, 2 requests, for every member except its creator, and one `item:created`);
+- a removed member: 1 terminate request, 1 request per 100 remaining members, 1 per active item they had bid on, and 2 more for each of those items whose lead passes to another bidder.
+
+Set `REALTIME_API_REQUESTS_PER_MINUTE` to at least twice that. Bulk-publishing 50 items to an auction with 20 members is 50 × 39 = 1,950 requests, more than the 1,200 the bundle allowed before this release. The bundle now defaults to 60,000, which covers 100 items published at once to an auction with 150 members (29,900 requests) twice over. See [Realtime server limits](/developers/realtime#realtime-server-limits).
 
 ## Upgrading to v1.23.0
 

@@ -231,7 +231,7 @@ Channel authorization only runs when a socket subscribes, and the realtime serve
 
 What is not covered:
 
-- **In-flight publishes.** A bid or comment whose request read the key just before the rotation committed can still publish one event to the old names right after it. Nothing published later uses the old key.
+- **In-flight publishes.** Every publish reads the auction's current key when it runs, in the background after the request's own change. One that read the key just before the rotation committed can still send that one event to the old names. Nothing read later uses the old key.
 - **Between rotation and resubscribing.** Remaining members miss events published while their page fetches the new key; the one refetch after resubscribing catches up.
 - **Unpublishing an item** rotates nothing. Members who subscribed to the item's channel while it was published, other than its creator, keep receiving its events until the next rotation of the auction's key or until their page reconnects (the draft's channel is then refused).
 - **Deleting an auction** rotates nothing and closes no connections, because nothing is published to its channels afterwards.
@@ -262,6 +262,20 @@ Both endpoints use the in-memory rate limiter, keyed by client IP address:
 | `/api/pusher/user-auth` | 60 requests a minute  | One sign-in per connection and one per reconnect.                                                                                                                                             |
 
 A refused request returns `429`, and the affected channel falls back to polling. On serverless hosts such as Vercel each instance keeps its own count, so the limits are a coarse guard.
+
+### Realtime server limits
+
+The bundled Sockudo server limits WebSocket connects and signed HTTP API requests per client IP address (see the [bundle README](https://github.com/thomsa/auktiva/blob/main/deploy/realtime/README.md#rate-limits)). Every publish, `terminate_connections` call and batch of `channels:rotated` from Auktiva is one API request, and on Vercel they all come from the few addresses its functions use, so the API limit caps Auktiva's own publishing. A request over it gets `429` and its event is lost: the app logs the failure and does not retry.
+
+Size `REALTIME_API_REQUESTS_PER_MINUTE` to at least twice the busiest minute:
+
+| Action                                       | API requests                                                                                     |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| A bid                                        | About 4: `bid:new`, `bid:outbid` and the outbid notification (2)                                 |
+| An item published in an auction of N members | 2 × (N − 1) + 1: a notification (2) for every member except its creator, and one `item:created`  |
+| A member removed, or leaving                 | 1 terminate, 1 per 100 remaining members, 1 per active item they bid on, 2 more per changed lead |
+
+Bulk-publishing 50 items to an auction with 20 members is 50 × 39 = 1,950 requests. The bundle's default of 60,000 a minute covers 100 items published at once to an auction with 150 members (29,900 requests) twice over.
 
 ### Content Security Policy
 
