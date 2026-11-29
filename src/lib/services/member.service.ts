@@ -1,14 +1,11 @@
 import { prisma } from "@/lib/prisma";
 import type { AuctionMember } from "@/generated/prisma/client";
-import {
-  publish,
-  Events,
-  Channels,
-  terminateUserConnections,
-} from "@/lib/realtime";
+import { Events, terminateUserConnections } from "@/lib/realtime";
+import { runInBackground } from "@/lib/realtime/background";
 import * as notificationService from "./notification.service";
 import {
   announceChannelRotation,
+  publishToItem,
   rotateAuctionChannelKey,
 } from "./realtime-channel.service";
 
@@ -149,7 +146,7 @@ export async function removeMember(memberId: string): Promise<void> {
 
   if (!member) return;
 
-  const { affectedItems, channelKey } = await cleanupMemberBidsAndRemove(
+  const { affectedItems } = await cleanupMemberBidsAndRemove(
     member.auctionId,
     member.userId,
   );
@@ -161,7 +158,7 @@ export async function removeMember(memberId: string): Promise<void> {
   announceChannelRotation([member.auctionId]);
 
   // Publish realtime events and notify restored bidders (fire-and-forget)
-  publishBidUpdatesAndNotify(member.auctionId, channelKey, affectedItems);
+  publishBidUpdatesAndNotify(member.auctionId, affectedItems);
 }
 
 // ============================================================================
@@ -267,7 +264,7 @@ export async function leaveAuction(
   auctionId: string,
   userId: string,
 ): Promise<void> {
-  const { affectedItems, channelKey } = await cleanupMemberBidsAndRemove(
+  const { affectedItems } = await cleanupMemberBidsAndRemove(
     auctionId,
     userId,
     true, // enforce preflight checks inside the transaction
@@ -280,7 +277,7 @@ export async function leaveAuction(
   announceChannelRotation([auctionId]);
 
   // Publish realtime events and notify restored bidders (fire-and-forget)
-  publishBidUpdatesAndNotify(auctionId, channelKey, affectedItems);
+  publishBidUpdatesAndNotify(auctionId, affectedItems);
 }
 
 // ============================================================================
@@ -302,16 +299,16 @@ interface AffectedItem {
  * - Only deletes bids on active items (preserves ended item results)
  * - Recalculates currentBid/highestBidderId for affected active items
  * - Deletes the membership record
- * - Rotates the auction's channel key and returns the new one
+ * - Rotates the auction's channel key
  */
 async function cleanupMemberBidsAndRemove(
   auctionId: string,
   userId: string,
   enforcePreflight = false,
-): Promise<{ affectedItems: AffectedItem[]; channelKey: string }> {
+): Promise<{ affectedItems: AffectedItem[] }> {
   const affectedItems: AffectedItem[] = [];
 
-  const channelKey = await prisma.$transaction(async (tx) => {
+  await prisma.$transaction(async (tx) => {
     // 1. Verify membership and optionally enforce preflight inside the tx
     if (enforcePreflight) {
       const membership = await tx.auctionMember.findUnique({
@@ -433,28 +430,33 @@ async function cleanupMemberBidsAndRemove(
 
     // 8. Move the auction to new channel names. Sockets still subscribed to
     // the old ones, signed in or not, receive nothing from now on.
-    return rotateAuctionChannelKey(tx, auctionId);
+    await rotateAuctionChannelKey(tx, auctionId);
   });
 
-  return { affectedItems, channelKey };
+  return { affectedItems };
 }
 
 /**
  * After the transaction commits, publish realtime events for each affected
  * item so other clients see updated bids. Also notify restored highest bidders.
+ * Each publish reads the auction's key when it runs, so a second removal that
+ * commits in the meantime never gets an event on an outdated channel name.
  */
 function publishBidUpdatesAndNotify(
   auctionId: string,
-  channelKey: string,
   affectedItems: AffectedItem[],
 ): void {
   for (const item of affectedItems) {
     // Publish ITEM_UPDATED so clients refetch bid data
-    publish(Channels.item(item.itemId, channelKey), Events.ITEM_UPDATED, {
-      itemId: item.itemId,
-      auctionId,
-      changes: {},
-    });
+    runInBackground(
+      () =>
+        publishToItem(auctionId, item.itemId, Events.ITEM_UPDATED, {
+          itemId: item.itemId,
+          auctionId,
+          changes: {},
+        }),
+      "item:updated publish",
+    );
 
     // Notify the restored highest bidder (if any) that they're winning again
     if (item.newHighestBidderId && item.newHighestBid !== null) {

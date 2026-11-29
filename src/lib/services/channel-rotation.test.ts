@@ -1,5 +1,6 @@
 import test, { after, before, beforeEach } from "node:test";
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { once } from "node:events";
 import fs from "node:fs";
 import { createServer, type Server } from "node:http";
@@ -39,6 +40,12 @@ interface Trigger {
 const triggers: Trigger[] = [];
 /** For each terminate request: the user and the auction keys at that time. */
 const terminations: { userId: string; keys: Record<string, string> }[] = [];
+/**
+ * When set, the stand-in server gives this auction a new key after recording
+ * a terminate request, as if a second removal committed before the first
+ * one's publishes ran.
+ */
+let rotateOnTerminate: string | null = null;
 const previousEnv = process.env;
 
 async function currentKeys(): Promise<Record<string, string>> {
@@ -61,6 +68,12 @@ before(async () => {
           userId: terminate[1],
           keys: await currentKeys(),
         });
+        if (rotateOnTerminate) {
+          await services.prisma.auction.update({
+            where: { id: rotateOnTerminate },
+            data: { channelKey: randomUUID().replace(/-/g, "") },
+          });
+        }
       } else if (
         request.method === "POST" &&
         url.startsWith("/apps/test-app-id/events")
@@ -485,4 +498,28 @@ test("bid, discussion and reopen publishes use the key current at publish time",
   } finally {
     for (const name of triggerNames) await dropTrigger(name);
   }
+});
+
+test("a removal's item updates use the key current at publish time", async () => {
+  // carol's bid on item1 from the test above is removed with her.
+  const member = await services.prisma.auctionMember.findUniqueOrThrow({
+    where: { auctionId_userId: { auctionId: "a1", userId: "carol" } },
+  });
+  rotateOnTerminate = "a1";
+  try {
+    await services.members.removeMember(member.id);
+  } finally {
+    rotateOnTerminate = null;
+  }
+
+  // The removal's own key was current when carol's sockets were closed; a
+  // second rotation followed before the item updates went out.
+  const removalKey = terminations[0]?.keys.a1;
+  const current = await keyOf("a1");
+  assert.ok(removalKey);
+  assert.notEqual(current, removalKey);
+  await waitFor(() => channelsOf("item:updated").length > 0, "item:updated");
+  assert.deepEqual(channelsOf("item:updated"), [
+    `private-item-item1-${current}`,
+  ]);
 });
