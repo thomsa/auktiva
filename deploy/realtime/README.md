@@ -79,7 +79,9 @@ use. A request over the limit gets `429`, and its event is lost: Auktiva logs
 the failure and does not retry. Count the requests in the busiest minute:
 
 ```text
-bid                          about 4 (bid:new, bid:outbid, notification x 2)
+bid                          about 4 (bid:new to the item and auction
+                             channels in one request, bid:outbid,
+                             notification x 2)
 item published, N members    2 x (N - 1) + 1
 member removed or leaving    1 terminate + 1 per 100 remaining members
                              + 1 per active item they bid on
@@ -92,6 +94,12 @@ Set `REALTIME_API_REQUESTS_PER_MINUTE` to at least twice that. Bulk-publishing
 50 items to an auction with 20 members is 50 x 39 = 1,950 requests, more than
 the 1,200 earlier versions of this bundle allowed. 60,000 covers 100 items
 published at once to an auction with 150 members (29,900 requests) twice over.
+
+A bid's `bid:new` goes to the item channel and the auction channel in one
+trigger request, so the request count per bid is unchanged. Delivered
+messages are not limited here, but they scale with open auction pages: every
+open page of the item and every open auction page or TV view receives one
+message per bid.
 
 The API limit is a backstop, not an access control. Sockudo rejects every API
 request without a valid signature made with the app secret, so the limit is
