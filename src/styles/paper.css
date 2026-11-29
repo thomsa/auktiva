@@ -1,0 +1,373 @@
+@layer components {
+  .paper {
+    --paper-texture: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%27320%27%20height%3D%27320%27%3E%3Cfilter%20id%3D%27m%27%3E%3CfeTurbulence%20type%3D%27fractalNoise%27%20baseFrequency%3D%27.012%27%20numOctaves%3D%273%27%20seed%3D%272%27%20stitchTiles%3D%27stitch%27%2F%3E%3CfeColorMatrix%20values%3D%270%200%200%200%20.5%20%200%200%200%200%20.44%20%200%200%200%200%20.32%20%200%200%200%20.14%20-.03%27%2F%3E%3C%2Ffilter%3E%3Cfilter%20id%3D%27f%27%3E%3CfeTurbulence%20type%3D%27fractalNoise%27%20baseFrequency%3D%27.006%20.42%27%20numOctaves%3D%272%27%20seed%3D%275%27%20stitchTiles%3D%27stitch%27%2F%3E%3CfeColorMatrix%20values%3D%270%200%200%200%20.45%20%200%200%200%200%20.4%20%200%200%200%200%20.3%20%200%200%200%20.07%20-.02%27%2F%3E%3C%2Ffilter%3E%3Cfilter%20id%3D%27g%27%3E%3CfeTurbulence%20type%3D%27fractalNoise%27%20baseFrequency%3D%27.85%27%20numOctaves%3D%273%27%20seed%3D%278%27%20stitchTiles%3D%27stitch%27%2F%3E%3CfeColorMatrix%20values%3D%270%200%200%200%20.3%20%200%200%200%200%20.28%20%200%200%200%200%20.24%20%200%200%200%20.1%200%27%2F%3E%3C%2Ffilter%3E%3Cfilter%20id%3D%27s%27%3E%3CfeTurbulence%20type%3D%27fractalNoise%27%20baseFrequency%3D%27.55%27%20numOctaves%3D%271%27%20seed%3D%2711%27%20stitchTiles%3D%27stitch%27%2F%3E%3CfeColorMatrix%20values%3D%270%200%200%200%20.3%20%200%200%200%200%20.26%20%200%200%200%200%20.2%20%200%200%200%2014%20-12.9%27%2F%3E%3C%2Ffilter%3E%3Crect%20width%3D%27100%25%27%20height%3D%27100%25%27%20filter%3D%27url(%23m)%27%2F%3E%3Crect%20width%3D%27100%25%27%20height%3D%27100%25%27%20filter%3D%27url(%23f)%27%2F%3E%3Crect%20width%3D%27100%25%27%20height%3D%27100%25%27%20filter%3D%27url(%23g)%27%2F%3E%3Crect%20width%3D%27100%25%27%20height%3D%27100%25%27%20filter%3D%27url(%23s)%27%2F%3E%3C%2Fsvg%3E");
+    --paper: #f9f6ef;
+    --paper-edge: rgb(232 225 210 / 0.55);
+    --ladder-height: 8.625rem;
+
+    --color-base-100: #f9f6ef;
+    --color-base-200: #f1ece2;
+    --color-base-300: #ece7dc;
+    --color-base-content: #14213d;
+    --color-primary: #1f3fbf;
+    --color-primary-content: #ffffff;
+    --color-secondary: #14213d;
+    --color-secondary-content: #ffffff;
+    --color-accent: #19339e;
+    --color-accent-content: #ffffff;
+    --color-neutral: #14213d;
+    --color-neutral-content: #ffffff;
+    --color-info: #1d3bb5;
+    --color-info-content: #ffffff;
+    --color-success: #0a6b3b;
+    --color-success-content: #ffffff;
+    --color-warning: #a14d06;
+    --color-warning-content: #ffffff;
+    --color-error: #b3192e;
+    --color-error-content: #ffffff;
+
+    --pen: #1d3bb5;
+    --pen-hover: #19339e;
+    --pen-wash: #e9eefc;
+    --marker: #c41f36;
+    --rule: #c9dcf0;
+    --hair: rgb(20 33 61 / 0.12);
+    --win-wash: #e4f4ea;
+    --outbid-wash: #fdf0dd;
+    --closed: #14213d;
+    --lift: 0 1px 0 rgb(20 33 61 / 0.05), 0 1px 2px rgb(20 33 61 / 0.06);
+    --lift-hover:
+      0 14px 28px -16px rgb(20 33 61 / 0.35), 0 2px 6px rgb(20 33 61 / 0.06);
+    --action-on-white: #1f3fbf;
+
+    color-scheme: light;
+    color: var(--color-base-content);
+    background-color: var(--paper);
+    background-image:
+      var(--paper-texture),
+      radial-gradient(
+        130% 110% at 50% 45%,
+        transparent 60%,
+        var(--paper-edge) 100%
+      );
+    background-size:
+      320px 320px,
+      100% 100%;
+    border-radius: 3px;
+  }
+
+  .paper ::selection {
+    background-color: var(--pen);
+    color: #ffffff;
+  }
+
+  .ticket {
+    position: relative;
+    isolation: isolate;
+  }
+
+  .ticket--card {
+    --ticket-perforation: radial-gradient(
+        circle 3.4px at 50% 100%,
+        #0000 96%,
+        #000
+      )
+      0 0 / 11px 100% repeat-x;
+    -webkit-mask: var(--ticket-perforation);
+    mask: var(--ticket-perforation);
+  }
+
+  .ticket--card[data-notched] {
+    -webkit-mask:
+      radial-gradient(circle 9px at 0 var(--tear-y), #0000 97%, #000),
+      radial-gradient(circle 9px at 100% var(--tear-y), #0000 97%, #000),
+      var(--ticket-perforation);
+    -webkit-mask-composite: source-in, source-in;
+    mask:
+      radial-gradient(circle 9px at 0 var(--tear-y), #0000 97%, #000),
+      radial-gradient(circle 9px at 100% var(--tear-y), #0000 97%, #000),
+      var(--ticket-perforation);
+    mask-composite: intersect;
+  }
+
+  .ticket--card::before {
+    content: "";
+    position: absolute;
+    top: 7px;
+    right: 10px;
+    left: 10px;
+    height: 2px;
+    pointer-events: none;
+    background: radial-gradient(circle, var(--hair) 1.2px, transparent 1.6px) 0
+      0 / 9px 2px repeat-x;
+  }
+
+  .tear {
+    flex: none;
+    height: 4px;
+    margin: 14px -9px 2px;
+    background: radial-gradient(
+        circle,
+        rgb(20 33 61 / 0.28) 1.1px,
+        transparent 1.6px
+      )
+      0 50% / 8px 4px repeat-x;
+  }
+
+  .ticket--flat .tear {
+    display: none;
+  }
+
+  .ticket-glow {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    box-shadow: inset 0 0 0 100vmax
+      color-mix(in srgb, var(--pen) 10%, transparent);
+    opacity: 0;
+    animation: ticket-glow 1.4s var(--ease) both;
+  }
+
+  @keyframes ticket-glow {
+    from {
+      opacity: 1;
+    }
+
+    to {
+      opacity: 0;
+    }
+  }
+
+  .ticket-shadow {
+    display: block;
+    filter: drop-shadow(0 1px 1px rgb(20 33 61 / 0.14))
+      drop-shadow(0 8px 14px rgb(20 33 61 / 0.07));
+    transition: transform 0.25s var(--ease);
+  }
+
+  .ticket-shadow > .ticket {
+    height: 100%;
+  }
+
+  .ticket-shadow--defer {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 32rem;
+  }
+
+  :root[data-theme="dark"] .ticket-shadow {
+    filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.5))
+      drop-shadow(0 10px 18px rgb(0 0 0 / 0.35));
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme]) .ticket-shadow {
+      filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.5))
+        drop-shadow(0 10px 18px rgb(0 0 0 / 0.35));
+    }
+  }
+
+  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    .ticket-shadow:hover {
+      transform: translateY(-3px) rotate(-0.25deg);
+    }
+  }
+
+  .lot {
+    position: relative;
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 48px;
+    height: 44px;
+    color: var(--marker);
+  }
+
+  .lot--lg {
+    width: 64px;
+    height: 58px;
+  }
+
+  .lot-ring {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.6;
+    stroke-linecap: round;
+  }
+
+  .lot-number {
+    font-size: 17px;
+    font-weight: 900;
+    line-height: 1;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums lining-nums;
+    transform: rotate(-6deg);
+  }
+
+  .lot--lg .lot-number {
+    font-size: 22px;
+  }
+
+  .ladder {
+    font-variant-numeric: tabular-nums lining-nums;
+  }
+
+  .ladder-head,
+  .ladder-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.75rem;
+    align-items: center;
+  }
+
+  .ladder-head {
+    height: 2rem;
+    padding-block: 0.5rem 0.3125rem;
+    border-bottom: 2px solid var(--color-base-content);
+    font-size: 0.6875rem;
+    font-weight: 800;
+    line-height: 1rem;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: color-mix(in oklab, var(--color-base-content) 70%, transparent);
+  }
+
+  .ladder-row {
+    position: relative;
+    min-height: 2rem;
+    padding-block: 0.25rem;
+    border-bottom: 1px solid var(--rule);
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    color: var(--pen);
+  }
+
+  .ladder-who {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    color: color-mix(in oklab, var(--color-base-content) 80%, transparent);
+  }
+
+  .ladder-who--span {
+    grid-column: 1 / -1;
+  }
+
+  .ladder-amount {
+    font-weight: 600;
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  .ladder-row--old {
+    color: color-mix(in srgb, var(--pen) 78%, transparent);
+  }
+
+  .ladder-row--old .ladder-who {
+    color: color-mix(in oklab, var(--color-base-content) 70%, transparent);
+  }
+
+  .ladder-row--old::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    right: 0;
+    left: 0;
+    height: 1.5px;
+    border-radius: 1px;
+    pointer-events: none;
+    background: color-mix(in srgb, var(--pen) 60%, transparent);
+    transform-origin: left center;
+    rotate: -0.9deg;
+  }
+
+  .ladder-row--current,
+  .ladder-row--first,
+  .ladder-row.is-striking {
+    min-height: 2.625rem;
+  }
+
+  .ladder-row--current .ladder-amount {
+    font-size: 1.375rem;
+    font-weight: 900;
+    line-height: 1.75rem;
+    letter-spacing: -0.02em;
+  }
+
+  .ladder-row--current .ladder-who {
+    font-weight: 600;
+    color: var(--color-base-content);
+  }
+
+  .ladder-row--current.is-win .ladder-amount {
+    color: var(--color-success);
+  }
+
+  .ladder-row--current.is-outbid .ladder-amount {
+    color: var(--color-warning);
+  }
+
+  .ladder-row--empty {
+    color: color-mix(in oklab, var(--color-base-content) 70%, transparent);
+  }
+
+  .ladder-row--empty .ladder-who {
+    color: inherit;
+  }
+
+  .ladder-row--first {
+    font-style: italic;
+    color: color-mix(in srgb, var(--pen) 78%, transparent);
+  }
+
+  .ladder-row--first .ladder-who {
+    color: color-mix(in oklab, var(--color-base-content) 70%, transparent);
+  }
+
+  .ladder-row.is-striking::after {
+    animation: ladder-strike 0.42s var(--ease) both;
+  }
+
+  .ladder-row.is-writing {
+    animation: ladder-write 0.5s var(--ease) both;
+  }
+
+  @keyframes ladder-strike {
+    from {
+      transform: scaleX(0);
+    }
+
+    to {
+      transform: scaleX(1);
+    }
+  }
+
+  @keyframes ladder-write {
+    from {
+      clip-path: inset(0 100% 0 0);
+    }
+
+    to {
+      clip-path: inset(0 0 0 0);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .ticket-glow {
+      display: none;
+    }
+
+    .ticket-shadow {
+      transition: none;
+    }
+
+    .ladder-row.is-striking::after,
+    .ladder-row.is-writing {
+      animation: none;
+    }
+  }
+}
