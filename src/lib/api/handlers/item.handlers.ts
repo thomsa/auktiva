@@ -167,6 +167,7 @@ export const getItem: ApiHandler = async (_req, res, ctx) => {
     ctx.session!.user.id,
     item.creator.id,
     membership.auction.bidderVisibility,
+    item.bidderAnonymous,
   );
 
   // Get winner email if applicable

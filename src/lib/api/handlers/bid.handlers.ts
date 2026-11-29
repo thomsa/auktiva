@@ -72,6 +72,7 @@ export const listBids: ApiHandler = async (_req, res, ctx) => {
       auctionId: true,
       creatorId: true,
       isPublished: true,
+      bidderAnonymous: true,
       auction: { select: { bidderVisibility: true } },
     },
   });
@@ -89,6 +90,7 @@ export const listBids: ApiHandler = async (_req, res, ctx) => {
     viewerId,
     item.creatorId,
     item.auction.bidderVisibility,
+    item.bidderAnonymous,
   );
   res.status(200).json(bids);
 };
