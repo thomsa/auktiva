@@ -9,7 +9,7 @@ import { logger } from "../logger";
 test("realtime user authentication and connection termination", async (t) => {
   const secret = "test-app-secret-reflected-by-server";
   const requests: { method?: string; path: string }[] = [];
-  let responseMode: "ok" | "reject" | "hang" = "ok";
+  let responseMode: "ok" | "reject" | "hang" | "soketi-401" = "ok";
   const server = createServer((request, response) => {
     requests.push({
       method: request.method,
@@ -20,6 +20,15 @@ test("realtime user authentication and connection termination", async (t) => {
       response.end("{}");
     } else if (responseMode === "reject") {
       response.writeHead(500).end(secret);
+    } else if (responseMode === "soketi-401") {
+      // Soketi 1.6.1 sends its signature failures with HTTP 200.
+      response.writeHead(200, { "content-type": "application/json" });
+      response.end(
+        JSON.stringify({
+          error: "The secret authentication failed",
+          code: 401,
+        }),
+      );
     }
   });
 
@@ -50,8 +59,9 @@ test("realtime user authentication and connection termination", async (t) => {
   });
 
   const child = t.mock.method(logger, "child");
-  const { authenticateUser, terminateUserConnections } =
+  const { authenticateUser, publish, terminateUserConnections } =
     await import("./server");
+  const { Channels, Events } = await import("./events");
   const realtimeLogger = child.mock.calls[0].result;
   assert.ok(realtimeLogger);
   const error = t.mock.method(realtimeLogger, "error", () => {});
@@ -111,6 +121,27 @@ test("realtime user authentication and connection termination", async (t) => {
       assert.equal(requests.length, 1);
       const logs = inspect(error.mock.calls.map(({ arguments: args }) => args));
       assert.match(logs, /timed out/);
+    },
+  );
+
+  await t.test(
+    "an error code in a 200 body is logged as the failure it is",
+    async () => {
+      process.env = enabledEnv;
+      responseMode = "soketi-401";
+      requests.length = 0;
+      error.mock.resetCalls();
+      await terminateUserConnections("user-1");
+      await publish(Channels.item("item-id"), Events.ITEM_UPDATED, {
+        itemId: "item-id",
+        auctionId: "auction-id",
+        changes: {},
+      });
+      assert.equal(requests.length, 2);
+      assert.equal(error.mock.callCount(), 2);
+      for (const { arguments: args } of error.mock.calls) {
+        assert.deepEqual(args[0], { status: 401 });
+      }
     },
   );
 

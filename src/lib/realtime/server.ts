@@ -98,6 +98,44 @@ function createPusher(options: Pusher.Options): Pusher {
   }
 }
 
+/** An error the provider reported in a response body sent with HTTP 200. */
+class ProviderBodyError extends Error {
+  constructor(readonly status: number) {
+    super(`Realtime provider answered with error code ${status}`);
+  }
+}
+
+/**
+ * Soketi 1.6.1 writes its CORS headers before checking the request signature,
+ * so a rejected request still arrives as HTTP 200, with `{ error, code: 401 }`
+ * in the body. Treat such a body as the error it reports.
+ */
+async function assertNoErrorBody(response: unknown): Promise<void> {
+  if (
+    typeof response !== "object" ||
+    response === null ||
+    !("text" in response) ||
+    typeof response.text !== "function"
+  ) {
+    return;
+  }
+
+  let code: unknown;
+  try {
+    const body: unknown = JSON.parse(await response.text());
+    code =
+      typeof body === "object" && body !== null && "code" in body
+        ? body.code
+        : undefined;
+  } catch {
+    return;
+  }
+
+  if (typeof code === "number" && code >= 400) {
+    throw new ProviderBodyError(code);
+  }
+}
+
 /**
  * Run one REST call against the realtime provider within the publish timeout.
  */
@@ -117,7 +155,13 @@ async function withRequestDeadline<T>(
   });
   try {
     const pusher = createPusher({ ...options, agent });
-    return await Promise.race([deadline, request(pusher)]);
+    return await Promise.race([
+      deadline,
+      request(pusher).then(async (response) => {
+        await assertNoErrorBody(response);
+        return response;
+      }),
+    ]);
   } finally {
     clearTimeout(timeout);
     agent.destroy();
