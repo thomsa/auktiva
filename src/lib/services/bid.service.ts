@@ -2,6 +2,8 @@ import { prisma } from "@/lib/prisma";
 import { queueOutbidEmail } from "@/lib/email/service";
 import * as notificationService from "./notification.service";
 import { publish, Events, Channels } from "@/lib/realtime";
+import { runInBackground } from "@/lib/realtime/background";
+import { publishToItem } from "./realtime-channel.service";
 import { buildBidNewEvent } from "@/lib/realtime/bid-event";
 import { redactListedHighestBidderId } from "@/lib/bidder-visibility";
 import type { BidOutbidEvent } from "@/lib/realtime/events";
@@ -316,7 +318,11 @@ export async function placeBid(
       include: {
         currency: true,
         auction: {
-          select: { id: true, name: true, bidderVisibility: true },
+          select: {
+            id: true,
+            name: true,
+            bidderVisibility: true,
+          },
         },
       },
     }),
@@ -399,20 +405,27 @@ export async function placeBid(
     highestBid: input.amount,
     newEndDate: newEndDate?.toISOString() || undefined,
   });
-  publish(Channels.item(itemId), Events.BID_NEW, bidEvent);
+  runInBackground(
+    () => publishToItem(item.auction.id, itemId, Events.BID_NEW, bidEvent),
+    "bid:new publish",
+  );
 
   // Notify previous bidder they've been outbid
   if (previousBidderId && previousBidderId !== userId) {
-    notifyOutbidUser(
-      previousBidderId,
-      item.name,
-      item.auction.id,
-      itemId,
-      input.amount,
-      input.normalizedAmount ?? input.amount,
-      item.currency.symbol,
-      item.auction.name,
-      item.currency.code,
+    runInBackground(
+      () =>
+        notifyOutbidUser(
+          previousBidderId,
+          item.name,
+          item.auction.id,
+          itemId,
+          input.amount,
+          input.normalizedAmount ?? input.amount,
+          item.currency.symbol,
+          item.auction.name,
+          item.currency.code,
+        ),
+      "outbid notification",
     );
   }
 
@@ -450,10 +463,14 @@ async function notifyOutbidUser(
     currencyCode,
     yourBid: previousBid?.amount || 0,
   };
-  publish(
-    Channels.privateUser(previousBidderId),
-    Events.BID_OUTBID,
-    outbidEvent,
+  runInBackground(
+    () =>
+      publish(
+        Channels.privateUser(previousBidderId),
+        Events.BID_OUTBID,
+        outbidEvent,
+      ),
+    "bid:outbid publish",
   );
   try {
     // In-app notification

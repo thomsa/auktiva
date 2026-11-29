@@ -11,6 +11,7 @@ import {
   ITEMS,
   MIGRATIONS_DIR,
   V1_23_MIGRATIONS,
+  laterMigrations,
   diagnoseTable,
   migrateLikeTurso,
   readUpgradeSql,
@@ -206,9 +207,12 @@ test("the pre-check predicts what the upgrade does", (t) => {
   assert.deepEqual(notifyIds, NOTIFIED_AFTER_DEPLOY);
 });
 
-test("the first migration run applies only the two v1.23.0 migrations", (t) => {
+test("the first migration run applies the two v1.23.0 migrations, then the later ones", (t) => {
   t.diagnostic(`first run applied: ${firstRun.applied.join(", ")}`);
-  assert.deepEqual(firstRun.applied, V1_23_MIGRATIONS);
+  assert.deepEqual(firstRun.applied, [
+    ...V1_23_MIGRATIONS,
+    ...laterMigrations(),
+  ]);
   assert.deepEqual(firstRun.skipped, v122Migrations());
 });
 
@@ -220,6 +224,7 @@ test("a second migration run skips everything", (t) => {
   assert.deepEqual(secondRun.skipped, [
     ...v122Migrations(),
     ...V1_23_MIGRATIONS,
+    ...laterMigrations(),
   ]);
 });
 

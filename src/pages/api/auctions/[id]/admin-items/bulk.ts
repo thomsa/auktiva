@@ -2,6 +2,7 @@ import type { NextApiRequest, NextApiResponse } from "next";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import * as itemService from "@/lib/services/item.service";
 import { z } from "zod";
 
 const bulkUpdateSchema = z.object({
@@ -82,6 +83,7 @@ export default async function handler(
       itemName: string;
       errorType: "notOwner" | "hasBids" | "notEditable";
     }> = [];
+    const publishedIds: string[] = [];
 
     // Build update data based on what's allowed
     if (updates.minBidIncrement !== undefined) {
@@ -172,8 +174,15 @@ export default async function handler(
           data: itemUpdateData,
         });
         updated++;
+        if (itemUpdateData.isPublished === true) {
+          publishedIds.push(item.id);
+        }
       }
     }
+
+    // Announce the items this request published for the first time, after
+    // the response is sent
+    itemService.announceItemsInBackground(publishedIds);
 
     return res.status(200).json({ updated, skipped, errors });
   } catch (error) {

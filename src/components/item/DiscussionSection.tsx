@@ -6,6 +6,7 @@ import {
   Events,
   useEvent,
   useItemChannel,
+  useOnChannelChange,
   useOnRealtimeReconnect,
 } from "@/hooks/realtime";
 import type {
@@ -31,6 +32,8 @@ export interface Discussion {
 interface DiscussionSectionProps {
   auctionId: string;
   itemId: string;
+  /** Current channel key of the item's auction; null stops realtime. */
+  channelKey: string | null;
   currentUserId: string;
   itemCreatorId: string;
   isOwnerOrAdmin: boolean;
@@ -49,6 +52,7 @@ interface DiscussionRequest {
 export function DiscussionSection({
   auctionId,
   itemId,
+  channelKey,
   currentUserId,
   itemCreatorId,
   isOwnerOrAdmin,
@@ -69,7 +73,7 @@ export function DiscussionSection({
   const discussionsRequest = useRef<DiscussionRequest | null>(null);
 
   // Subscribe to item channel for realtime discussion updates
-  const itemChannel = useItemChannel(itemId);
+  const itemChannel = useItemChannel(itemId, channelKey);
 
   // Reset state when item changes
   useEffect(() => {
@@ -224,6 +228,8 @@ export function DiscussionSection({
     [auctionId, itemId, tErrors],
   );
   useOnRealtimeReconnect(itemChannel, () => fetchDiscussions(sortOrder));
+  // After a channel key rotation, catch up once on the new channel.
+  useOnChannelChange(itemChannel, () => fetchDiscussions(sortOrder));
 
   const handleSortChange = async (order: SortOrder) => {
     setSortOrder(order);

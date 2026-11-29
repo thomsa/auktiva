@@ -12,6 +12,10 @@ import {
   parseRealtimePort,
   parseRealtimeTLS,
 } from "../../src/lib/realtime/config";
+import {
+  assertNoErrorBody,
+  ProviderBodyError,
+} from "../../src/lib/realtime/provider-response";
 
 const TIMEOUT_MS = 10_000;
 const EVENT = "bid:new";
@@ -140,7 +144,11 @@ async function smoke() {
       });
 
       step = "publish";
-      await publisher.trigger(channelName, EVENT, { nonce });
+      // Soketi 1.6.1 reports a rejected signature with HTTP 200 and an error
+      // code in the body.
+      await assertNoErrorBody(
+        await publisher.trigger(channelName, EVENT, { nonce }),
+      );
       step = "delivery";
       await delivered;
     };
@@ -157,9 +165,12 @@ async function smoke() {
     console.log(
       `Realtime smoke check passed in ${Math.round(performance.now() - started)} ms.`,
     );
-  } catch {
+  } catch (error) {
     // SDK errors and invalid arguments can include raw credentials.
     console.error(`Realtime smoke check failed at ${step}.`);
+    if (error instanceof ProviderBodyError) {
+      console.error(`The server answered with error code ${error.status}.`);
+    }
     if (step === "configuration") {
       console.error(
         "Set the SOKETI_* and NEXT_PUBLIC_SOKETI_* variables or pass --host, --port, --tls true|false, --app-id, --key and --secret. Set --origin to an allowed browser origin when needed.",

@@ -11,8 +11,19 @@ import {
   PENDING_AUCTION_ARRIVAL_PARAM,
 } from "@/lib/services/pending-auction.service";
 import { PageLayout, BackLink, EmptyState } from "@/components/common";
-import { AuctionOverviewHeader, AuctionSidebar } from "@/components/auction";
+import {
+  AuctionAccessLost,
+  AuctionOverviewHeader,
+  AuctionSidebar,
+} from "@/components/auction";
 import type { AuctionPhase } from "@/lib/auction-overview";
+import {
+  auctionDetailsKey,
+  currentAuctionPageState,
+  freshAuctionPageState,
+  withAccessLost,
+  withKnownName,
+} from "@/lib/auction-page-state";
 import { ItemCard, ItemListItem } from "@/components/item";
 import { ChristmasScene } from "@/components/seasonal/ChristmasDecor";
 import { SkeletonAuctionPage } from "@/components/ui/skeleton";
@@ -122,17 +133,48 @@ export default function AuctionDetailPage({
   // Use high priority for auction detail page, pauses when tab hidden
   const refreshInterval = usePollingInterval({ priority: "high" });
 
+  // Whether the viewer lost access (the details API answered 403, for
+  // example after an admin removed them; polling then stops) and the last
+  // auction name the page knew. The page stays mounted on a client-side move
+  // to another auction, so this starts fresh for each auction id, and so do
+  // the rejoin prompt's progress and error.
+  const [storedPageState, setPageState] = useState(() =>
+    freshAuctionPageState(auctionId, auctionName),
+  );
+  let pageState = currentAuctionPageState(
+    storedPageState,
+    auctionId,
+    auctionName,
+  );
+  if (pageState !== storedPageState) {
+    setPageState(pageState);
+    setRejoining(false);
+    setRejoinError(null);
+  }
+  const { accessLost } = pageState;
+
   // Client-side data fetching with polling for live bid updates
   const { data, isLoading, mutate } = useSWR<AuctionDetailsData>(
-    hasLeft ? null : `/api/auctions/${auctionId}/details`,
+    hasLeft || accessLost ? null : auctionDetailsKey(auctionId),
     fetcher,
     {
       refreshInterval,
       revalidateOnFocus: true,
+      onError: (fetchError: { status?: number }, requestKey: string) => {
+        if (fetchError?.status === 403) {
+          setPageState((current) => withAccessLost(current, requestKey));
+        }
+      },
     },
   );
 
   const auction = data?.auction;
+  const withName = withKnownName(pageState, auction);
+  if (withName !== pageState) {
+    pageState = withName;
+    setPageState(withName);
+  }
+  const knownAuctionName = pageState.knownName;
   const items = useMemo(() => data?.items ?? [], [data?.items]);
 
   const sortedItems = useMemo(
@@ -211,6 +253,14 @@ export default function AuctionDetailPage({
             </div>
           </div>
         </div>
+      </PageLayout>
+    );
+  }
+
+  if (accessLost) {
+    return (
+      <PageLayout user={user}>
+        <AuctionAccessLost auctionName={knownAuctionName} />
       </PageLayout>
     );
   }

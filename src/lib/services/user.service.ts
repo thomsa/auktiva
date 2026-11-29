@@ -2,6 +2,11 @@ import { prisma } from "@/lib/prisma";
 import bcrypt from "bcryptjs";
 import type { User, UserSettings } from "@/generated/prisma/client";
 import * as systemService from "@/lib/services/system.service";
+import { terminateUserConnections } from "@/lib/realtime";
+import {
+  announceChannelRotation,
+  rotateAuctionChannelKey,
+} from "@/lib/services/realtime-channel.service";
 
 // ============================================================================
 // Types
@@ -431,10 +436,28 @@ export async function deleteUserAccount(
     }
   }
 
-  // 7. Delete the user (cascades to all related data)
-  await prisma.user.delete({
-    where: { id: userId },
+  // 7. Delete the user (cascades to all related data) and, in the same
+  // transaction, rotate the channel key of every auction they were still a
+  // member of, so nothing more is published on channels they may hold.
+  const rotatedAuctionIds = await prisma.$transaction(async (tx) => {
+    const memberships = await tx.auctionMember.findMany({
+      where: { userId },
+      select: { auctionId: true },
+    });
+    for (const { auctionId } of memberships) {
+      await rotateAuctionChannelKey(tx, auctionId);
+    }
+    await tx.user.delete({
+      where: { id: userId },
+    });
+    return memberships.map((membership) => membership.auctionId);
   });
+
+  // 8. Close the deleted user's open sockets, which may still hold channels
+  // of auctions other people run. Never throws. Then move the remaining
+  // members' pages to the new channel names.
+  await terminateUserConnections(userId);
+  announceChannelRotation(rotatedAuctionIds);
 
   return { success: true };
 }

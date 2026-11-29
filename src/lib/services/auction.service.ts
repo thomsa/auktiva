@@ -9,6 +9,7 @@ import {
   type AuctionResultsModel,
 } from "@/lib/results-summary";
 import { updateAuctionEndDate } from "./auction-reopen.service";
+import { generateChannelKey } from "@/lib/realtime/channel-key";
 
 // ============================================================================
 // Types
@@ -311,6 +312,9 @@ export async function createAuction(
 ): Promise<AuctionWithCounts> {
   return prisma.auction.create({
     data: {
+      // Written here so a database without the column's SQL default (one
+      // created with `prisma db push`) still works.
+      channelKey: generateChannelKey(),
       name: input.name,
       description: input.description || null,
       joinMode: input.joinMode || "INVITE_ONLY",
