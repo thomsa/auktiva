@@ -63,16 +63,39 @@ connection floods, not a capacity plan.
 
 The rate limiter (`RATE_LIMITER_ENABLED=true`) counts per client IP:
 
-| Limit                 | Default         | Variable                           |
-| --------------------- | --------------- | ---------------------------------- |
-| WebSocket connects    | 300 per minute  | `REALTIME_WS_CONNECTS_PER_MINUTE`  |
-| Signed HTTP API calls | 1200 per minute | `REALTIME_API_REQUESTS_PER_MINUTE` |
+| Limit              | Default          | Variable                           |
+| ------------------ | ---------------- | ---------------------------------- |
+| WebSocket connects | 300 per minute   | `REALTIME_WS_CONNECTS_PER_MINUTE`  |
+| HTTP API requests  | 60000 per minute | `REALTIME_API_REQUESTS_PER_MINUTE` |
 
 Many bidders at one venue share a NAT address, and every client reconnects at
 once after a network drop, so the WebSocket limit allows bursts of a few
-hundred. The Auktiva server publishes every bid, notification and
-`terminate_connections` call from a few addresses, so the API limit is well
-above the Sockudo default of 100 per minute.
+hundred.
+
+The API limit counts Auktiva's own traffic. Every publish,
+`terminate_connections` call and batch of `channels:rotated` is one signed
+request, and on Vercel they all come from the few addresses its functions
+use. A request over the limit gets `429`, and its event is lost: Auktiva logs
+the failure and does not retry. Count the requests in the busiest minute:
+
+```text
+bid                          about 4 (bid:new, bid:outbid, notification x 2)
+item published, N members    2 x (N - 1) + 1
+member removed or leaving    1 terminate + 1 per 100 remaining members
+                             + 1 per active item they bid on
+                             + 2 per item whose lead changes
+```
+
+Set `REALTIME_API_REQUESTS_PER_MINUTE` to at least twice that. Bulk-publishing
+50 items to an auction with 20 members is 50 x 39 = 1,950 requests, more than
+the 1,200 earlier versions of this bundle allowed. 60,000 covers 100 items
+published at once to an auction with 150 members (29,900 requests) twice over.
+
+The API limit is a backstop, not an access control. Sockudo rejects every API
+request without a valid signature made with the app secret, so the limit is
+not what keeps others out, and a tight limit only drops Auktiva's own events. It stays on because `RATE_LIMITER_ENABLED` switches
+both limits together, and the WebSocket limit is worth keeping. At 60,000 per
+minute it still caps a flood of unsigned requests from a single address.
 
 Sockudo reads the client address from `X-Forwarded-For`, counting
 `RATE_LIMITER_*_TRUST_HOPS` entries from the right. Both profiles have exactly
