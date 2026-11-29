@@ -5,6 +5,7 @@ import http from "node:http";
 import type net from "node:net";
 import os from "node:os";
 import path from "node:path";
+import { Channels } from "@/lib/realtime/events";
 import {
   applyMigrations,
   listMigrations,
@@ -25,7 +26,7 @@ import type { NextApiRequest, NextApiResponse } from "next";
  *
  * Legacy auctions holding the init migration's ITEM_CHOICE default cannot be
  * read through Prisma (the enum no longer lists the value). The migration
- * 20261129120000_migrate_item_choice_bidder_visibility turns them into
+ * 20261129190000_migrate_item_choice_bidder_visibility turns them into
  * ANONYMOUS auctions. Here a legacy auction is stored as ITEM_CHOICE with raw
  * SQL, shown to break Prisma reads, migrated, and then read through every
  * route and reader with bidders hidden from members. The shared rule still
@@ -123,7 +124,7 @@ const LEGACY = {
   rival: { id: "vis_erin", name: "Erin Legacyrival" },
 } as const;
 const ITEM_CHOICE_MIGRATION =
-  "20261129120000_migrate_item_choice_bidder_visibility";
+  "20261129190000_migrate_item_choice_bidder_visibility";
 
 /** Prisma's error for a stored value the enum does not list. */
 function isInvalidEnumValue(error: unknown): boolean {
@@ -515,14 +516,22 @@ async function surfacesFor(scenario: Scenario, viewer: ViewerKey) {
   };
 }
 
-function bidNewEvents(scenario: Scenario) {
+async function bidNewEvents(scenario: Scenario) {
   const events = published.filter(
     (event) =>
       event.name === "bid:new" && event.data.itemId === scenario.itemId,
   );
   assert.equal(events.length, 2, `${scenario.key}: two bid:new events`);
+  // Item events go out on the channel keyed with the auction's current key.
+  const { channelKey } = await services.prisma.auction.findUniqueOrThrow({
+    where: { id: scenario.auctionId },
+    select: { channelKey: true },
+  });
+  assert.ok(channelKey, `${scenario.key}: auction has a channel key`);
   for (const event of events) {
-    assert.deepEqual(event.channels, [`private-item-${scenario.itemId}`]);
+    assert.deepEqual(event.channels, [
+      Channels.item(scenario.itemId, channelKey),
+    ]);
   }
   return {
     bob: events.find((event) => event.data.amount === 10)!,
@@ -559,8 +568,8 @@ function assertEventFor(
 }
 
 for (const scenario of SCENARIOS) {
-  test(`${scenario.key}: the bid:new payload carries only visible bidders`, () => {
-    const events = bidNewEvents(scenario);
+  test(`${scenario.key}: the bid:new payload carries only visible bidders`, async () => {
+    const events = await bidNewEvents(scenario);
     assertEventFor(events.bob, "bob", scenario.bobHidden, "Bob's bid:new");
     assertEventFor(
       events.alice,
@@ -835,13 +844,19 @@ test("ITEM_CHOICE: the migration stores the legacy auction as ANONYMOUS", async 
   ]);
 });
 
-test("ITEM_CHOICE: a bid after the migration is published without identity", () => {
+test("ITEM_CHOICE: a bid after the migration is published without identity", async () => {
   const events = published.filter(
     (event) => event.name === "bid:new" && event.data.itemId === LEGACY.itemId,
   );
   assert.equal(events.length, 1);
   const [event] = events;
-  assert.deepEqual(event.channels, [`private-item-${LEGACY.itemId}`]);
+  // The legacy auction got its own channel key when the table was rebuilt.
+  const { channelKey } = await services.prisma.auction.findUniqueOrThrow({
+    where: { id: LEGACY.auctionId },
+    select: { channelKey: true },
+  });
+  assert.ok(channelKey, "the legacy auction has a channel key");
+  assert.deepEqual(event.channels, [Channels.item(LEGACY.itemId, channelKey)]);
   assert.equal(event.data.amount, 20);
   assert.equal(leaksUser(event.raw, LEGACY.rival), false, event.raw);
   assert.equal("bidderId" in event.data, false, event.raw);

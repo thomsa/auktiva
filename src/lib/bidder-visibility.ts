@@ -9,7 +9,7 @@ export interface BidderIdentityInput {
    * The auction's stored `bidderVisibility`: VISIBLE, ANONYMOUS or PER_BID.
    * Auctions created before the mode was introduced held the legacy
    * `ITEM_CHOICE` default; migration
-   * 20261129120000_migrate_item_choice_bidder_visibility turns them into
+   * 20261129190000_migrate_item_choice_bidder_visibility turns them into
    * ANONYMOUS, and any value that escapes it is still treated as hidden.
    */
   bidderVisibility: string;

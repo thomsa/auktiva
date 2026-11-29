@@ -38,7 +38,7 @@ cp .env.example .env
 
 # Generate secrets
 AUTH_SECRET=$(openssl rand -base64 32)
-SOKETI_APP_KEY=$(openssl rand -hex 16)
+NEXT_PUBLIC_SOKETI_APP_KEY=$(openssl rand -hex 16)
 SOKETI_APP_SECRET=$(openssl rand -hex 32)
 
 # Edit .env with your settings
@@ -63,11 +63,25 @@ SOKETI_APP_SECRET="your-generated-secret"
 NEXT_PUBLIC_SOKETI_HOST="auctions.yourdomain.com"
 ```
 
+The `soketi` service serves plain `ws://` and is published on `127.0.0.1:6001` only, so by default only browsers on the Docker host can connect. For other users, put a TLS proxy on the host in front of `127.0.0.1:6001` and set `NEXT_PUBLIC_SOKETI_PORT="443"` and `NEXT_PUBLIC_SOKETI_USE_TLS="true"`. Changing the `ports` entry to `"6001:6001"` publishes it on every interface without encryption, so anyone on the network can read realtime traffic. The app always publishes to the `soketi` service inside the Compose network.
+
+The service uses Soketi 1.6.1 pinned by digest (`quay.io/soketi/soketi:1.6.1-16-debian@sha256:…`). Update it by resolving the new tag's digest with `docker buildx imagetools inspect`, never by switching to `latest`. It enables `SOKETI_DEFAULT_APP_USER_AUTHENTICATION`, which Auktiva needs to sign connections in and to close a removed member's connections. Soketi then closes any connection that has not signed in within 30 seconds. Soketi has no allowed-origins setting, so the [Sockudo bundle](https://github.com/thomsa/auktiva/blob/main/deploy/realtime/README.md#security-hardening) is the better choice for a public server.
+
+### Build-Time Variables
+
+Next.js builds `NEXT_PUBLIC_*` values into the image. The browser realtime connection and the CSP `connect-src` are fixed when the image is built, so the runtime `environment:` cannot change them. Rebuild the image after changing any of these values:
+
+- `NEXT_PUBLIC_REALTIME_DRIVER` (defaults to `disabled`)
+- `NEXT_PUBLIC_SOKETI_APP_KEY`, `NEXT_PUBLIC_SOKETI_HOST`, `NEXT_PUBLIC_SOKETI_PORT`, `NEXT_PUBLIC_SOKETI_USE_TLS`
+- `NEXT_PUBLIC_PUSHER_KEY`, `NEXT_PUBLIC_PUSHER_CLUSTER`
+
+Docker Compose passes them as build arguments from the `.env` file next to `docker-compose.yml`. Secrets such as `SOKETI_APP_SECRET` stay runtime-only. The Docker image does not build in `NEXT_PUBLIC_APP_URL` or `NEXT_PUBLIC_RECAPTCHA_SITE_KEY`, because `.env` is not part of the build context. The server reads them at runtime, so after changing them in Docker, recreate the container with `docker compose up -d` (no rebuild). `docker compose restart` keeps the old environment. For PM2 and other `npm run build` deployments, `.env` is read at build time, so rebuild after changing any `NEXT_PUBLIC_*` value.
+
 ### Start with Docker Compose
 
 ```bash
 # Build and start all services
-docker compose up -d
+docker compose up -d --build
 
 # View logs
 docker compose logs -f
@@ -76,10 +90,10 @@ docker compose logs -f
 docker compose down
 ```
 
-This starts:
+Run `docker compose up -d --build` again after changing a `NEXT_PUBLIC_*` value. This starts:
 
 - **auktiva** - The main application on port 3000
-- **soketi** - WebSocket server for realtime features on port 6001
+- **soketi** - WebSocket server for realtime features on `127.0.0.1:6001`
 
 ### Data Persistence
 
@@ -94,8 +108,17 @@ Docker volumes are used to persist data:
 If you prefer to build the image manually:
 
 ```bash
-# Build the image
+# Build the image (realtime disabled)
 docker build -t auktiva .
+
+# Or build with realtime. Pass public values only, never secrets.
+docker build \
+  --build-arg NEXT_PUBLIC_REALTIME_DRIVER=soketi \
+  --build-arg NEXT_PUBLIC_SOKETI_APP_KEY="your-app-key" \
+  --build-arg NEXT_PUBLIC_SOKETI_HOST=push.yourdomain.com \
+  --build-arg NEXT_PUBLIC_SOKETI_PORT=443 \
+  --build-arg NEXT_PUBLIC_SOKETI_USE_TLS=true \
+  -t auktiva .
 
 # Run the container
 docker run -d \
@@ -108,6 +131,8 @@ docker run -d \
   -v auktiva-uploads:/app/public/uploads \
   auktiva
 ```
+
+With realtime, also pass the same `NEXT_PUBLIC_*` values and the server-only `SOKETI_APP_SECRET`, `SOKETI_HOST`, `SOKETI_PORT`, and `SOKETI_USE_TLS` with `-e` at runtime.
 
 ## VPS Deployment (PM2)
 
@@ -132,6 +157,12 @@ cd auktiva
 npm ci
 npm run setup
 ```
+
+The wizard writes `.env` with owner-only permissions (`0600`), including when it replaces an existing file, and keeps a private backup of the old one. If you choose Soketi, it starts the pinned Soketi image in Docker:
+
+- With TLS, the container listens on `127.0.0.1` for your reverse proxy.
+- Without TLS, it also listens on `127.0.0.1` unless you answer yes to **Allow direct LAN access over unencrypted ws://?** (default no). Only then is the port published on every interface. Use this only on a trusted network, because realtime traffic is not encrypted.
+- The app secret reaches the container through the environment, not the `docker run` arguments. If the container fails to start, the error and the printed manual command show the secret as `[redacted]` or as a placeholder for `SOKETI_APP_SECRET` from `.env`.
 
 ### Step 3: Build and Start
 
@@ -196,6 +227,9 @@ server {
     ssl_certificate /etc/letsencrypt/live/ws.auctions.yourdomain.com/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/ws.auctions.yourdomain.com/privkey.pem;
 
+    # Pusher events are small. Sockudo's HTTP API needs no larger bodies.
+    client_max_body_size 1m;
+
     location / {
         proxy_pass http://127.0.0.1:6001;
         proxy_http_version 1.1;
@@ -209,6 +243,8 @@ server {
     }
 }
 ```
+
+Keep the `X-Forwarded-For` line: the bundle's per-IP rate limits trust one proxy hop, and without the header every client shares nginx's address and one limit. The [bundle hardening notes](https://github.com/thomsa/auktiva/blob/main/deploy/realtime/README.md#security-hardening) cover the image pin, connection quota, rate limits, user sign-in, and the `/apps/*` HTTP API that Auktiva calls to terminate a removed member's connections.
 
 Check and reload nginx with `sudo nginx -t` and `sudo systemctl reload nginx`. Set `NEXT_PUBLIC_SOKETI_HOST=ws.auctions.yourdomain.com`, `NEXT_PUBLIC_SOKETI_PORT=443`, and `NEXT_PUBLIC_SOKETI_USE_TLS=true` in Auktiva. If the app server also runs on the VM, set its internal `SOKETI_HOST=127.0.0.1`, `SOKETI_PORT=6001`, and `SOKETI_USE_TLS=false`.
 

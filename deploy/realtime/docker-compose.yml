@@ -1,6 +1,10 @@
 name: auktiva-realtime
 
 x-realtime: &realtime
+  # Pinned master build (commit 2e9eae0) on purpose: Sockudo 5.2.0 lacks the
+  # private-channel security fixes, and 5.2.1 is not tagged yet. Switch to
+  # ghcr.io/sockudo/sockudo:5.2.1@sha256:<digest> once it is released.
+  # Never use latest. See README.md, "Image pin".
   image: ghcr.io/sockudo/sockudo:master@sha256:a78a479bf105a06093982b41f23c86be0803ddc65e414dec4fad2b6a6fe1e9c6
   restart: unless-stopped
   environment:
@@ -15,6 +19,28 @@ x-realtime: &realtime
     SOCKUDO_DEFAULT_APP_SECRET: "${REALTIME_APP_SECRET:?Set REALTIME_APP_SECRET}"
     SOCKUDO_DEFAULT_APP_ALLOWED_ORIGINS: "${REALTIME_ALLOWED_ORIGINS:?Set REALTIME_ALLOWED_ORIGINS}"
     SOCKUDO_DEFAULT_APP_ENABLE_CLIENT_MESSAGES: "false"
+    # Auktiva signs connections in (pusher:signin) and terminates a removed
+    # member's connections by user ID. Sockudo rejects sign-in without this.
+    SOCKUDO_DEFAULT_APP_ENABLE_USER_AUTHENTICATION: "true"
+    # Concurrent connections for the app. One browser tab is one connection,
+    # so size it as peak concurrent viewers x tabs per viewer, plus headroom.
+    # Upstream defaults to 100. See README.md, "Connection quota".
+    SOCKUDO_DEFAULT_APP_MAX_CONNECTIONS: "${REALTIME_MAX_CONNECTIONS:-1000}"
+    # Per-client-IP limits for WebSocket connects and HTTP API requests.
+    # Both profiles sit behind exactly one proxy that sets X-Forwarded-For,
+    # so the client is the first entry from the right (one trusted hop).
+    # See README.md, "Rate limits".
+    RATE_LIMITER_ENABLED: "true"
+    RATE_LIMITER_WS_MAX_REQUESTS: "${REALTIME_WS_CONNECTS_PER_MINUTE:-300}"
+    RATE_LIMITER_WS_WINDOW_SECONDS: "60"
+    RATE_LIMITER_WS_TRUST_HOPS: "${REALTIME_TRUST_HOPS:-1}"
+    # High on purpose: Auktiva's own publishes count here. See README.md.
+    RATE_LIMITER_API_MAX_REQUESTS: "${REALTIME_API_REQUESTS_PER_MINUTE:-60000}"
+    RATE_LIMITER_API_WINDOW_SECONDS: "60"
+    RATE_LIMITER_API_TRUST_HOPS: "${REALTIME_TRUST_HOPS:-1}"
+    # Features Auktiva does not use, off explicitly.
+    CONNECTION_RECOVERY_ENABLED: "false"
+    HTTP_API_USAGE_ENABLED: "false"
   healthcheck:
     test: ["CMD", "curl", "-fsS", "http://127.0.0.1:6001/up"]
     interval: 10s
@@ -61,6 +87,8 @@ services:
       start_period: 10s
     logging: *bounded-logs
 
+  # Loopback listener for a reverse proxy already running on the VM (one
+  # hop, like Caddy). It must set X-Forwarded-For; see README.md.
   realtime-local:
     <<: *realtime
     profiles: [no-proxy]

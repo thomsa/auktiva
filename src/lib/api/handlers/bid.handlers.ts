@@ -7,6 +7,7 @@ import {
 } from "@/lib/api/errors";
 import * as bidService from "@/lib/services/bid.service";
 import * as itemService from "@/lib/services/item.service";
+import { isItemVisibleTo } from "@/lib/services/item-visibility";
 import * as auctionCurrencyService from "@/lib/services/auction-currency.service";
 import {
   normalizeBidValue,
@@ -79,7 +80,7 @@ export const listBids: ApiHandler = async (_req, res, ctx) => {
   if (
     !item ||
     item.auctionId !== ctx.params.id ||
-    (!item.isPublished && item.creatorId !== viewerId)
+    !isItemVisibleTo(item, viewerId)
   ) {
     throw new NotFoundError("Item not found");
   }

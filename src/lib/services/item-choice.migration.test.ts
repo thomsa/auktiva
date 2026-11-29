@@ -30,7 +30,7 @@ import {
  * changes nothing the second time.
  */
 
-const MIGRATION = "20261129120000_migrate_item_choice_bidder_visibility";
+const MIGRATION = "20261129190000_migrate_item_choice_bidder_visibility";
 const MIGRATION_SQL = fs.readFileSync(
   path.join(MIGRATIONS_DIR, MIGRATION, "migration.sql"),
   "utf-8",

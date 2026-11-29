@@ -156,7 +156,23 @@ model Auction {
   defaultAntiSnipe             Boolean  @default(false)   // Whether new items get anti-snipe by default
   defaultAntiSnipeThreshold    Int      @default(300)     // Seconds before end that triggers extension (60-3600)
   defaultAntiSnipeExtension    Int      @default(300)     // Seconds to extend by (5-3600)
-  
+
+  // Random part of the realtime channel names of the auction and its items:
+  // 32 URL-safe characters. The app writes 32 base64url characters when it
+  // creates an auction and whenever a member loses access, so sockets still
+  // subscribed to the old names receive nothing.
+  //
+  // The column also has a SQL default, DEFAULT (lower(hex(randomblob(16)))),
+  // set in migration 20261129180000_add_auction_channel_key, so a client
+  // built before this column (v1.24.0 during a deploy or after a rollback)
+  // still creates auctions. It is declared as dbgenerated() without an
+  // expression because Prisma introspects SQLite expression defaults as
+  // string literals: with the expression, `prisma migrate diff` and
+  // `migrate dev` would always see a change. `prisma db push` on an empty
+  // database therefore creates the column without the SQL default; apply
+  // the migrations instead.
+  channelKey        String            @unique @default(dbgenerated())
+
   // Metadata
   createdAt         DateTime          @default(now())
   updatedAt         DateTime          @updatedAt
@@ -358,6 +374,7 @@ model AuctionItem {
   
   // Publishing state
   isPublished     Boolean   @default(false) // Draft items are not visible to other users
+  announcedAt     DateTime? // When members were first told the item is published; set once, so a republish is not announced again
   
   // Admin editing permission (opt-in by item owner)
   isEditableByAdmin Boolean @default(false)

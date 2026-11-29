@@ -3,10 +3,27 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import * as crypto from "node:crypto";
-import { execSync } from "node:child_process";
+import { execFileSync, execSync } from "node:child_process";
 import { select, input, password, confirm } from "@inquirer/prompts";
 import ora from "ora";
 import chalk from "chalk";
+import { parseRealtimeDriver } from "../src/lib/realtime/config";
+import { copyToPrivateFile, writePrivateFile } from "./private-file";
+import {
+  DEFAULT_TLS_PUBLIC_PORT,
+  SOKETI_LOCAL_HOST,
+  buildRealtimeEnv,
+  buildSoketiDockerRun,
+  describeCommandError,
+  formatRealtimeEnvSection,
+  formatSoketiManualCommand,
+  soketiPublishHost,
+  validateEnvValue,
+  validateHost,
+  validateSoketiPort,
+  validateTlsPublicPort,
+  type RealtimeEnv,
+} from "./realtime-env";
 
 // =============================================================================
 // NODE.JS VERSION CHECK
@@ -73,7 +90,9 @@ const TAGLINE =
 // TYPES
 // =============================================================================
 
-interface EnvConfig {
+// Realtime variables (NEXT_PUBLIC_REALTIME_DRIVER, SOKETI_*, PUSHER_*) come
+// from RealtimeEnv.
+interface EnvConfig extends RealtimeEnv {
   DATABASE_URL: string;
   DATABASE_AUTH_TOKEN?: string;
   AUTH_SECRET: string;
@@ -105,23 +124,11 @@ interface EnvConfig {
   MICROSOFT_CLIENT_SECRET?: string;
   // Deployment admin
   DEPLOYMENT_ADMIN_EMAIL?: string;
-  // Realtime configuration
-  REALTIME_DRIVER?: "soketi" | "pusher" | "disabled";
-  SOKETI_APP_ID?: string;
-  SOKETI_APP_KEY?: string;
-  SOKETI_APP_SECRET?: string;
-  SOKETI_HOST?: string;
-  SOKETI_PORT?: string;
-  SOKETI_USE_TLS?: string;
-  NEXT_PUBLIC_REALTIME_DRIVER?: string;
-  NEXT_PUBLIC_SOKETI_APP_KEY?: string;
-  NEXT_PUBLIC_SOKETI_HOST?: string;
-  NEXT_PUBLIC_SOKETI_PORT?: string;
-  NEXT_PUBLIC_SOKETI_USE_TLS?: string;
-  PUSHER_APP_ID?: string;
-  PUSHER_SECRET?: string;
-  NEXT_PUBLIC_PUSHER_KEY?: string;
-  NEXT_PUBLIC_PUSHER_CLUSTER?: string;
+  /**
+   * Wizard choice, not written to .env: publish the plain ws:// Soketi port
+   * on every interface instead of 127.0.0.1.
+   */
+  soketiLanAccess?: boolean;
 }
 
 // =============================================================================
@@ -684,7 +691,9 @@ async function setupRealtime(
   console.log(
     `    ${chalk.cyan("•")} ${chalk.bold("Soketi")} - Self-hosted, free, unlimited`,
   );
-  console.log(chalk.dim("      Runs alongside Auktiva via PM2. Recommended."));
+  console.log(
+    chalk.dim("      Runs in Docker alongside Auktiva. Recommended."),
+  );
   console.log();
   console.log(
     `    ${chalk.cyan("•")} ${chalk.bold("Pusher")} - Cloud service, free tier available`,
@@ -724,7 +733,7 @@ async function setupRealtime(
 
   if (realtimeChoice === "disabled") {
     printInfo("Realtime disabled. Using polling for updates.");
-    return { REALTIME_DRIVER: "disabled" };
+    return buildRealtimeEnv({ driver: "disabled" });
   }
 
   if (realtimeChoice === "soketi") {
@@ -863,16 +872,7 @@ async function setupRealtime(
     const soketiPort = await input({
       message: "Soketi port:",
       default: "6001",
-      validate: (value) => {
-        const num = parseInt(value, 10);
-        if (isNaN(num) || num < 1 || num > 65535) {
-          return "Please enter a valid port number (1-65535)";
-        }
-        if (value === port) {
-          return "Soketi port must be different from the app port";
-        }
-        return true;
-      },
+      validate: (value) => validateSoketiPort(value, port),
     });
 
     // Ask for public host (for browser connections)
@@ -902,18 +902,13 @@ async function setupRealtime(
       // Ignore URL parse errors
     }
 
-    const publicHost = await input({
-      message: "Public host for WebSocket connections:",
-      default: defaultPublicHost,
-      validate: (value) => {
-        if (!value.trim()) return "Host is required";
-        // Basic validation - no protocol prefix
-        if (value.includes("://")) {
-          return "Enter hostname only, without http:// or https://";
-        }
-        return true;
-      },
-    });
+    const publicHost = (
+      await input({
+        message: "Public host for WebSocket connections:",
+        default: defaultPublicHost,
+        validate: validateHost,
+      })
+    ).trim();
 
     // Ask about TLS for public connections
     const publicUseTLS = await confirm({
@@ -921,28 +916,98 @@ async function setupRealtime(
       default: publicHost !== "127.0.0.1" && publicHost !== "localhost",
     });
 
+    // Soketi serves plain WebSocket, so wss:// needs a TLS reverse proxy in
+    // front of it on its own public port.
+    let publicPort: string | undefined;
+    if (publicUseTLS) {
+      console.log();
+      console.log(
+        chalk.dim("  wss:// needs a TLS reverse proxy on this machine (for"),
+      );
+      console.log(
+        chalk.dim(
+          `  example Caddy or nginx) that forwards to ${SOKETI_LOCAL_HOST}:${soketiPort.trim()}.`,
+        ),
+      );
+      console.log(
+        chalk.dim(`  Soketi then listens on ${SOKETI_LOCAL_HOST} only.`),
+      );
+      console.log();
+      publicPort = await input({
+        message: "Public WebSocket port (TLS reverse proxy):",
+        default: DEFAULT_TLS_PUBLIC_PORT,
+        validate: (value) => validateTlsPublicPort(value, soketiPort, port),
+      });
+    }
+
+    // Without TLS, Soketi stays on loopback unless the user explicitly opts
+    // into publishing the unencrypted port on the network.
+    let soketiLanAccess = false;
+    if (!publicUseTLS) {
+      console.log();
+      console.log(
+        chalk.dim(
+          `  Without TLS, Soketi listens on ${SOKETI_LOCAL_HOST} only, so only`,
+        ),
+      );
+      console.log(chalk.dim("  browsers on this machine can connect."));
+      console.log(
+        chalk.yellow(
+          "  Direct LAN access publishes unencrypted ws:// on every network",
+        ),
+      );
+      console.log(
+        chalk.yellow(
+          "  interface. Anyone on the network can read realtime traffic.",
+        ),
+      );
+      console.log();
+      soketiLanAccess = await confirm({
+        message: "Allow direct LAN access over unencrypted ws://?",
+        default: false,
+      });
+      if (
+        !soketiLanAccess &&
+        publicHost !== SOKETI_LOCAL_HOST &&
+        publicHost !== "localhost"
+      ) {
+        console.log(
+          chalk.yellow(
+            `  Browsers on other machines cannot reach ws://${publicHost}.`,
+          ),
+        );
+        console.log(
+          chalk.yellow(
+            "  Use a TLS reverse proxy, or run setup again and allow LAN access.",
+          ),
+        );
+      }
+    }
+
+    const realtimeEnv = buildRealtimeEnv({
+      driver: "soketi",
+      appId: "auktiva",
+      appKey: soketiAppKey,
+      appSecret: soketiAppSecret,
+      localPort: soketiPort,
+      publicHost,
+      publicUseTLS,
+      publicPort,
+      appPort: port,
+    });
+
     printSuccess("Generated Soketi credentials");
-    printInfo(`Soketi will run on port ${chalk.cyan(soketiPort)}`);
     printInfo(
-      `Server connects via ${chalk.cyan("127.0.0.1:" + soketiPort)} (internal)`,
+      `Soketi will listen on ${chalk.cyan(`${soketiPublishHost(realtimeEnv, { lanAccess: soketiLanAccess })}:${realtimeEnv.SOKETI_PORT}`)}`,
     );
     printInfo(
-      `Browsers connect via ${chalk.cyan((publicUseTLS ? "wss://" : "ws://") + publicHost + ":" + soketiPort)} (public)`,
+      `Server connects via ${chalk.cyan(`${realtimeEnv.SOKETI_HOST}:${realtimeEnv.SOKETI_PORT}`)} (internal)`,
+    );
+    printInfo(
+      `Browsers connect via ${chalk.cyan(`${publicUseTLS ? "wss" : "ws"}://${realtimeEnv.NEXT_PUBLIC_SOKETI_HOST}:${realtimeEnv.NEXT_PUBLIC_SOKETI_PORT}`)} (public)`,
     );
 
-    return {
-      // Shared config (NEXT_PUBLIC_ used by both server and client)
-      NEXT_PUBLIC_REALTIME_DRIVER: "soketi",
-      NEXT_PUBLIC_SOKETI_APP_KEY: soketiAppKey,
-      NEXT_PUBLIC_SOKETI_PORT: soketiPort,
-      NEXT_PUBLIC_SOKETI_USE_TLS: publicUseTLS ? "true" : "false",
-      // Server-only config
-      SOKETI_APP_ID: "auktiva",
-      SOKETI_APP_SECRET: soketiAppSecret,
-      SOKETI_HOST: "127.0.0.1",
-      // Client-only config (public host for browser connections)
-      NEXT_PUBLIC_SOKETI_HOST: publicHost,
-    };
+    return { ...realtimeEnv, soketiLanAccess };
   }
 
   // Pusher configuration
@@ -956,33 +1021,37 @@ async function setupRealtime(
   const pusherAppId = await input({
     message: "Pusher App ID:",
     required: true,
+    validate: validateEnvValue,
   });
 
   const pusherKey = await input({
     message: "Pusher Key:",
     required: true,
+    validate: validateEnvValue,
   });
 
   const pusherSecret = await password({
     message: "Pusher Secret:",
+    validate: validateEnvValue,
   });
 
   const pusherCluster = await input({
     message: "Pusher Cluster:",
     default: "eu",
+    validate: validateEnvValue,
+  });
+
+  const realtimeEnv = buildRealtimeEnv({
+    driver: "pusher",
+    appId: pusherAppId,
+    key: pusherKey,
+    secret: pusherSecret,
+    cluster: pusherCluster,
   });
 
   printSuccess("Pusher configured");
 
-  return {
-    // Shared config (NEXT_PUBLIC_ used by both server and client)
-    NEXT_PUBLIC_REALTIME_DRIVER: "pusher",
-    NEXT_PUBLIC_PUSHER_KEY: pusherKey,
-    NEXT_PUBLIC_PUSHER_CLUSTER: pusherCluster,
-    // Server-only config
-    PUSHER_APP_ID: pusherAppId,
-    PUSHER_SECRET: pusherSecret,
-  };
+  return realtimeEnv;
 }
 
 async function setupOAuth(authUrl: string): Promise<Partial<EnvConfig>> {
@@ -1189,40 +1258,8 @@ MICROSOFT_CLIENT_SECRET="${config.MICROSOFT_CLIENT_SECRET}"
     }
   }
 
-  // Realtime configuration (optional)
-  if (config.REALTIME_DRIVER && config.REALTIME_DRIVER !== "disabled") {
-    env += `
-# =============================================================================
-# REALTIME
-# =============================================================================
-REALTIME_DRIVER="${config.REALTIME_DRIVER}"
-`;
-    if (config.REALTIME_DRIVER === "soketi") {
-      env += `SOKETI_APP_ID="${config.SOKETI_APP_ID}"
-SOKETI_APP_KEY="${config.SOKETI_APP_KEY}"
-SOKETI_APP_SECRET="${config.SOKETI_APP_SECRET}"
-SOKETI_HOST="${config.SOKETI_HOST}"
-SOKETI_PORT="${config.SOKETI_PORT}"
-SOKETI_USE_TLS="${config.SOKETI_USE_TLS}"
-
-# Client-side Soketi config
-NEXT_PUBLIC_REALTIME_DRIVER="${config.NEXT_PUBLIC_REALTIME_DRIVER}"
-NEXT_PUBLIC_SOKETI_APP_KEY="${config.NEXT_PUBLIC_SOKETI_APP_KEY}"
-NEXT_PUBLIC_SOKETI_HOST="${config.NEXT_PUBLIC_SOKETI_HOST}"
-NEXT_PUBLIC_SOKETI_PORT="${config.NEXT_PUBLIC_SOKETI_PORT}"
-NEXT_PUBLIC_SOKETI_USE_TLS="${config.NEXT_PUBLIC_SOKETI_USE_TLS}"
-`;
-    } else if (config.REALTIME_DRIVER === "pusher") {
-      env += `PUSHER_APP_ID="${config.PUSHER_APP_ID}"
-PUSHER_SECRET="${config.PUSHER_SECRET}"
-
-# Client-side Pusher config
-NEXT_PUBLIC_REALTIME_DRIVER="${config.NEXT_PUBLIC_REALTIME_DRIVER}"
-NEXT_PUBLIC_PUSHER_KEY="${config.NEXT_PUBLIC_PUSHER_KEY}"
-NEXT_PUBLIC_PUSHER_CLUSTER="${config.NEXT_PUBLIC_PUSHER_CLUSTER}"
-`;
-    }
-  }
+  // Realtime configuration (always written, so an unset driver never warns)
+  env += formatRealtimeEnvSection(config);
 
   return env;
 }
@@ -1230,6 +1267,51 @@ NEXT_PUBLIC_PUSHER_CLUSTER="${config.NEXT_PUBLIC_PUSHER_CLUSTER}"
 // =============================================================================
 // POST-SETUP TASKS
 // =============================================================================
+
+/** Start Soketi via Docker when it is the configured realtime driver. */
+function startSoketi(config: EnvConfig): void {
+  if (parseRealtimeDriver(config.NEXT_PUBLIC_REALTIME_DRIVER) !== "soketi") {
+    return;
+  }
+
+  const spinner = ora("Starting Soketi WebSocket server via Docker...").start();
+  let soketiRun: ReturnType<typeof buildSoketiDockerRun> | undefined;
+  try {
+    // Same app ID, key, secret and port as written to .env
+    soketiRun = buildSoketiDockerRun(config, {
+      lanAccess: config.soketiLanAccess === true,
+    });
+
+    // Stop existing container if running
+    execSync("docker stop soketi 2>/dev/null || true", { stdio: "pipe" });
+    execSync("docker rm soketi 2>/dev/null || true", { stdio: "pipe" });
+
+    // The secret reaches the container through the environment, never argv.
+    execFileSync("docker", soketiRun.args, {
+      stdio: "pipe",
+      env: { ...process.env, ...soketiRun.env },
+    });
+    spinner.succeed("Soketi started via Docker");
+  } catch (error) {
+    spinner.fail("Failed to start Soketi");
+    // Node puts the command and stderr in the message: redact the secret.
+    console.error(
+      chalk.red(describeCommandError(error, [config.SOKETI_APP_SECRET])),
+    );
+    if (soketiRun) {
+      console.log(chalk.dim("  You can start it manually later with:"));
+      for (const line of formatSoketiManualCommand(soketiRun)) {
+        console.log(chalk.dim(`  ${line}`));
+      }
+    } else {
+      console.log(
+        chalk.dim(
+          "  Check the REALTIME settings in .env, then run setup again.",
+        ),
+      );
+    }
+  }
+}
 
 async function runPostSetupTasks(config: EnvConfig): Promise<void> {
   // Build environment variables for child processes
@@ -1270,6 +1352,10 @@ async function runPostSetupTasks(config: EnvConfig): Promise<void> {
       );
     }
   }
+
+  // Start Soketi first: it does not depend on the database, build or PM2, so
+  // the later early returns cannot skip it.
+  startSoketi(config);
 
   // Initialize database
   let spinner = ora("Generating Prisma client...").start();
@@ -1339,55 +1425,6 @@ async function runPostSetupTasks(config: EnvConfig): Promise<void> {
     } else {
       printInfo("Skipping PM2. To start manually: npm start");
       return;
-    }
-  }
-
-  // Start Soketi via Docker if configured (before PM2)
-  if (config.REALTIME_DRIVER === "soketi") {
-    spinner = ora("Starting Soketi WebSocket server via Docker...").start();
-    try {
-      // Stop existing container if running
-      execSync("docker stop soketi 2>/dev/null || true", { stdio: "pipe" });
-      execSync("docker rm soketi 2>/dev/null || true", { stdio: "pipe" });
-
-      // Start Soketi container
-      // SOKETI_DEFAULT_APP_HOST=0.0.0.0 is required to accept connections from outside the container
-      const soketiCmd = [
-        "docker run -d",
-        "--name soketi",
-        "--restart unless-stopped",
-        `-p ${config.SOKETI_PORT || "6001"}:6001`,
-        `-e SOKETI_DEFAULT_APP_ID=${config.SOKETI_APP_ID || "auktiva"}`,
-        `-e SOKETI_DEFAULT_APP_KEY=${config.SOKETI_APP_KEY}`,
-        `-e SOKETI_DEFAULT_APP_SECRET=${config.SOKETI_APP_SECRET}`,
-        "-e SOKETI_DEFAULT_APP_HOST=0.0.0.0",
-        "quay.io/soketi/soketi:latest",
-      ].join(" ");
-
-      execSync(soketiCmd, { stdio: "pipe" });
-      spinner.succeed("Soketi started via Docker");
-    } catch (error) {
-      spinner.fail("Failed to start Soketi");
-      console.error(chalk.red((error as Error).message));
-      console.log(chalk.dim("  You can start it manually later with:"));
-      console.log(
-        chalk.dim("  docker run -d --name soketi --restart unless-stopped \\"),
-      );
-      console.log(chalk.dim(`    -p ${config.SOKETI_PORT || "6001"}:6001 \\`));
-      console.log(
-        chalk.dim(
-          `    -e SOKETI_DEFAULT_APP_ID=${config.SOKETI_APP_ID || "auktiva"} \\`,
-        ),
-      );
-      console.log(
-        chalk.dim(`    -e SOKETI_DEFAULT_APP_KEY=${config.SOKETI_APP_KEY} \\`),
-      );
-      console.log(
-        chalk.dim(
-          `    -e SOKETI_DEFAULT_APP_SECRET=${config.SOKETI_APP_SECRET} \\`,
-        ),
-      );
-      console.log(chalk.dim("    quay.io/soketi/soketi:latest"));
     }
   }
 
@@ -1539,12 +1576,19 @@ async function main() {
     }`,
   );
   // Realtime summary
+  const realtimeDriver = parseRealtimeDriver(
+    config.NEXT_PUBLIC_REALTIME_DRIVER,
+  );
   console.log(
     `  ${chalk.dim("Realtime:")}      ${
-      config.REALTIME_DRIVER === "soketi"
-        ? chalk.green(`Soketi (port ${config.SOKETI_PORT})`)
-        : config.REALTIME_DRIVER === "pusher"
-          ? chalk.green("Pusher")
+      realtimeDriver === "soketi"
+        ? chalk.green(
+            `Soketi (port ${config.SOKETI_PORT}, browsers via ${
+              config.NEXT_PUBLIC_SOKETI_USE_TLS === "true" ? "wss" : "ws"
+            }://${config.NEXT_PUBLIC_SOKETI_HOST}:${config.NEXT_PUBLIC_SOKETI_PORT})`,
+          )
+        : realtimeDriver === "pusher"
+          ? chalk.green(`Pusher (${config.NEXT_PUBLIC_PUSHER_CLUSTER})`)
           : chalk.yellow("Disabled (polling)")
     }`,
   );
@@ -1584,12 +1628,13 @@ async function main() {
   // Backup existing .env if it exists
   if (fs.existsSync(envPath)) {
     const backupPath = `${envPath}.backup.${Date.now()}`;
-    fs.copyFileSync(envPath, backupPath);
+    copyToPrivateFile(envPath, backupPath);
     spinner.info(`Backed up existing .env to ${path.basename(backupPath)}`);
     spinner.start("Saving configuration...");
   }
 
-  fs.writeFileSync(envPath, envContent);
+  // .env holds secrets: owner read and write only, also for an existing file.
+  writePrivateFile(envPath, envContent);
   spinner.succeed("Configuration saved to .env");
 
   // Post-setup tasks

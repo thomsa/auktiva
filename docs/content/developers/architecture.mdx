@@ -98,6 +98,8 @@ See [Realtime Features](/developers/realtime) for configuration details.
 /api/upload               # File uploads
 ```
 
+The item reads follow the item page. `GET /api/auctions/[id]/items` lists published items and the viewer's own drafts, and `GET /api/auctions/[id]/items/[itemId]` returns 404 for another member's draft. Owners and admins get no exception.
+
 Errors are returned as JSON with `message` and `code` (for example `BAD_REQUEST`, `FORBIDDEN` or `VALIDATION_ERROR`), plus any details. Validation errors (422) include an `errors` object keyed by field.
 
 ### Auction End Date
