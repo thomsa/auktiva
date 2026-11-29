@@ -9,6 +9,7 @@ import { Analytics } from "@vercel/analytics/next";
 import { NextIntlClientProvider } from "next-intl";
 import { useRouter } from "next/router";
 import { UpdateBanner } from "@/components/common";
+import { PaperDefs } from "@/components/paper/PaperDefs";
 import { NotificationProvider } from "@/contexts/NotificationContext";
 import { AppProvider } from "@/contexts/AppContext";
 import { Libre_Franklin } from "next/font/google";
@@ -56,6 +57,7 @@ export default function App({
               <ThemeProvider>
                 <ToastProvider>
                   <UpdateBanner />
+                  <PaperDefs />
                   <Component {...pageProps} />
                   <Analytics />
                 </ToastProvider>

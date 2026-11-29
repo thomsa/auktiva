@@ -363,6 +363,150 @@
   }
 }
 
+:root[data-season="christmas"] .paper {
+  --color-primary: #a51d36;
+  --color-primary-content: #ffffff;
+  --season-action-text: #a51d36;
+  --action-on-white: #a51d36;
+  --season-cranberry: #a51d36;
+  --season-fir: #2f7a59;
+}
+
+:root[data-season="christmas"] .ticket--card::before {
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 4px;
+  border-radius: 3px 3px 0 0;
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--season-cranberry) 0 7px,
+    var(--paper) 7px 12px,
+    var(--season-fir) 12px 19px,
+    var(--paper) 19px 24px
+  );
+  opacity: 0.9;
+}
+
+:root[data-season="christmas"] .lot {
+  width: 84px;
+  height: 54px;
+  margin-inline-start: -6px;
+}
+
+:root[data-season="christmas"] .lot--lg {
+  width: 108px;
+  height: 70px;
+}
+
+:root[data-season="christmas"] .lot-ring {
+  display: none;
+}
+
+.lot--tagged .lot-number {
+  visibility: hidden;
+}
+
+.paper-defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+
+.lot-tag {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  filter: drop-shadow(0 1px 1px rgb(60 35 10 / 0.25))
+    drop-shadow(0 4px 6px rgb(60 35 10 / 0.14));
+}
+
+.ticket--flat .lot-tag {
+  filter: none;
+}
+
+.lot-tag text {
+  font-family: inherit;
+  text-anchor: middle;
+}
+
+.lot-tag .tag-card {
+  fill: #e8cd9b;
+}
+
+.lot-tag .tag-stub {
+  fill: #dcbd85;
+}
+
+.lot-tag .tag-frame {
+  fill: none;
+  stroke: #9b2a33;
+  stroke-width: 0.9;
+  opacity: 0.55;
+}
+
+.lot-tag .tag-frame--thin {
+  stroke-width: 0.45;
+  opacity: 0.45;
+}
+
+.lot-tag .tag-label {
+  font-size: 6.6px;
+  font-weight: 800;
+  letter-spacing: 1.6px;
+  fill: #9b2a33;
+}
+
+.lot-tag .tag-number {
+  font-size: 21px;
+  font-weight: 900;
+  letter-spacing: -0.4px;
+  fill: #4e1810;
+}
+
+.lot-tag .tag-stub-number {
+  font-size: 6.5px;
+  font-weight: 800;
+  letter-spacing: 0.6px;
+  fill: #7a4a1c;
+}
+
+.lot-tag .tag-ring {
+  fill: #f6ead0;
+  stroke: rgb(90 60 25 / 0.3);
+  stroke-width: 0.7;
+}
+
+.lot-tag .tag-hole,
+.lot-tag .tag-notch {
+  fill: var(--color-base-100);
+}
+
+.lot-tag .tag-hole {
+  stroke: rgb(90 60 25 / 0.4);
+  stroke-width: 0.6;
+}
+
+.lot-tag .tag-perf {
+  fill: none;
+  stroke: rgb(90 60 25 / 0.55);
+  stroke-width: 1.3;
+  stroke-dasharray: 0.1 2.6;
+  stroke-linecap: round;
+}
+
+.lot-tag .tag-twine {
+  fill: none;
+  stroke: #a8834f;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-dasharray: 2.4 1.1;
+}
+
 /* ---------- Phones ---------- */
 
 @media (max-width: 639px) {
