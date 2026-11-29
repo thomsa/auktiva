@@ -450,6 +450,39 @@ test("background announcements stay bounded and survive a failing item", async (
   assert.deepEqual(done.sort(), ids.filter((id) => id !== "item-2").sort());
 });
 
+test("an item unpublished right after the claim is not announced until published again", async () => {
+  const id = await createItem(false);
+  await services.prisma.auctionItem.update({
+    where: { id },
+    data: { isPublished: true },
+  });
+  // Unpublishes the item in the same statement that claims it, so the
+  // announcement reads it back unpublished.
+  await services.prisma.$executeRawUnsafe(`
+    CREATE TRIGGER "unpublish_on_claim" AFTER UPDATE OF "announcedAt" ON "auction_items"
+    WHEN NEW."announcedAt" IS NOT NULL AND NEW."id" = '${id}'
+    BEGIN
+      UPDATE "auction_items" SET "isPublished" = 0 WHERE "id" = NEW."id";
+    END
+  `);
+  try {
+    assert.equal(await services.items.announceItemIfFirstPublished(id), false);
+  } finally {
+    await services.prisma.$executeRawUnsafe(
+      `DROP TRIGGER "unpublish_on_claim"`,
+    );
+  }
+  assert.deepEqual(await announcements(id), NOTHING);
+  const item = await services.prisma.auctionItem.findUniqueOrThrow({
+    where: { id },
+  });
+  assert.equal(item.isPublished, false);
+  assert.equal(item.announcedAt, null);
+
+  await publishUpdate(id, true);
+  assert.deepEqual(await announcements(id), ONCE);
+});
+
 test("bulk edits of drafts send nothing", async () => {
   const draft = await createItem(false);
   await services.items.bulkUpdateItems([draft], CREATOR, {

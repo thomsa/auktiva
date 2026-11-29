@@ -905,7 +905,7 @@ export async function createItem(
  * yet announced records `announcedAt` in one conditional update, so
  * concurrent publish requests cannot both announce it, and an item that is
  * unpublished and published again is not announced again. A draft is never
- * announced.
+ * announced, nor an item unpublished between the claim and the send.
  *
  * Never throws: once claimed, a failure is logged and the item stays marked
  * as announced rather than risking a second announcement.
@@ -943,6 +943,17 @@ export async function announceItemIfFirstPublished(
       },
     });
     if (!item) return true;
+    if (!item.isPublished) {
+      // Unpublished again since the claim: send nothing and give the claim
+      // back, so the item is announced when it is next published. Only this
+      // call set announcedAt (the claim required it to be empty), and the
+      // condition leaves it alone if the item was published again meanwhile.
+      await prisma.auctionItem.updateMany({
+        where: { id: itemId, isPublished: false },
+        data: { announcedAt: null },
+      });
+      return false;
+    }
 
     const { auctionId, creatorId } = item;
 
