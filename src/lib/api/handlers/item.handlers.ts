@@ -7,6 +7,7 @@ import {
 } from "@/lib/api/errors";
 import * as itemService from "@/lib/services/item.service";
 import { isResultItemEnded } from "@/lib/results-summary";
+import { redactHighestBidderId } from "@/lib/bidder-visibility";
 import { prisma } from "@/lib/prisma";
 import { z } from "zod";
 
@@ -65,7 +66,10 @@ export type UpdateItemBody = z.infer<typeof updateItemSchema>;
  * GET /api/auctions/[id]/items - List auction items
  */
 export const listItems: ApiHandler = async (_req, res, ctx) => {
-  const items = await itemService.getAuctionItems(ctx.params.id);
+  const items = await itemService.getAuctionItems(
+    ctx.params.id,
+    ctx.session!.user.id,
+  );
   res.status(200).json(items);
 };
 
@@ -122,7 +126,9 @@ export const getItem: ApiHandler = async (_req, res, ctx) => {
   const auctionId = ctx.params.id;
   const itemId = ctx.params.itemId;
 
-  const item = await itemService.getItemForDetailPage(itemId);
+  // An item from another auction must not be read through this auction's
+  // membership and visibility rules.
+  const item = await itemService.getItemForDetailPage(itemId, auctionId);
 
   if (!item) {
     throw new NotFoundError("Item not found");
@@ -165,7 +171,15 @@ export const getItem: ApiHandler = async (_req, res, ctx) => {
   );
 
   res.status(200).json({
-    item,
+    item: {
+      ...item,
+      // Reveals no more than this viewer's bid list does.
+      highestBidderId: redactHighestBidderId(
+        item.highestBidderId,
+        ctx.session!.user.id,
+        bids,
+      ),
+    },
     bids,
     winnerEmail,
   });

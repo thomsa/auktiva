@@ -6,6 +6,11 @@ import { publish, Events, Channels } from "@/lib/realtime";
 import type { ItemCreatedEvent } from "@/lib/realtime/events";
 import type { AuctionItem, AuctionMember } from "@/generated/prisma/client";
 import { isResultItemEnded } from "@/lib/results-summary";
+import {
+  redactHighestBidderId,
+  redactListedHighestBidderId,
+  redactListedItemBidderIds,
+} from "@/lib/bidder-visibility";
 
 // ============================================================================
 // Types
@@ -204,6 +209,8 @@ export async function getItemById(
  */
 export async function getItemForDetailPage(
   itemId: string,
+  /** When given, an item from another auction is treated as missing. */
+  auctionId?: string,
 ): Promise<ItemDetailForPage | null> {
   const item = await prisma.auctionItem.findUnique({
     where: { id: itemId },
@@ -216,6 +223,7 @@ export async function getItemForDetailPage(
   });
 
   if (!item) return null;
+  if (auctionId !== undefined && item.auctionId !== auctionId) return null;
 
   return {
     id: item.id,
@@ -422,7 +430,12 @@ export async function getItemDetailPageData(
       startingBid: item.startingBid,
       minBidIncrement: item.minBidIncrement,
       currentBid: item.currentBid,
-      highestBidderId: item.highestBidderId,
+      // Reveals no more than this viewer's bid list does.
+      highestBidderId: redactHighestBidderId(
+        item.highestBidderId,
+        viewerId,
+        bids,
+      ),
       bidderAnonymous: item.bidderAnonymous,
       endDate: item.endDate?.toISOString() || null,
       createdAt: item.createdAt.toISOString(),
@@ -511,12 +524,14 @@ export async function getItemForEditPage(
 }
 
 /**
- * Get all items for an auction
+ * Get all items for an auction, with the highest bidder and recorded winner
+ * ids redacted for the viewer
  */
 export async function getAuctionItems(
   auctionId: string,
+  viewerId: string,
 ): Promise<AuctionItem[]> {
-  return prisma.auctionItem.findMany({
+  const items = await prisma.auctionItem.findMany({
     where: { auctionId },
     include: {
       currency: true,
@@ -526,9 +541,14 @@ export async function getAuctionItems(
       _count: {
         select: { bids: true },
       },
+      auction: { select: { bidderVisibility: true } },
     },
     orderBy: { createdAt: "desc" },
   });
+
+  return items.map(({ auction, ...item }) =>
+    redactListedItemBidderIds(item, viewerId, auction.bidderVisibility),
+  );
 }
 
 /**
@@ -555,6 +575,7 @@ export async function getAuctionItemsForListPage(
       _count: {
         select: { bids: true },
       },
+      auction: { select: { bidderVisibility: true } },
     },
     orderBy: { createdAt: "desc" },
   });
@@ -578,7 +599,10 @@ export async function getAuctionItemsForListPage(
     currencyCode: item.currencyCode,
     startingBid: item.startingBid,
     currentBid: item.currentBid,
-    highestBidderId: item.highestBidderId,
+    highestBidderId: redactListedHighestBidderId(item.highestBidderId, userId, {
+      isItemOwner: item.creatorId === userId,
+      bidderVisibility: item.auction.bidderVisibility,
+    }),
     userHasBid: userBidItemIds.has(item.id),
     endDate: item.endDate?.toISOString() || null,
     createdAt: item.createdAt.toISOString(),
@@ -614,6 +638,7 @@ export async function getAuctionItemsForSidebar(
       createdAt: true,
       creatorId: true,
       highestBidderId: true,
+      auction: { select: { bidderVisibility: true } },
       currency: {
         select: { symbol: true },
       },
@@ -646,7 +671,10 @@ export async function getAuctionItemsForSidebar(
     endDate: item.endDate?.toISOString() || null,
     createdAt: item.createdAt.toISOString(),
     creatorId: item.creatorId,
-    highestBidderId: item.highestBidderId,
+    highestBidderId: redactListedHighestBidderId(item.highestBidderId, userId, {
+      isItemOwner: item.creatorId === userId,
+      bidderVisibility: item.auction.bidderVisibility,
+    }),
     thumbnailUrl: item.images[0]?.url ? getPublicUrl(item.images[0].url) : null,
     userHasBid: userBidItemIds.has(item.id),
     currency: item.currency,
