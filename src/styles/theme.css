@@ -677,6 +677,22 @@
       var(--color-base-100)
     );
   }
+
+  /* Controls that only appear on hover (an item card's Edit button, gallery
+     arrows, image-upload actions) also appear when the keyboard reaches
+     them: when the control itself or anything in its `.group` has
+     keyboard focus. They show at once, with no fade, so the pen focus ring
+     is there from the first frame. Mouse hover is unchanged. */
+  .group:has(:focus-visible) .group-hover\:opacity-100,
+  .group-hover\:opacity-100:is(:focus-visible, :has(:focus-visible)) {
+    opacity: 1;
+    transition: none;
+  }
+
+  .group:has(:focus-visible) .group-hover\:scale-100,
+  .group-hover\:scale-100:focus-visible {
+    scale: 1;
+  }
 }
 
 /* A field's error text leads with the alert-circle icon (tabler), so the

@@ -129,7 +129,8 @@ the app's supported browsers already handle in today's CSS.
 Amounts use `text-pen` (via `PriceDisplay` and the stamp-adjacent helpers);
 buttons use daisyUI `btn-primary`. Outside the season `--color-primary`
 equals `--pen`. The season overrides only `--color-primary`,
-`--color-primary-content`, the action-text tone `--season-action-text` and
+`--color-primary-content`, the action-text tones `--season-action-text` and
+`--action-on-white` (outside the season `#1f3fbf` in both themes) and
 the desk/rule/sheet tints (D7), never `--pen`.
 
 ### D4. Component-level look through daisyUI 5 component variables
@@ -149,9 +150,12 @@ _Implementation note:_ daisyUI 5 emits its components inside Tailwind's
 sub-layer daisyUI uses for that selector. Size modifiers and Tailwind
 utilities on an element still win. Two small blocks follow it: a final
 `@layer utilities` block that lifts the legacy muted text steps
-(`text-base-content/50` and `/60`) to the ink-3 contrast and keeps every focus
-outline in pen, and an `@layer components` block that adds the alert icon to
-field error text.
+(`text-base-content/40`, `/50` and `/60`, and daisyUI table headers) to the
+ink-3 contrast, makes the status washes (`bg-success|warning|error|info` at
+`/5` and `/10`) opaque mixes with the sheet, gives `bg-white text-primary`
+the `--action-on-white` label colour, keeps every focus outline in pen and
+stops it fading in; and an `@layer components` block that adds the alert icon
+to field error text.
 
 `src/components/ui/button.tsx`, `AlertMessage.tsx`, `EmptyState.tsx` and
 `toast.tsx` get only the class changes these defaults do not cover.
@@ -218,14 +222,15 @@ Season token overrides (from `design.json`), under
 `@layer base`, and the built dark selector has specificity 0,4,1, so the
 overrides win because they are unlayered, not by specificity):
 
-| Token                                | Light                 | Dark                  |
-| ------------------------------------ | --------------------- | --------------------- |
-| `--color-primary` / `-content`       | `#a51d36` / `#ffffff` | `#9c2038` / `#ffffff` |
-| `--color-base-200` (desk)            | `#eef4f0`             | `#0a1712`             |
-| `--color-base-300` (desk-deep)       | `#e0eae3`             | `#07110d`             |
-| `--rule`                             | `#d3e4d9`             | `#24443a`             |
-| `--color-base-100` (sheet), `--hair` | unchanged             | `#12241d`, 9% ink     |
-| `--season-action-text` (action text) | `#a51d36`             | `#f06b82`             |
+| Token                                 | Light                 | Dark                  |
+| ------------------------------------- | --------------------- | --------------------- |
+| `--color-primary` / `-content`        | `#a51d36` / `#ffffff` | `#9c2038` / `#ffffff` |
+| `--color-base-200` (desk)             | `#eef4f0`             | `#0a1712`             |
+| `--color-base-300` (desk-deep)        | `#e0eae3`             | `#07110d`             |
+| `--rule`                              | `#d3e4d9`             | `#24443a`             |
+| `--color-base-100` (sheet), `--hair`  | unchanged             | `#12241d`, 9% ink     |
+| `--season-action-text` (action text)  | `#a51d36`             | `#f06b82`             |
+| `--action-on-white` (action on white) | `#a51d36`             | `#a51d36`             |
 
 `--season-action-text` is the action colour used as text (links, soft and
 outline primary buttons, `text-primary`, primary gradient stops on text). In
