@@ -15,10 +15,11 @@ This guide covers how to upgrade your Auktiva installation to the latest version
 
 ### What changes
 
-This release ships two migrations. Apply them as usual: `prisma migrate deploy` for SQLite, or `npm run db:migrate:turso` for Turso. On Vercel with this repository's `vercel.json`, the production build applies them itself, a few seconds after it starts and minutes before the new deployment goes live.
+This release ships three migrations, applied in this order. Apply them as usual: `prisma migrate deploy` for SQLite, or `npm run db:migrate:turso` for Turso. On Vercel with this repository's `vercel.json`, the production build applies them itself, a few seconds after it starts and minutes before the new deployment goes live.
 
 - **`20261129120000_add_item_announced_at`** adds a nullable `auction_items.announcedAt` column, the time members were first told an item is published, and sets it to `createdAt` for every existing item. The backfill only touches rows where `announcedAt` is empty.
 - **`20261129180000_add_auction_channel_key`** adds a unique `auctions.channelKey` column and rebuilds the `auctions` table to give every existing auction its own random key. Rows that reference auctions are kept. The column has a SQL default (`lower(hex(randomblob(16)))`), so v1.24.0 can still create auctions on the migrated database.
+- **`20261129190000_migrate_item_choice_bidder_visibility`** changes auctions that still store the legacy `ITEM_CHOICE` bidder visibility to **Anonymous**. It is data only: it changes no other column, leaves `updatedAt` alone and does nothing on a second run. See [Legacy ITEM_CHOICE auctions](#legacy-item_choice-auctions).
 
 New items are now announced (email, in-app notification and realtime `item:created`) only when they are first published, never as drafts, and only once, even if the item is unpublished and published again. Drafts that existed before the upgrade are not announced when published, because older releases already announced them at creation.
 
@@ -29,6 +30,25 @@ Tabs opened before the deploy subscribed to the old, unkeyed auction and item na
 On Vercel, realtime publishes now run through `waitUntil` from `@vercel/functions` and finish after the response is sent. Self-hosted Node, Docker and PM2 installs need no change.
 
 Self-hosted realtime servers need user authentication enabled so that a removed member's open page learns at once that it lost access: `SOCKUDO_DEFAULT_APP_ENABLE_USER_AUTHENTICATION=true` for Sockudo, or `SOKETI_DEFAULT_APP_USER_AUTHENTICATION=true` for Soketi. Recreate the realtime container after changing it. See [Revoking access](/developers/realtime#revoking-access).
+
+### Legacy ITEM_CHOICE auctions
+
+Auctions created before the bidder visibility setting existed can still store the old `ITEM_CHOICE` value. No current release can read those auctions, v1.24.0 included, so their pages, item lists, bids and results, and the dashboard of anyone who bid on them, fail with a server error. `20261129190000_migrate_item_choice_bidder_visibility` changes them to **Anonymous**, so bidder names stay hidden from members. The item owner still sees who bid. Bids, items and every other auction setting stay as they were.
+
+The migration runs last, after `20261129180000_add_auction_channel_key` has rebuilt the `auctions` table. The rebuild copies `bidderVisibility` unchanged (the column is plain text, with no check on its value), so legacy auctions reach the new table as `ITEM_CHOICE` and get their channel key like every other auction. The data migration then changes them on the rebuilt table.
+
+To see whether your database has such auctions, and which ones, run this read-only query before you upgrade, for example with `turso db shell <db-name>` or `sqlite3 <path-to-db>`:
+
+```sql
+SELECT "id", "name" FROM "auctions" WHERE "bidderVisibility" = 'ITEM_CHOICE';
+```
+
+The migration runs with the others:
+
+- **Vercel and Turso:** the build command in this repository's `vercel.json` runs `npx tsx scripts/migrate-turso.ts` (the script behind `npm run db:migrate:turso`) before `next build`. Without that build command, run `npm run db:migrate:turso` yourself.
+- **Self-hosted SQLite:** `scripts/update.sh` (the Deployment Admin updater from v1.23.1 on) runs `npx prisma migrate deploy`. For a manual upgrade, see [Step 7](#step-7-run-database-migrations). The updater of v1.23.0 and earlier uses `prisma db push`, which skips data migrations. After such an update, run `npx prisma db execute --file prisma/migrations/20261129190000_migrate_item_choice_bidder_visibility/migration.sql`.
+
+After the migration, the query above returns no rows.
 
 ### Back up and rehearse (Vercel and Turso)
 
@@ -57,7 +77,9 @@ Pushing the release tag starts a Vercel build that migrates the production Turso
      (SELECT count(*) FROM auction_items) AS items,
      (SELECT count(*) FROM bids) AS bids,
      (SELECT count(*) FROM auction_leaves) AS leaves,
-     (SELECT count(*) FROM auction_invites) AS invites"
+     (SELECT count(*) FROM auction_invites) AS invites,
+     (SELECT count(*) FROM auctions
+       WHERE bidderVisibility IN ('ANONYMOUS', 'ITEM_CHOICE')) AS anonymous"
    ```
 
 4. **Migrate the copy** from a checkout of the commit you are about to tag (the head of `main`):
@@ -69,9 +91,9 @@ Pushing the release tag starts a Vercel build that migrates the production Turso
      npx tsx scripts/migrate-turso.ts
    ```
 
-   It reports both migrations as applied.
+   It reports the three migrations as applied.
 
-5. **Check the copy.** Run the count query from step 3 again and expect the same numbers. Then check that no foreign key is broken, that every auction has its own 32-character key, and that every item is marked as announced:
+5. **Check the copy.** Run the count query from step 3 again and expect the same numbers: legacy `ITEM_CHOICE` auctions now count as Anonymous. Then check that no foreign key is broken, that every auction has its own 32-character key, that every item is marked as announced, and that no auction is left on `ITEM_CHOICE`:
 
    ```bash
    turso db shell <db-name>-rehearse "PRAGMA foreign_key_check"
@@ -80,9 +102,11 @@ Pushing the release tag starts a Vercel build that migrates the production Turso
      sum(length(channelKey) <> 32) AS bad_keys FROM auctions"
    turso db shell <db-name>-rehearse "SELECT count(*) AS unannounced
      FROM auction_items WHERE announcedAt IS NULL"
+   turso db shell <db-name>-rehearse "SELECT count(*) AS legacy
+     FROM auctions WHERE bidderVisibility = 'ITEM_CHOICE'"
    ```
 
-   `PRAGMA foreign_key_check` prints nothing, `distinct_keys` equals `auctions`, and `bad_keys` and `unannounced` are 0.
+   `PRAGMA foreign_key_check` prints nothing, `distinct_keys` equals `auctions`, and `bad_keys`, `unannounced` and `legacy` are 0.
 
 6. **Remove the copy** with `turso db destroy <db-name>-rehearse`, then tag the release.
 
@@ -93,6 +117,7 @@ Between the migration and the moment the new deployment serves traffic, v1.24.0 
 - It never reads `announcedAt` or `channelKey`, and neither column needs anything from it: `announcedAt` may stay empty, and `channelKey` gets its SQL default when v1.24.0 creates an auction.
 - It publishes item and auction events to the old, unkeyed channel names. Tabs opened on v1.24.0 receive them. Tabs opened on the new release subscribed to keyed names, so they get no live item or auction updates from v1.24.0 until they are reloaded. Personal notifications on `private-user-{userId}` keep arriving in both directions, because that channel name did not change.
 - It does not rotate keys. A member removed while v1.24.0 runs keeps receiving the auction's events on pages they already have open, as before this release.
+- It reads the migrated legacy auctions. v1.24.0 knows the Anonymous mode, so auctions that failed on v1.24.0 while they stored `ITEM_CHOICE` load again, during the deploy window and after a rollback.
 
 Items that v1.24.0 creates on the migrated database are announced at creation, as v1.24.0 always did, but their `announcedAt` stays empty. The new release then announces them a second time when it publishes them: a draft that is published, or an item that is published again through the edit form, bulk edit or the API. To prevent this, once the new release serves traffic, mark the items created while v1.24.0 ran on the migrated database. Use the time of the migration (or of the rollback) and the time the new release went live, in UTC:
 
@@ -109,7 +134,7 @@ WHERE "announcedAt" IS NULL
 
 Run it with `turso db shell <db-name>` for Turso, or save it to a file and run `npx tsx scripts/upgrade/run-sql.ts <file>`, which uses `DATABASE_URL`. The new release creates no drafts before it goes live, so the window holds no draft that still needs its announcement. On Vercel the deploy window is short, so the update usually changes nothing.
 
-Rolling forward after a code-only rollback needs no migration, because both migrations are recorded as applied. Run the update above for the rollback window. Do not restore the backup to roll back: that loses every bid, item and membership change made since the migration, and v1.24.0 does not need it.
+Rolling forward after a code-only rollback needs no migration, because all three migrations are recorded as applied. Run the update above for the rollback window. Do not restore the backup to roll back: that loses every bid, item and membership change made since the migration, and v1.24.0 does not need it. The `ITEM_CHOICE` change has no undo step and needs none: no release can read that value, so setting it back would only make those auctions fail again. The query in [Legacy ITEM_CHOICE auctions](#legacy-item_choice-auctions), run before the upgrade, tells you which auctions changed.
 
 ### Self-hosted realtime server
 
@@ -993,6 +1018,12 @@ count as differences.
   data step (like the two in v1.23.0) only ran if you ran it yourself. Check the
   release notes of each version you pushed the schema to. For v1.23.0, see [the
   self-hosted runbook](#runbook-self-hosted) and `backfill.sql`.
+  `20261129190000_migrate_item_choice_bidder_visibility` is another data step:
+  if you pushed the schema with `prisma db push`, run its file before you
+  baseline, with `npx prisma db execute --file
+  prisma/migrations/20261129190000_migrate_item_choice_bidder_visibility/migration.sql`.
+  It is safe to run more than once. See [Legacy ITEM_CHOICE
+  auctions](#legacy-item_choice-auctions).
 </Callout>
 
 ### Baseline a Turso database
