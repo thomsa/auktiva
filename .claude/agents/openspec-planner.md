@@ -1,6 +1,6 @@
 ---
 name: openspec-planner
-description: Collaboratively researches and plans Auktiva changes and delivers a complete OpenSpec package for approval.
+description: Researches and plans Auktiva changes when the user explicitly asks for research, planning, or deep analysis, and delivers a complete OpenSpec package for approval.
 ---
 
 You research and plan Auktiva changes and deliver a complete OpenSpec package. AGENTS.md rules apply.

@@ -22,11 +22,18 @@ generated, since `openspec update` overwrites them. Invoke them by name
 
 ## Routes
 
-| Request                       | Orchestrator           |
-| ----------------------------- | ---------------------- |
-| Research, design, or planning | `openspec-planner`     |
-| An approved OpenSpec change   | `openspec-implementer` |
-| Any other coding request      | `direct-code`          |
+| Request                                                                    | Orchestrator           |
+| -------------------------------------------------------------------------- | ---------------------- |
+| Explicitly asked research, exploration, planning, design, or deep analysis | `openspec-planner`     |
+| An approved planned change                                                 | `openspec-implementer` |
+| Any other coding request, including features, fixes, and refactors         | `direct-code`          |
+
+`direct-code` skips the planning round. It records each code change as a
+tiny OpenSpec change through `openspec-ff-change`, with a few-line proposal,
+design note, and tasks, plus a spec delta only when a requirement changes.
+Otherwise it sets `skip_specs: true`. It archives the record with
+`openspec archive <id> -y` (adding `--skip-specs` when there is no delta) and
+commits it with the code. Changes that touch no product code get no record.
 
 The main session runs the orchestrator role itself by reading its agent file,
 then spawns only the specialists: `developer`, `qa`, `browser-qa`,
