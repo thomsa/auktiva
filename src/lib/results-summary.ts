@@ -2,6 +2,7 @@ import {
   formatAuctionAmount,
   type CurrencyDisplayProfile,
 } from "@/lib/currency-display";
+import { isBidderIdentityHidden } from "@/lib/bidder-visibility";
 
 /**
  * Pure helpers for the auction results page: when an item counts as ended,
@@ -49,7 +50,10 @@ export function classifyResultItem(params: {
 }
 
 export interface WinnerVisibilityInput {
-  /** The auction's `bidderVisibility` (VISIBLE, ANONYMOUS or PER_BID). */
+  /**
+   * The auction's `bidderVisibility` (VISIBLE, ANONYMOUS, PER_BID, or the
+   * legacy ITEM_CHOICE).
+   */
   bidderVisibility: string;
   /** `Bid.isAnonymous` of the top bid. */
   bidIsAnonymous: boolean;
@@ -72,11 +76,11 @@ export interface WinnerVisibility {
 }
 
 /**
- * Mirrors the bid visibility rules of the item detail page: the item creator
- * always sees the bidder, VISIBLE shows, ANONYMOUS hides, PER_BID hides
- * anonymous bids. Auction admins also see the bidder, and viewers always
- * see themselves. Unknown modes hide the bidder, and so does the legacy
- * per-item `bidderAnonymous` flag for everyone else.
+ * The item creator and auction admins always see the top bidder, and
+ * viewers always see themselves. Everyone else follows the shared
+ * `isBidderIdentityHidden` rule of the item APIs: VISIBLE shows, named
+ * PER_BID bids show, and ANONYMOUS, the legacy ITEM_CHOICE mode, unknown
+ * modes, anonymous PER_BID bids and the per-item `bidderAnonymous` flag hide.
  *
  * The email is only shared with the item creator and admins once the item
  * has ended, so they can settle offline.
@@ -86,18 +90,14 @@ export function resolveWinnerVisibility(
 ): WinnerVisibility {
   const privileged = input.viewerIsItemCreator || input.viewerIsAdmin;
 
-  let showIdentity: boolean;
-  if (privileged || input.viewerIsBidder) {
-    showIdentity = true;
-  } else if (input.itemBidderAnonymous) {
-    showIdentity = false;
-  } else if (input.bidderVisibility === "VISIBLE") {
-    showIdentity = true;
-  } else if (input.bidderVisibility === "PER_BID") {
-    showIdentity = !input.bidIsAnonymous;
-  } else {
-    showIdentity = false;
-  }
+  const showIdentity =
+    privileged ||
+    input.viewerIsBidder ||
+    !isBidderIdentityHidden({
+      bidderVisibility: input.bidderVisibility,
+      bidIsAnonymous: input.bidIsAnonymous,
+      itemBidderAnonymous: input.itemBidderAnonymous ?? false,
+    });
 
   return {
     showIdentity,

@@ -14,8 +14,13 @@ export interface BidNewEventInput {
   bidderName: string | null;
   /** The stored `Bid.isAnonymous` (only true for PER_BID anonymous bids). */
   bidIsAnonymous: boolean;
-  /** The auction's `bidderVisibility` (VISIBLE, ANONYMOUS or PER_BID). */
+  /**
+   * The auction's `bidderVisibility` (VISIBLE, ANONYMOUS, PER_BID, or the
+   * legacy ITEM_CHOICE).
+   */
   bidderVisibility: string;
+  /** The item's deprecated `AuctionItem.bidderAnonymous` flag. */
+  itemBidderAnonymous: boolean;
   timestamp: string;
   highestBid: number;
   newEndDate?: string;
@@ -42,7 +47,13 @@ export function buildBidNewEvent(input: BidNewEventInput): BidNewEvent {
     newEndDate: input.newEndDate,
   };
 
-  if (isBidderIdentityHidden(input.bidderVisibility, input.bidIsAnonymous)) {
+  if (
+    isBidderIdentityHidden({
+      bidderVisibility: input.bidderVisibility,
+      bidIsAnonymous: input.bidIsAnonymous,
+      itemBidderAnonymous: input.itemBidderAnonymous,
+    })
+  ) {
     return { ...base, bidderName: null, isAnonymous: true };
   }
 
