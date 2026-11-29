@@ -11,6 +11,16 @@ This guide covers how to upgrade your Auktiva installation to the latest version
   does not run them.
 </Callout>
 
+## Upgrading from v1.24.0
+
+This release adds the migration `20261129120000_add_item_announced_at`. It adds a nullable `auction_items.announcedAt` column, the time members were first told an item is published, and sets it to `createdAt` for every existing item. Apply it as usual: `prisma migrate deploy` for SQLite, or `npm run db:migrate:turso` for Turso. It is safe to run again.
+
+New items are now announced (email, in-app notification and realtime `item:created`) only when they are first published, never as drafts, and only once, even if the item is unpublished and published again. Drafts that existed before the upgrade are not announced when published, because older releases already announced them at creation.
+
+On Vercel, realtime publishes now run through `waitUntil` from `@vercel/functions` and finish after the response is sent. Self-hosted Node, Docker and PM2 installs need no change.
+
+Self-hosted realtime servers need user authentication enabled so that removed members stop receiving events: `SOCKUDO_DEFAULT_APP_ENABLE_USER_AUTHENTICATION=true` for Sockudo, or `SOKETI_DEFAULT_APP_USER_AUTHENTICATION=true` for Soketi. Recreate the realtime container after changing it. See [Revoking access](/developers/realtime#revoking-access).
+
 ## Upgrading to v1.23.0
 
 v1.23.0 changes how auction winners are notified, and it ships two

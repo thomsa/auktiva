@@ -158,9 +158,13 @@ All events are sent on private channels that require authentication.
 
 ### Auction Events
 
-| Event          | Channel                       | Description         |
-| -------------- | ----------------------------- | ------------------- |
-| `item:created` | `private-auction-{auctionId}` | New item in auction |
+New items are announced (e-mail, in-app notification and realtime `item:created`) only when they are first published, never as drafts, and only once, even if the item is unpublished and published again. Drafts that existed before the `20261129120000_add_item_announced_at` migration are not announced when published, because older releases already announced them at creation. See [Upgrading](/developers/upgrading#upgrading-from-v1240).
+
+On Vercel, realtime publishes run through `waitUntil` from `@vercel/functions` and finish after the response is sent. Self-hosted Node, Docker and PM2 installs need no change.
+
+| Event          | Channel                       | Description                              |
+| -------------- | ----------------------------- | ---------------------------------------- |
+| `item:created` | `private-auction-{auctionId}` | An item was published for the first time |
 
 ## Security
 
@@ -218,7 +222,17 @@ The call runs after the database change commits, within the 5-second publish tim
 
 Termination closes every connection the user holds, including their own channel and other auctions. The server closes them with code 4009, and pusher-js does not reconnect after codes 4000 to 4099, so the client reconnects with the bounded backoff described under [Option 3](#option-3-disabled-polling-fallback). Every channel is then authorized again. The lost auction's channels are refused with `403` and those parts of the page fall back to polling, while the user's other channels stay live. pusher-js does not retry a refused subscription on its own, only on the next reconnect.
 
-Termination needs user authentication on the realtime server. Pusher Channels supports both user authentication and terminating user connections. Sockudo and Soketi need user authentication enabled, as described under [Option 1](#option-1-self-hosted-realtime-server). With it enabled, the server closes connections that neither sign in nor subscribe to a private channel in time: Sockudo after 3600 seconds by default, Soketi after 30 seconds by default. Auktiva opens a connection only for a private channel and signs in first.
+Termination needs user authentication on the realtime server:
+
+| Server                  | Revocation | Setting                                               | Close code | Connections that never sign in                                           |
+| ----------------------- | ---------- | ----------------------------------------------------- | ---------- | ------------------------------------------------------------------------ |
+| Pusher Channels         | Works      | None                                                  | Not stated | Not stated                                                               |
+| Sockudo (bundled build) | Works      | `SOCKUDO_DEFAULT_APP_ENABLE_USER_AUTHENTICATION=true` | 4009       | Closed after 3600 seconds, unless they subscribed to a private channel   |
+| Soketi 1.6.1            | Works      | `SOKETI_DEFAULT_APP_USER_AUTHENTICATION=true`         | 4009       | Closed after 30 seconds. Subscribing to a private channel does not count |
+
+The bundle in `deploy/realtime`, the root `docker-compose.yml`, the setup wizard and the `soketi:*` scripts set the setting. Without it, Sockudo and Soketi refuse or ignore the sign-in, the terminate request finds no connections, and removed members keep receiving events until they reload. Auktiva opens a connection only for a private channel and signs in first, so its own connections are not closed for failing to sign in. Pusher's documentation does not state the close code. The client reconnects after any close that pusher-js does not retry itself.
+
+Soketi 1.6.1 answers a request with a wrong app secret with HTTP 200 and the body `{"error": "...", "code": 401}`, because it writes its CORS headers before it checks the signature. Auktiva reads the body and logs such a response as a failure with status 401, for publishes and for terminate requests alike. If live updates stop after a secret change, look for these errors in the app's logs.
 
 ### Rate limits
 

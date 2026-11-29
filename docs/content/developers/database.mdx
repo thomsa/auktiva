@@ -174,6 +174,20 @@ Two migrations come with this release:
 
 See [Upgrading](/developers/upgrading) for how to apply them and what to check.
 
+### Item Announcement Field
+
+| Field         | Type        | Meaning                                                                                          |
+| ------------- | ----------- | ------------------------------------------------------------------------------------------------ |
+| `announcedAt` | `DateTime?` | When the auction's members were first told the item is published. `null` means not announced yet |
+
+An item is announced (e-mail, in-app notification and realtime `item:created`) when it is first published, and `announcedAt` is set at that moment. Publishing it again later sends nothing.
+
+### Migrations after v1.24.0
+
+- `20261129120000_add_item_announced_at` adds the nullable `auction_items.announcedAt` column and sets it to `createdAt` for every existing item. Older releases announced items when they were created, drafts included, so items from before the upgrade are not announced again when they are published. The migration only fills empty values, so it is safe to run again.
+
+Apply it as usual: `npx prisma migrate deploy` for SQLite, or `npm run db:migrate:turso` for Turso.
+
 ## Backups
 
 ### SQLite Backups
