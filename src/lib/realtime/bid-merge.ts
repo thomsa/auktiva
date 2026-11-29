@@ -85,7 +85,8 @@ export interface BidMergeResult<TState> {
   state: TState;
   /**
    * True when the merged bid could not be rendered exactly as the server
-   * would, so the caller should refetch authoritative item state.
+   * would for this viewer (unknown currency profile, or a hidden bidder),
+   * so the caller should refetch authoritative item state.
    */
   needsRevalidation: boolean;
 }
@@ -109,6 +110,11 @@ export function applyBidNewEvent<TState extends LiveBidState>(
     profiles,
   );
 
+  // A hidden bidder arrives without an id. An older payload may still carry
+  // one next to `isAnonymous`, and it must never be stored.
+  const bidderId = event.isAnonymous ? undefined : event.bidderId;
+  const hidden = bidderId === undefined;
+
   const newBid: LiveBid = {
     id: event.bidId,
     amount: event.amount,
@@ -116,10 +122,8 @@ export function applyBidNewEvent<TState extends LiveBidState>(
     enteredRepresentation: event.enteredRepresentation,
     currencyProfile: profile,
     createdAt: event.timestamp,
-    isAnonymous: event.isAnonymous,
-    user: event.isAnonymous
-      ? null
-      : { id: event.bidderId, name: event.bidderName },
+    isAnonymous: hidden,
+    user: hidden ? null : { id: bidderId, name: event.bidderName },
   };
 
   return {
@@ -128,20 +132,24 @@ export function applyBidNewEvent<TState extends LiveBidState>(
       item: {
         ...current.item,
         currentBid: event.highestBid,
-        highestBidderId: event.bidderId,
+        // Unknown for a hidden bidder; null reads as "not you" until the
+        // refetch says whether this viewer placed it.
+        highestBidderId: hidden ? null : bidderId,
         // Anti-snipe extensions carry the new end time.
         ...(event.newEndDate ? { endDate: event.newEndDate } : {}),
       },
       bids: [newBid, ...current.bids],
     },
-    needsRevalidation: !resolved,
+    // The item API knows what this viewer may see of a hidden bidder: the
+    // owner sees the name and the bidder sees themself as highest.
+    needsRevalidation: !resolved || hidden,
   };
 }
 
 export interface BidRevalidationTracker {
   /** Remember that a merged bid still needs authoritative state. */
   record(result: Pick<BidMergeResult<unknown>, "needsRevalidation">): void;
-  /** Whether a refetch is still owed for an earlier unresolved bid. */
+  /** Whether a refetch is still owed for an earlier bid that needed one. */
   shouldRevalidate(): boolean;
   /** Call once a refetch has been applied to the cache. */
   settle(): void;

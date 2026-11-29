@@ -203,16 +203,121 @@ test("an anti-snipe extension moves the item end date", () => {
   assert.equal(state.item.endDate, "2026-12-01T12:05:00.000Z");
 });
 
-test("an anonymous bid carries no bidder identity", () => {
-  const { state } = applyBidNewEvent(
+/** A hidden bidder's event as the server now publishes it: no id key. */
+function makeHiddenEvent(overrides: Partial<BidNewEvent> = {}): BidNewEvent {
+  const event = makeEvent({
+    isAnonymous: true,
+    bidderName: null,
+    ...overrides,
+  });
+  delete event.bidderId;
+  return event;
+}
+
+test("a hidden bidder is stored without identity and asks for a refetch", () => {
+  const event = makeHiddenEvent();
+  assert.equal("bidderId" in event, false);
+
+  // The currency profile resolves, yet the viewer-specific state does not.
+  const { state, needsRevalidation } = applyBidNewEvent(
     makeState(),
-    makeEvent({ isAnonymous: true, bidderName: null }),
+    event,
     profiles,
   );
 
+  assert.equal(needsRevalidation, true);
   assert.equal(state.bids[0].isAnonymous, true);
   assert.equal(state.bids[0].user, null);
+  assert.equal(state.item.highestBidderId, null);
+  assert.equal(state.item.currentBid, 360);
+  // Currency display is unaffected by the hidden identity.
+  assert.equal(display(state.bids[0]), "3 Gold • 2 Silver • 40 Copper");
+});
+
+test("an event without a bidder id is hidden even if not flagged", () => {
+  const event = makeEvent({ isAnonymous: false });
+  delete event.bidderId;
+  const { state, needsRevalidation } = applyBidNewEvent(
+    makeState(),
+    event,
+    profiles,
+  );
+
+  assert.equal(needsRevalidation, true);
+  assert.equal(state.bids[0].isAnonymous, true);
+  assert.equal(state.bids[0].user, null);
+  assert.equal(state.item.highestBidderId, null);
+});
+
+test("a legacy anonymous payload with a bidder id never stores the id", () => {
+  const { state, needsRevalidation } = applyBidNewEvent(
+    makeState(),
+    makeEvent({ isAnonymous: true, bidderName: null, bidderId: "user_secret" }),
+    profiles,
+  );
+
+  assert.equal(needsRevalidation, true);
+  assert.equal(state.bids[0].user, null);
+  assert.equal(state.item.highestBidderId, null);
+  assert.equal(JSON.stringify(state).includes("user_secret"), false);
+});
+
+test("a named bidder keeps the id and needs no refetch once resolved", () => {
+  const { state, needsRevalidation } = applyBidNewEvent(
+    makeState(),
+    makeEvent(),
+    profiles,
+  );
+
+  assert.equal(needsRevalidation, false);
+  assert.equal(state.bids[0].isAnonymous, false);
+  assert.deepEqual(state.bids[0].user, { id: "user_bidder", name: "Ada" });
   assert.equal(state.item.highestBidderId, "user_bidder");
+});
+
+test("a hidden bid with an unknown profile still asks for one refetch", () => {
+  const { state, needsRevalidation } = applyBidNewEvent(
+    makeState(),
+    makeHiddenEvent({ currencyProfileId: "profile_created_later" }),
+    profiles,
+  );
+
+  assert.equal(needsRevalidation, true);
+  assert.equal(state.bids[0].currencyProfile, null);
+  assert.equal(state.item.highestBidderId, null);
+});
+
+test("a repeated hidden bid is a dedup", () => {
+  const first = applyBidNewEvent(makeState(), makeHiddenEvent(), profiles);
+  const again = applyBidNewEvent(first.state, makeHiddenEvent(), profiles);
+
+  assert.equal(again.state, first.state);
+  assert.equal(again.needsRevalidation, false);
+});
+
+test("a refetch stays owed after a hidden bid and a later named bid", () => {
+  const tracker = createBidRevalidationTracker();
+
+  const hidden = applyBidNewEvent(
+    makeState(),
+    makeHiddenEvent({ bidId: "bid_hidden" }),
+    profiles,
+  );
+  tracker.record(hidden);
+  assert.equal(tracker.shouldRevalidate(), true);
+
+  const named = applyBidNewEvent(
+    hidden.state,
+    makeEvent({ bidId: "bid_named", amount: 400, highestBid: 400 }),
+    profiles,
+  );
+  tracker.record(named);
+  assert.equal(named.needsRevalidation, false);
+  assert.equal(named.state.item.highestBidderId, "user_bidder");
+  assert.equal(tracker.shouldRevalidate(), true);
+
+  tracker.settle();
+  assert.equal(tracker.shouldRevalidate(), false);
 });
 
 test("resolveBidCurrencyProfile treats a missing id as resolved", () => {

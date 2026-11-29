@@ -7,6 +7,7 @@ import {
 } from "@/lib/api/errors";
 import * as itemService from "@/lib/services/item.service";
 import { isResultItemEnded } from "@/lib/results-summary";
+import { redactHighestBidderId } from "@/lib/bidder-visibility";
 import { prisma } from "@/lib/prisma";
 import { z } from "zod";
 
@@ -165,7 +166,15 @@ export const getItem: ApiHandler = async (_req, res, ctx) => {
   );
 
   res.status(200).json({
-    item,
+    item: {
+      ...item,
+      // Reveals no more than this viewer's bid list does.
+      highestBidderId: redactHighestBidderId(
+        item.highestBidderId,
+        ctx.session!.user.id,
+        bids,
+      ),
+    },
     bids,
     winnerEmail,
   });

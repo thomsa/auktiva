@@ -83,8 +83,14 @@ export interface BidNewEvent {
   normalizedAmount?: number;
   enteredRepresentation?: unknown;
   currencyProfileId?: string;
-  bidderId: string;
-  bidderName: string | null; // null if anonymous
+  /**
+   * Present only when the bidder is visible to every viewer of the item
+   * channel (VISIBLE auctions, named PER_BID bids). Omitted for hidden
+   * bidders, whom only the item API reveals to the viewers allowed to see.
+   */
+  bidderId?: string;
+  bidderName: string | null; // null when the bidder is hidden
+  /** True when the bidder is hidden from other members. */
   isAnonymous: boolean;
   timestamp: string;
   highestBid: number;

@@ -2,7 +2,8 @@ import { prisma } from "@/lib/prisma";
 import { queueOutbidEmail } from "@/lib/email/service";
 import * as notificationService from "./notification.service";
 import { publish, Events, Channels } from "@/lib/realtime";
-import type { BidNewEvent, BidOutbidEvent } from "@/lib/realtime/events";
+import { buildBidNewEvent } from "@/lib/realtime/bid-event";
+import type { BidOutbidEvent } from "@/lib/realtime/events";
 import type { Bid } from "@/generated/prisma/client";
 
 // ============================================================================
@@ -368,8 +369,9 @@ export async function placeBid(
     }),
   ]);
 
-  // Publish realtime event for new bid (private item channel)
-  const bidEvent: BidNewEvent = {
+  // Publish realtime event for new bid. Every member shares the item
+  // channel, so hidden bidders are sent without id or name.
+  const bidEvent = buildBidNewEvent({
     itemId,
     auctionId: item.auction.id,
     bidId: bid.id,
@@ -379,12 +381,13 @@ export async function placeBid(
     enteredRepresentation: input.enteredRepresentation,
     currencyProfileId: input.currencyProfileId,
     bidderId: userId,
-    bidderName: shouldBeAnonymous ? null : bidder?.name || null,
-    isAnonymous: shouldBeAnonymous,
+    bidderName: bidder?.name || null,
+    bidIsAnonymous: shouldBeAnonymous,
+    bidderVisibility,
     timestamp: bid.createdAt.toISOString(),
     highestBid: input.amount,
     newEndDate: newEndDate?.toISOString() || undefined,
-  };
+  });
   publish(Channels.item(itemId), Events.BID_NEW, bidEvent);
 
   // Notify previous bidder they've been outbid

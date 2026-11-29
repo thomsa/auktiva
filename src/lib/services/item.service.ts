@@ -6,6 +6,7 @@ import { publish, Events, Channels } from "@/lib/realtime";
 import type { ItemCreatedEvent } from "@/lib/realtime/events";
 import type { AuctionItem, AuctionMember } from "@/generated/prisma/client";
 import { isResultItemEnded } from "@/lib/results-summary";
+import { redactHighestBidderId } from "@/lib/bidder-visibility";
 
 // ============================================================================
 // Types
@@ -422,7 +423,12 @@ export async function getItemDetailPageData(
       startingBid: item.startingBid,
       minBidIncrement: item.minBidIncrement,
       currentBid: item.currentBid,
-      highestBidderId: item.highestBidderId,
+      // Reveals no more than this viewer's bid list does.
+      highestBidderId: redactHighestBidderId(
+        item.highestBidderId,
+        viewerId,
+        bids,
+      ),
       bidderAnonymous: item.bidderAnonymous,
       endDate: item.endDate?.toISOString() || null,
       createdAt: item.createdAt.toISOString(),
