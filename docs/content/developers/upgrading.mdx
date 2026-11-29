@@ -24,7 +24,7 @@ New items are now announced (email, in-app notification and realtime `item:creat
 
 Realtime channel names change (`private-auction-{auctionId}-{channelKey}`, `private-item-{itemId}-{channelKey}`). When a member is removed, leaves or deletes their account, the app replaces the auction's key, so sockets still subscribed to the old channels receive nothing more. See [Revoking access](/developers/realtime#revoking-access).
 
-Tabs opened before the deploy subscribed to the old, unkeyed names, which nothing publishes to any more. A tab whose socket stays open is still connected, so it does not poll either: it shows no new bids, comments or notifications until its socket reconnects or the page is reloaded. On reconnect the app refuses the old names, and the old page falls back to polling. With a self-hosted server, restart it after the deploy so every tab reconnects (step 3 under [Self-hosted realtime server](#self-hosted-realtime-server)). Pusher Channels cannot be restarted, so those tabs stay frozen until they reconnect or are reloaded.
+Tabs opened before the deploy subscribed to the old, unkeyed auction and item names, which nothing publishes to any more. A tab whose socket stays open is still connected, so it does not poll either: it shows no new items, bids or comments until its socket reconnects or the page is reloaded. Personal notifications keep arriving, because the user channel `private-user-{userId}` did not change. On reconnect the app refuses the old auction and item names, and the old page falls back to polling for them. With a self-hosted server, restart it after the deploy so every tab reconnects (step 3 under [Self-hosted realtime server](#self-hosted-realtime-server)). Pusher Channels cannot be restarted, so those tabs show no item or auction updates until they reconnect or are reloaded.
 
 On Vercel, realtime publishes now run through `waitUntil` from `@vercel/functions` and finish after the response is sent. Self-hosted Node, Docker and PM2 installs need no change.
 
@@ -91,7 +91,7 @@ Pushing the release tag starts a Vercel build that migrates the production Turso
 Between the migration and the moment the new deployment serves traffic, v1.24.0 runs on the migrated database. On Vercel this is the rest of the build, a few minutes. A build that fails after the migration leaves v1.24.0 on the migrated database until a build succeeds. A code-only rollback to v1.24.0 (for example Vercel's **Instant Rollback**) does the same for as long as it lasts. v1.24.0 keeps working in all of these cases:
 
 - It never reads `announcedAt` or `channelKey`, and neither column needs anything from it: `announcedAt` may stay empty, and `channelKey` gets its SQL default when v1.24.0 creates an auction.
-- It publishes to the old, unkeyed channel names. Tabs opened on v1.24.0 receive them. Tabs opened on the new release subscribed to keyed names and get no live updates from v1.24.0 until they are reloaded.
+- It publishes item and auction events to the old, unkeyed channel names. Tabs opened on v1.24.0 receive them. Tabs opened on the new release subscribed to keyed names, so they get no live item or auction updates from v1.24.0 until they are reloaded. Personal notifications on `private-user-{userId}` keep arriving in both directions, because that channel name did not change.
 - It does not rotate keys. A member removed while v1.24.0 runs keeps receiving the auction's events on pages they already have open, as before this release.
 
 Items that v1.24.0 creates on the migrated database are announced at creation, as v1.24.0 always did, but their `announcedAt` stays empty. The new release then announces them a second time when it publishes them: a draft that is published, or an item that is published again through the edit form, bulk edit or the API. To prevent this, once the new release serves traffic, mark the items created while v1.24.0 ran on the migrated database. Use the time of the migration (or of the rollback) and the time the new release went live, in UTC:
@@ -124,7 +124,7 @@ Follow this order on the realtime VM (the bundle in `deploy/realtime`):
    Run the health and smoke checks afterwards.
 
 2. **Push the tag** and wait until the new deployment is live.
-3. **Restart Sockudo** with `docker compose restart realtime` (`realtime-local` for the no-proxy profile). Every tab reconnects. Tabs on the new release subscribe under the keyed names. Tabs opened on v1.24.0 are refused on the old names and fall back to polling instead of staying frozen.
+3. **Restart Sockudo** with `docker compose restart realtime` (`realtime-local` for the no-proxy profile). Every tab reconnects. Tabs on the new release subscribe under the keyed names. Tabs opened on v1.24.0 are refused on the old auction and item names and poll for those updates instead of showing none.
 
 ### Check the deploy
 
@@ -140,7 +140,8 @@ Every publish, `terminate_connections` call and batch of `channels:rotated` is o
 
 - a bid: about 4 requests (`bid:new`, `bid:outbid`, and the outbid notification, which is 2);
 - an item published in an auction with N members: 2 × (N − 1) + 1 requests (a notification, 2 requests, for every member except its creator, and one `item:created`);
-- a removed member: 1 terminate request, 1 request per 100 remaining members, 1 per active item they had bid on, and 2 more for each of those items whose lead passes to another bidder.
+- a removed member: 1 terminate request, 1 request per 100 remaining members, 1 per active item they had bid on, and 2 more for each of those items whose lead passes to another bidder;
+- a deleted account: 1 terminate request, plus 1 request per 100 remaining members for every auction the user belonged to. Deleting an account publishes no item updates or lead notifications.
 
 Set `REALTIME_API_REQUESTS_PER_MINUTE` to at least twice that. Bulk-publishing 50 items to an auction with 20 members is 50 × 39 = 1,950 requests, more than the 1,200 the bundle allowed before this release. The bundle now defaults to 60,000, which covers 100 items published at once to an auction with 150 members (29,900 requests) twice over. See [Realtime server limits](/developers/realtime#realtime-server-limits).
 

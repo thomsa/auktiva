@@ -274,6 +274,7 @@ Size `REALTIME_API_REQUESTS_PER_MINUTE` to at least twice the busiest minute:
 | A bid                                        | About 4: `bid:new`, `bid:outbid` and the outbid notification (2)                                 |
 | An item published in an auction of N members | 2 × (N − 1) + 1: a notification (2) for every member except its creator, and one `item:created`  |
 | A member removed, or leaving                 | 1 terminate, 1 per 100 remaining members, 1 per active item they bid on, 2 more per changed lead |
+| An account deleted                           | 1 terminate, plus 1 per 100 remaining members for every auction the user belonged to             |
 
 Bulk-publishing 50 items to an auction with 20 members is 50 × 39 = 1,950 requests. The bundle's default of 60,000 a minute covers 100 items published at once to an auction with 150 members (29,900 requests) twice over.
 

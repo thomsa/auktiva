@@ -84,6 +84,8 @@ item published, N members    2 x (N - 1) + 1
 member removed or leaving    1 terminate + 1 per 100 remaining members
                              + 1 per active item they bid on
                              + 2 per item whose lead changes
+account deleted              1 terminate + 1 per 100 remaining members
+                             in every auction the user belonged to
 ```
 
 Set `REALTIME_API_REQUESTS_PER_MINUTE` to at least twice that. Bulk-publishing
