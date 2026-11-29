@@ -1,0 +1,226 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { formatAuctionBidDisplay } from "@/lib/currency-display";
+import type { BidNewEvent } from "./events";
+import {
+  applyBidNewEvent,
+  resolveBidCurrencyProfile,
+  type CurrencyProfileSource,
+  type LiveBid,
+} from "./bid-merge";
+
+const goldProfile = {
+  id: "profile_gold",
+  code: "GSC",
+  name: "Gold, Silver, Copper",
+  symbol: "G",
+  inputMode: "DENOMINATION" as const,
+  fractionMode: "INTEGER_ONLY" as const,
+  precision: 0,
+  denominationConfig: {
+    components: [
+      { key: "gold", label: "Gold", factor: 100 },
+      { key: "silver", label: "Silver", factor: 10 },
+      { key: "copper", label: "Copper", factor: 1 },
+    ],
+  },
+  isBase: true,
+  isArchived: false,
+  rules: [],
+};
+
+const archivedPoundProfile = {
+  id: "profile_gbp_old",
+  code: "GBP",
+  name: "Pound",
+  symbol: "£",
+  inputMode: "SCALAR" as const,
+  fractionMode: "DECIMAL" as const,
+  precision: 2,
+  denominationConfig: null,
+  isBase: false,
+  isArchived: true,
+  rules: [],
+};
+
+const profiles: CurrencyProfileSource[] = [goldProfile, archivedPoundProfile];
+
+function makeState(bids: LiveBid[] = []) {
+  return {
+    item: {
+      id: "item_1",
+      name: "Lantern",
+      currency: { code: "GBP", name: "Pound", symbol: "£" },
+      currentBid: 300 as number | null,
+      highestBidderId: "user_prev" as string | null,
+      endDate: "2026-12-01T12:00:00.000Z" as string | null,
+    },
+    bids,
+  };
+}
+
+function makeEvent(overrides: Partial<BidNewEvent> = {}): BidNewEvent {
+  return {
+    itemId: "item_1",
+    auctionId: "auction_1",
+    bidId: "bid_new",
+    amount: 360,
+    currencyCode: "GBP",
+    normalizedAmount: 360,
+    enteredRepresentation: {
+      components: { gold: 3, silver: 2, copper: 40 },
+    },
+    currencyProfileId: goldProfile.id,
+    bidderId: "user_bidder",
+    bidderName: "Ada",
+    isAnonymous: false,
+    timestamp: "2026-11-29T10:00:00.000Z",
+    highestBid: 360,
+    ...overrides,
+  };
+}
+
+function display(bid: LiveBid) {
+  return formatAuctionBidDisplay({
+    amount: bid.amount,
+    enteredRepresentation: bid.enteredRepresentation,
+    profile: bid.currencyProfile,
+    fallbackSymbol: "£",
+  });
+}
+
+test("a bid in a denomination profile renders its denominations live", () => {
+  const { state, needsRevalidation } = applyBidNewEvent(
+    makeState(),
+    makeEvent(),
+    profiles,
+  );
+
+  assert.equal(needsRevalidation, false);
+  assert.equal(state.bids.length, 1);
+  // Same fields the item API selects for bid.currencyProfile.
+  assert.deepEqual(state.bids[0].currencyProfile, {
+    id: goldProfile.id,
+    symbol: goldProfile.symbol,
+    inputMode: goldProfile.inputMode,
+    fractionMode: goldProfile.fractionMode,
+    precision: goldProfile.precision,
+    denominationConfig: goldProfile.denominationConfig,
+  });
+  assert.equal(display(state.bids[0]), "3 Gold • 2 Silver • 40 Copper");
+});
+
+test("a bid without a profile id keeps no profile and the plain format", () => {
+  const { state, needsRevalidation } = applyBidNewEvent(
+    makeState(),
+    makeEvent({ currencyProfileId: undefined, enteredRepresentation: 360 }),
+    profiles,
+  );
+
+  assert.equal(needsRevalidation, false);
+  assert.equal(state.bids[0].currencyProfile, null);
+  assert.equal(display(state.bids[0]), "£360.00");
+});
+
+test("a bid in an archived profile still resolves that profile", () => {
+  const { state, needsRevalidation } = applyBidNewEvent(
+    makeState(),
+    makeEvent({
+      currencyProfileId: archivedPoundProfile.id,
+      enteredRepresentation: 12.5,
+      amount: 12.5,
+    }),
+    profiles,
+  );
+
+  assert.equal(needsRevalidation, false);
+  assert.equal(state.bids[0].currencyProfile?.id, archivedPoundProfile.id);
+  assert.equal(display(state.bids[0]), "£12.50");
+});
+
+test("an unknown profile id inserts the bid and asks for revalidation", () => {
+  const unknown = applyBidNewEvent(
+    makeState(),
+    makeEvent({ currencyProfileId: "profile_created_later" }),
+    profiles,
+  );
+  assert.equal(unknown.needsRevalidation, true);
+  assert.equal(unknown.state.bids[0].id, "bid_new");
+  assert.equal(unknown.state.bids[0].currencyProfile, null);
+
+  // The currency context has not loaded yet.
+  const notLoaded = applyBidNewEvent(makeState(), makeEvent(), undefined);
+  assert.equal(notLoaded.needsRevalidation, true);
+  assert.equal(notLoaded.state.item.currentBid, 360);
+});
+
+test("a bid already in the history leaves the state unchanged", () => {
+  const first = applyBidNewEvent(makeState(), makeEvent(), profiles).state;
+  const again = applyBidNewEvent(first, makeEvent(), undefined);
+
+  assert.equal(again.state, first);
+  assert.equal(again.needsRevalidation, false);
+  assert.equal(again.state.bids.length, 1);
+});
+
+test("the item takes the new highest bid and bidder", () => {
+  const previous: LiveBid = {
+    id: "bid_prev",
+    amount: 300,
+    normalizedAmount: 300,
+    enteredRepresentation: null,
+    currencyProfile: null,
+    createdAt: "2026-11-29T09:00:00.000Z",
+    isAnonymous: false,
+    user: { id: "user_prev", name: "Bo" },
+  };
+  const before = makeState([previous]);
+  const { state } = applyBidNewEvent(before, makeEvent(), profiles);
+
+  assert.equal(state.item.currentBid, 360);
+  assert.equal(state.item.highestBidderId, "user_bidder");
+  assert.equal(state.item.endDate, before.item.endDate);
+  assert.equal(state.item.name, "Lantern");
+  assert.deepEqual(
+    state.bids.map((bid) => bid.id),
+    ["bid_new", "bid_prev"],
+  );
+  assert.deepEqual(state.bids[0].user, { id: "user_bidder", name: "Ada" });
+  assert.equal(state.bids[0].createdAt, "2026-11-29T10:00:00.000Z");
+  // The input state is not mutated.
+  assert.equal(before.item.currentBid, 300);
+  assert.equal(before.bids.length, 1);
+});
+
+test("an anti-snipe extension moves the item end date", () => {
+  const { state } = applyBidNewEvent(
+    makeState(),
+    makeEvent({ newEndDate: "2026-12-01T12:05:00.000Z" }),
+    profiles,
+  );
+
+  assert.equal(state.item.endDate, "2026-12-01T12:05:00.000Z");
+});
+
+test("an anonymous bid carries no bidder identity", () => {
+  const { state } = applyBidNewEvent(
+    makeState(),
+    makeEvent({ isAnonymous: true, bidderName: null }),
+    profiles,
+  );
+
+  assert.equal(state.bids[0].isAnonymous, true);
+  assert.equal(state.bids[0].user, null);
+  assert.equal(state.item.highestBidderId, "user_bidder");
+});
+
+test("resolveBidCurrencyProfile treats a missing id as resolved", () => {
+  assert.deepEqual(resolveBidCurrencyProfile(undefined, undefined), {
+    profile: null,
+    resolved: true,
+  });
+  assert.deepEqual(resolveBidCurrencyProfile(null, profiles), {
+    profile: null,
+    resolved: true,
+  });
+});
