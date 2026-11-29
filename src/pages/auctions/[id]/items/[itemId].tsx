@@ -21,6 +21,10 @@ import {
   Events,
 } from "@/hooks/realtime";
 import type { BidNewEvent } from "@/lib/realtime/events";
+import {
+  applyBidNewEvent,
+  createBidRevalidationTracker,
+} from "@/lib/realtime/bid-merge";
 import { withAuth } from "@/lib/auth/withAuth";
 import useSWR from "swr";
 import { fetcher } from "@/lib/fetcher";
@@ -207,6 +211,10 @@ export default function ItemDetailPage({
   // When realtime is disconnected: falls back to polling
   const swrConfig = useRealtimeSWRConfig(baseRefreshInterval, itemChannel);
 
+  // Live bids that still need the item API: a currency profile this page
+  // could not resolve yet, or a hidden bidder this viewer may know more about.
+  const [bidRevalidation] = useState(createBidRevalidationTracker);
+
   // Fetch latest item data with SWR
   const { data, mutate } = useSWR<ItemResponse>(
     `/api/auctions/${auction.id}/items/${initialItem.id}`,
@@ -217,6 +225,9 @@ export default function ItemDetailPage({
       revalidateOnFocus: swrConfig.revalidateOnFocus,
       revalidateOnReconnect: swrConfig.revalidateOnReconnect,
       revalidateIfStale: swrConfig.revalidateIfStale,
+      // SWR reports success only for a fetch no later mutation overlapped,
+      // so its bids include every bid merged from realtime events so far.
+      onSuccess: bidRevalidation.settle,
     },
   );
   useOnRealtimeReconnect(itemChannel, mutate);
@@ -231,49 +242,27 @@ export default function ItemDetailPage({
   );
 
   // Handle realtime bid events - optimistically update UI with event data
+  const currencyProfiles = currencyContext?.currencies;
   const handleNewBid = useCallback(
     (event: BidNewEvent) => {
-      // Optimistically update SWR cache with the new bid data
-      mutate(
+      void mutate(
         (cached) => {
           // SWR renders fallbackData before storing a response in its cache.
           const current = cached ?? { item: initialItem, bids: initialBids };
-
-          // Skip if this bid already exists (dedup for own bids)
-          if (current.bids.some((b) => b.id === event.bidId)) {
-            return current;
-          }
-
-          // Create new bid entry from event data
-          const newBid: Bid = {
-            id: event.bidId,
-            amount: event.amount,
-            normalizedAmount: event.normalizedAmount ?? null,
-            enteredRepresentation: event.enteredRepresentation,
-            currencyProfile: null,
-            createdAt: event.timestamp,
-            isAnonymous: event.isAnonymous,
-            user: event.isAnonymous
-              ? null
-              : { id: event.bidderId, name: event.bidderName },
-          };
-
-          return {
-            ...current,
-            item: {
-              ...current.item,
-              currentBid: event.highestBid,
-              highestBidderId: event.bidderId,
-              // Update endDate if anti-snipe extended it
-              ...(event.newEndDate ? { endDate: event.newEndDate } : {}),
-            },
-            bids: [newBid, ...current.bids],
-          };
+          const result = applyBidNewEvent(current, event, currencyProfiles);
+          bidRevalidation.record(result);
+          return result.state;
         },
-        { revalidate: false }, // Don't refetch - we have all the data
+        {
+          // SWR asks after applying the update above. While a bid still lacks
+          // its currency profile or hides its bidder, every bid mutation
+          // refetches, because SWR drops a refetch that a newer mutation
+          // overlaps.
+          revalidate: bidRevalidation.shouldRevalidate,
+        },
       );
     },
-    [initialBids, initialItem, mutate],
+    [bidRevalidation, currencyProfiles, initialBids, initialItem, mutate],
   );
 
   useEvent(itemChannel, Events.BID_NEW, handleNewBid);

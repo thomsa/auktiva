@@ -2,7 +2,9 @@ import { prisma } from "@/lib/prisma";
 import { queueOutbidEmail } from "@/lib/email/service";
 import * as notificationService from "./notification.service";
 import { publish, Events, Channels } from "@/lib/realtime";
-import type { BidNewEvent, BidOutbidEvent } from "@/lib/realtime/events";
+import { buildBidNewEvent } from "@/lib/realtime/bid-event";
+import { redactListedHighestBidderId } from "@/lib/bidder-visibility";
+import type { BidOutbidEvent } from "@/lib/realtime/events";
 import type { Bid } from "@/generated/prisma/client";
 
 // ============================================================================
@@ -221,7 +223,14 @@ export async function getUserBidItems(userId: string): Promise<UserBidItem[]> {
       auctionItem: {
         include: {
           currency: { select: { code: true, symbol: true } },
-          auction: { select: { id: true, name: true, endDate: true } },
+          auction: {
+            select: {
+              id: true,
+              name: true,
+              endDate: true,
+              bidderVisibility: true,
+            },
+          },
           images: {
             select: { url: true },
             orderBy: { order: "asc" },
@@ -254,7 +263,10 @@ export async function getUserBidItems(userId: string): Promise<UserBidItem[]> {
     thumbnailUrl: item.images[0]?.url ? getPublicUrl(item.images[0].url) : null,
     currentBid: item.currentBid,
     startingBid: item.startingBid,
-    highestBidderId: item.highestBidderId,
+    highestBidderId: redactListedHighestBidderId(item.highestBidderId, userId, {
+      isItemOwner: item.creatorId === userId,
+      bidderVisibility: item.auction.bidderVisibility,
+    }),
     endDate: item.endDate?.toISOString() || null,
     createdAt: item.createdAt.toISOString(),
     currencySymbol: item.currency.symbol,
@@ -368,8 +380,9 @@ export async function placeBid(
     }),
   ]);
 
-  // Publish realtime event for new bid (private item channel)
-  const bidEvent: BidNewEvent = {
+  // Publish realtime event for new bid. Every member shares the item
+  // channel, so hidden bidders are sent without id or name.
+  const bidEvent = buildBidNewEvent({
     itemId,
     auctionId: item.auction.id,
     bidId: bid.id,
@@ -379,12 +392,13 @@ export async function placeBid(
     enteredRepresentation: input.enteredRepresentation,
     currencyProfileId: input.currencyProfileId,
     bidderId: userId,
-    bidderName: shouldBeAnonymous ? null : bidder?.name || null,
-    isAnonymous: shouldBeAnonymous,
+    bidderName: bidder?.name || null,
+    bidIsAnonymous: shouldBeAnonymous,
+    bidderVisibility,
     timestamp: bid.createdAt.toISOString(),
     highestBid: input.amount,
     newEndDate: newEndDate?.toISOString() || undefined,
-  };
+  });
   publish(Channels.item(itemId), Events.BID_NEW, bidEvent);
 
   // Notify previous bidder they've been outbid
