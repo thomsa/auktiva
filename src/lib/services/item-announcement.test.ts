@@ -41,6 +41,12 @@ const events: RecordedEvent[] = [];
 const REQUEST_CONTEXT = Symbol.for("@vercel/request-context");
 const backgroundWork: Promise<unknown>[] = [];
 
+// The SMTP stub holds each connection until `smtpGate` settles, so a test
+// can keep announcements in flight and count them.
+let smtpGate: Promise<void> = Promise.resolve();
+let openSmtp = 0;
+let peakSmtp = 0;
+
 const AUCTION = "auction";
 const CHANNEL_KEY = "0123456789abcdef0123456789abcdef";
 const AUCTION_CHANNEL = `private-auction-${AUCTION}-${CHANNEL_KEY}`;
@@ -48,7 +54,12 @@ const CREATOR = "owner";
 const MEMBERS = ["alice", "bob"];
 
 before(async () => {
-  smtpStub = net.createServer((socket) => socket.destroy());
+  smtpStub = net.createServer((socket) => {
+    openSmtp++;
+    peakSmtp = Math.max(peakSmtp, openSmtp);
+    socket.on("close", () => openSmtp--);
+    void smtpGate.then(() => socket.destroy());
+  });
   await new Promise<void>((resolve) =>
     smtpStub.listen(0, "127.0.0.1", resolve),
   );
@@ -350,6 +361,93 @@ test("bulk publish announces each newly published item once", async () => {
   });
   assert.deepEqual(await announcements(draftA), ONCE);
   assert.deepEqual(await announcements(draftB), ONCE);
+});
+
+const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function waitFor(condition: () => boolean, what: string) {
+  const deadline = Date.now() + 5000;
+  while (!condition()) {
+    if (Date.now() > deadline) assert.fail(`Timed out waiting for ${what}`);
+    await delay(10);
+  }
+}
+
+test("bulk publish returns before the announcements, which run a few at a time", async () => {
+  const { BULK_ANNOUNCE_CONCURRENCY } = services.items;
+  const ids: string[] = [];
+  for (let i = 0; i < BULK_ANNOUNCE_CONCURRENCY + 3; i++) {
+    ids.push(await createItem(false));
+  }
+
+  let release!: () => void;
+  smtpGate = new Promise<void>((resolve) => (release = resolve));
+  peakSmtp = 0;
+  try {
+    // While mail is held the announcements cannot finish, so the request
+    // only returns in time if it does not wait for them.
+    const result = await Promise.race([
+      services.items.bulkUpdateItems(ids, CREATOR, { isPublished: true }),
+      delay(3000).then(() => assert.fail("bulk publish waited for mail")),
+    ]);
+    assert.equal(result.updated, ids.length);
+    assert.equal(
+      await services.prisma.notification.count({
+        where: { itemId: { in: ids }, type: "NEW_ITEM" },
+      }),
+      0,
+    );
+
+    // Each announcement sends one e-mail at a time, so open SMTP
+    // connections count the announcements in flight.
+    await waitFor(
+      () => openSmtp === BULK_ANNOUNCE_CONCURRENCY,
+      "the announcement pool to fill",
+    );
+    await delay(200);
+    assert.equal(peakSmtp, BULK_ANNOUNCE_CONCURRENCY);
+  } finally {
+    release();
+    smtpGate = Promise.resolve();
+  }
+
+  for (const id of ids) {
+    assert.deepEqual(await announcements(id), ONCE);
+  }
+  assert.ok(peakSmtp <= BULK_ANNOUNCE_CONCURRENCY);
+});
+
+test("background announcements stay bounded and survive a failing item", async () => {
+  const { announceItemsInBackground, BULK_ANNOUNCE_CONCURRENCY } =
+    services.items;
+  const ids = Array.from({ length: 10 }, (_, i) => `item-${i}`);
+  const done: string[] = [];
+  let running = 0;
+  let peak = 0;
+
+  announceItemsInBackground(ids, async (id) => {
+    running++;
+    peak = Math.max(peak, running);
+    try {
+      await delay(5);
+      if (id === "item-2") throw new Error("mail provider down");
+      done.push(id);
+    } finally {
+      running--;
+    }
+  });
+  announceItemsInBackground(["sync-throw"], () => {
+    throw new Error("thrown before a promise");
+  });
+  // An empty batch schedules nothing.
+  const before = backgroundWork.length;
+  announceItemsInBackground([]);
+  assert.equal(backgroundWork.length, before);
+
+  // settle() rejects if any background work does.
+  await settle();
+  assert.equal(peak, BULK_ANNOUNCE_CONCURRENCY);
+  assert.deepEqual(done.sort(), ids.filter((id) => id !== "item-2").sort());
 });
 
 test("bulk edits of drafts send nothing", async () => {

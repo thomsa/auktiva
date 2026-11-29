@@ -10,6 +10,7 @@ import type { ItemCreatedEvent } from "@/lib/realtime/events";
 import type { AuctionItem, AuctionMember } from "@/generated/prisma/client";
 import { isResultItemEnded } from "@/lib/results-summary";
 import { isItemVisibleTo, visibleItemsWhere } from "./item-visibility";
+import { runWithConcurrency } from "@/lib/utils/bounded-concurrency";
 import {
   redactHighestBidderId,
   redactListedHighestBidderId,
@@ -1000,6 +1001,49 @@ export async function announceItemIfFirstPublished(
   return true;
 }
 
+/** The most item announcements one bulk request runs at the same time. */
+export const BULK_ANNOUNCE_CONCURRENCY = 4;
+
+/**
+ * Announces items a bulk request published, after the response is sent.
+ *
+ * Each item goes through `announceItemIfFirstPublished`, so it is still
+ * announced at most once. At most `BULK_ANNOUNCE_CONCURRENCY` run at a time,
+ * so a large batch neither delays the request nor floods the mail provider
+ * and database. On Vercel the work is kept alive with `waitUntil`; a failure
+ * is logged and the other items are still announced.
+ *
+ * @param itemIds - Items the request set to published
+ * @param announce - Announces one item; tests replace it
+ */
+export function announceItemsInBackground(
+  itemIds: readonly string[],
+  announce: (itemId: string) => Promise<unknown> = announceItemIfFirstPublished,
+): void {
+  if (itemIds.length === 0) return;
+  runInBackground(async () => {
+    const results = await runWithConcurrency(
+      itemIds,
+      BULK_ANNOUNCE_CONCURRENCY,
+      announce,
+    );
+    results.forEach((result, index) => {
+      if (result.status === "rejected") {
+        logger.error(
+          {
+            itemId: itemIds[index],
+            error:
+              result.reason instanceof Error
+                ? result.reason.message
+                : String(result.reason),
+          },
+          "Failed to announce new item",
+        );
+      }
+    });
+  }, "bulk item announcements");
+}
+
 /**
  * Send new item notifications to auction members
  */
@@ -1386,10 +1430,9 @@ export async function bulkUpdateItems(
     }
   }
 
-  // Announce the items this request published for the first time
-  for (const id of publishedIds) {
-    await announceItemIfFirstPublished(id);
-  }
+  // Announce the items this request published for the first time, after the
+  // response is sent
+  announceItemsInBackground(publishedIds);
 
   return { updated, skipped, errors: errors.length > 0 ? errors : undefined };
 }

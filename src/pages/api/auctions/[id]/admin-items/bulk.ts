@@ -180,10 +180,9 @@ export default async function handler(
       }
     }
 
-    // Announce the items this request published for the first time
-    for (const id of publishedIds) {
-      await itemService.announceItemIfFirstPublished(id);
-    }
+    // Announce the items this request published for the first time, after
+    // the response is sent
+    itemService.announceItemsInBackground(publishedIds);
 
     return res.status(200).json({ updated, skipped, errors });
   } catch (error) {
