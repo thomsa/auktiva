@@ -236,7 +236,28 @@ export default function ItemDetailPage({
 
   // Live bids that still need the item API: a currency profile this page
   // could not resolve yet, or a hidden bidder this viewer may know more about.
-  const [bidRevalidation] = useState(createBidRevalidationTracker);
+  const [bidRevalidation, setBidRevalidation] = useState(
+    createBidRevalidationTracker,
+  );
+
+  // The page stays mounted when the sidebar or a notification moves to
+  // another item, so the state that belongs to one item starts fresh: a bid
+  // typed for one item must never be sent for the next. The auction-wide
+  // access state follows the auction id in useAuctionChannelKey.
+  const [stateItemId, setStateItemId] = useState(initialItem.id);
+  if (stateItemId !== initialItem.id) {
+    setStateItemId(initialItem.id);
+    setSelectedImageIndex(0);
+    setBidAmount("");
+    setSelectedCurrencyProfileId("");
+    setDenominationBid({});
+    setBidAsAnonymous(false);
+    setError(null);
+    setIsLoading(false);
+    setShowEndModal(false);
+    setIsEndingItem(false);
+    setBidRevalidation(createBidRevalidationTracker());
+  }
 
   // Fetch latest item data with SWR
   const { data, mutate } = useSWR<ItemResponse>(
@@ -806,6 +827,7 @@ export default function ItemDetailPage({
 
                       {/* Discussions Section */}
                       <DiscussionSection
+                        key={initialItem.id}
                         auctionId={auction.id}
                         itemId={initialItem.id}
                         channelKey={realtimeAccess.channelKey}
