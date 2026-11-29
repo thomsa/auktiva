@@ -358,6 +358,7 @@ model AuctionItem {
   
   // Publishing state
   isPublished     Boolean   @default(false) // Draft items are not visible to other users
+  announcedAt     DateTime? // When members were first told the item is published; set once, so a republish is not announced again
   
   // Admin editing permission (opt-in by item owner)
   isEditableByAdmin Boolean @default(false)

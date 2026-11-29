@@ -3,6 +3,8 @@ import { getPublicUrl } from "@/lib/storage";
 import { queueNewItemEmails } from "@/lib/email/service";
 import * as notificationService from "./notification.service";
 import { publish, Events, Channels } from "@/lib/realtime";
+import { runInBackground } from "@/lib/realtime/background";
+import { createLogger } from "@/lib/logger";
 import type { ItemCreatedEvent } from "@/lib/realtime/events";
 import type { AuctionItem, AuctionMember } from "@/generated/prisma/client";
 import { isResultItemEnded } from "@/lib/results-summary";
@@ -11,6 +13,8 @@ import {
   redactListedHighestBidderId,
   redactListedItemBidderIds,
 } from "@/lib/bidder-visibility";
+
+const logger = createLogger("item-service");
 
 // ============================================================================
 // Types
@@ -843,12 +847,6 @@ export async function createItem(
   creatorId: string,
   input: CreateItemInput,
 ) {
-  // Get auction name for notifications
-  const auction = await prisma.auction.findUnique({
-    where: { id: auctionId },
-    select: { name: true },
-  });
-
   const item = await prisma.auctionItem.create({
     data: {
       auctionId,
@@ -886,58 +884,126 @@ export async function createItem(
     },
   });
 
-  // Get the first image URL for notifications
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://www.auktiva.org";
-  const firstImageUrl =
-    item.images.length > 0
-      ? item.images[0].url.startsWith("http")
-        ? item.images[0].url
-        : `${appUrl}${item.images[0].url}`
-      : null;
-
-  // Queue new item notification emails (await to ensure it completes on serverless)
-  await queueNewItemEmails({
-    itemId: item.id,
-    itemName: item.name,
-    itemDescription: item.description,
-    itemImageUrl: firstImageUrl,
-    auctionId,
-    auctionName: auction?.name || "Auction",
-    creatorId,
-  });
-
-  // Send in-app notifications to all auction members (except creator)
-  await sendNewItemNotifications(
-    auctionId,
-    creatorId,
-    item.name,
-    item.description,
-    firstImageUrl,
-    item.id,
-  );
-
-  // Publish realtime event for new item (private auction channel - members only)
-  const itemCreatedEvent: ItemCreatedEvent = {
-    itemId: item.id,
-    auctionId,
-    name: item.name,
-    creatorId,
-    creatorName: item.creator.name || "Unknown",
-    thumbnailUrl: firstImageUrl,
-    startingBid: item.startingBid,
-    currencyCode: item.currencyCode,
-  };
-  publish(
-    Channels.privateAuction(auctionId),
-    Events.ITEM_CREATED,
-    itemCreatedEvent,
-  );
+  // A draft is announced later, when it is first published.
+  if (item.isPublished) {
+    await announceItemIfFirstPublished(item.id);
+  }
 
   return item;
 }
 
 /**
- * Send new item notifications to auction members (fire and forget)
+ * Tells the auction's members (except the item's creator) about a newly
+ * published item: e-mails, in-app notifications and an `item:created` event
+ * on the private auction channel, which every member can subscribe to.
+ *
+ * Runs once per item. The first caller to find the item published and not
+ * yet announced records `announcedAt` in one conditional update, so
+ * concurrent publish requests cannot both announce it, and an item that is
+ * unpublished and published again is not announced again. A draft is never
+ * announced.
+ *
+ * Never throws: once claimed, a failure is logged and the item stays marked
+ * as announced rather than risking a second announcement.
+ *
+ * @returns true when this call announced the item
+ */
+export async function announceItemIfFirstPublished(
+  itemId: string,
+): Promise<boolean> {
+  try {
+    const claim = await prisma.auctionItem.updateMany({
+      where: { id: itemId, isPublished: true, announcedAt: null },
+      data: { announcedAt: new Date() },
+    });
+    if (claim.count !== 1) return false;
+  } catch (err) {
+    logger.error(
+      { itemId, error: err instanceof Error ? err.message : String(err) },
+      "Failed to claim new item announcement",
+    );
+    return false;
+  }
+
+  try {
+    const item = await prisma.auctionItem.findUnique({
+      where: { id: itemId },
+      include: {
+        auction: { select: { name: true } },
+        creator: { select: { name: true } },
+        images: {
+          orderBy: { order: "asc" },
+          take: 1,
+          select: { url: true },
+        },
+      },
+    });
+    if (!item) return true;
+
+    const { auctionId, creatorId } = item;
+
+    // Get the first image URL for notifications
+    const appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://www.auktiva.org";
+    const firstImageUrl =
+      item.images.length > 0
+        ? item.images[0].url.startsWith("http")
+          ? item.images[0].url
+          : `${appUrl}${item.images[0].url}`
+        : null;
+
+    // Queue new item notification emails (await to ensure it completes on serverless)
+    await queueNewItemEmails({
+      itemId: item.id,
+      itemName: item.name,
+      itemDescription: item.description,
+      itemImageUrl: firstImageUrl,
+      auctionId,
+      auctionName: item.auction.name || "Auction",
+      creatorId,
+    });
+
+    // Send in-app notifications to all auction members (except creator)
+    await sendNewItemNotifications(
+      auctionId,
+      creatorId,
+      item.name,
+      item.description,
+      firstImageUrl,
+      item.id,
+    );
+
+    // Publish realtime event for new item (private auction channel - members only)
+    const itemCreatedEvent: ItemCreatedEvent = {
+      itemId: item.id,
+      auctionId,
+      name: item.name,
+      creatorId,
+      creatorName: item.creator.name || "Unknown",
+      thumbnailUrl: firstImageUrl,
+      startingBid: item.startingBid,
+      currencyCode: item.currencyCode,
+    };
+    runInBackground(
+      () =>
+        publish(
+          Channels.privateAuction(auctionId),
+          Events.ITEM_CREATED,
+          itemCreatedEvent,
+        ),
+      "item:created publish",
+    );
+  } catch (err) {
+    logger.error(
+      { itemId, error: err instanceof Error ? err.message : String(err) },
+      "Failed to announce new item",
+    );
+  }
+
+  return true;
+}
+
+/**
+ * Send new item notifications to auction members
  */
 async function sendNewItemNotifications(
   auctionId: string,
@@ -1039,7 +1105,7 @@ export async function updateItem(
     }
   }
 
-  return prisma.auctionItem.update({
+  const updated = await prisma.auctionItem.update({
     where: { id: itemId },
     data: updateData,
     include: {
@@ -1049,6 +1115,13 @@ export async function updateItem(
       },
     },
   });
+
+  // Announces the item if this update published it for the first time
+  if (updateData.isPublished === true) {
+    await announceItemIfFirstPublished(itemId);
+  }
+
+  return updated;
 }
 
 /**
@@ -1253,6 +1326,7 @@ export async function bulkUpdateItems(
   let updated = 0;
   let skipped = 0;
   const errors: BulkUpdateError[] = [];
+  const publishedIds: string[] = [];
 
   // Build update data based on what's allowed
   if (input.minBidIncrement !== undefined) {
@@ -1308,7 +1382,15 @@ export async function bulkUpdateItems(
         data: itemUpdateData,
       });
       updated++;
+      if (itemUpdateData.isPublished === true) {
+        publishedIds.push(item.id);
+      }
     }
+  }
+
+  // Announce the items this request published for the first time
+  for (const id of publishedIds) {
+    await announceItemIfFirstPublished(id);
   }
 
   return { updated, skipped, errors: errors.length > 0 ? errors : undefined };
