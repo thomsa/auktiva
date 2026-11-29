@@ -1,4 +1,5 @@
 export * from "./PageLayout";
+export * from "./HeaderSheet";
 export * from "./BackLink";
 export * from "./EmptyState";
 export * from "./StatusBadge";

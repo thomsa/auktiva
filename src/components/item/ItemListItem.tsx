@@ -3,6 +3,7 @@ import { useTranslations } from "next-intl";
 import { isItemEnded, getBidStatus } from "@/utils/auction-helpers";
 import { useFormatters } from "@/i18n";
 import { stripHtmlTags } from "@/components/ui/rich-text-editor";
+import { StatusBadge } from "@/components/common/StatusBadge";
 
 interface ItemListItemProps {
   item: {
@@ -50,7 +51,7 @@ export function ItemListItem({
 
   return (
     <div
-      className={`christmas-item-row flex items-center gap-4 p-3 bg-base-100/50 hover:bg-base-100 border rounded-xl transition-all duration-200 group ${
+      className={`flex items-center gap-4 p-3 bg-base-100/50 hover:bg-base-100 border rounded-xl transition-all duration-200 group ${
         ended ? "opacity-75" : ""
       } ${
         isOwnItem
@@ -95,9 +96,7 @@ export function ItemListItem({
             </div>
           ) : ended ? (
             <div className="absolute -top-1 -left-1">
-              <div className="badge badge-error badge-xs gap-0.5 shadow-sm">
-                <span className="icon-[tabler--flag-filled] size-2"></span>
-              </div>
+              <StatusBadge status="ended" iconOnly className="shadow-sm" />
             </div>
           ) : bidStatus === "winning" ? (
             <div className="absolute -top-1 -left-1">
@@ -150,7 +149,7 @@ export function ItemListItem({
         {item.endDate && (
           <div
             className={`text-xs shrink-0 w-24 text-center font-medium ${
-              ended ? "text-error" : "text-base-content/60"
+              ended ? "text-closed" : "text-base-content/60"
             }`}
           >
             {ended ? t("status.ended") : t("status.ends")}{" "}
@@ -158,15 +157,7 @@ export function ItemListItem({
           </div>
         )}
         <div className="text-right shrink-0">
-          <div
-            className={`font-bold font-mono ${
-              bidStatus === "winning" || bidStatus === "won"
-                ? "text-success"
-                : bidStatus === "outbid"
-                  ? "text-warning"
-                  : "text-primary"
-            }`}
-          >
+          <div className="font-bold text-pen tabular-nums lining-nums">
             {item.currentBid !== null
               ? `${item.currentBid} ${item.currencyCode}`
               : `${item.startingBid} ${item.currencyCode}`}

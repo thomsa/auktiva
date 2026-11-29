@@ -3,10 +3,8 @@ import Link from "next/link";
 import { getMessages, Locale } from "@/i18n";
 import { Navbar } from "@/components/layout/navbar";
 import { MobileBottomNav } from "@/components/layout/mobile-bottom-nav";
-import {
-  ChristmasFlake,
-  ChristmasScene,
-} from "@/components/seasonal/ChristmasDecor";
+import { SeasonGarland } from "@/components/seasonal";
+import { StatusBadge } from "@/components/common/StatusBadge";
 import { ItemsSidebar, SidebarItem } from "@/components/item/ItemsSidebar";
 import { DiscussionSection } from "@/components/item/DiscussionSection";
 import { Button } from "@/components/ui/button";
@@ -488,17 +486,12 @@ export default function ItemDetailPage({
   };
 
   return (
-    <div className="min-h-screen bg-base-100 relative overflow-x-hidden selection:bg-primary/20">
-      {/* Background decorations */}
-      <div className="fixed inset-0 z-0 pointer-events-none overflow-hidden">
-        <div className="absolute top-0 right-0 w-[500px] h-[500px] bg-primary/5 rounded-full blur-[128px] translate-x-1/3 -translate-y-1/3"></div>
-        <div className="absolute bottom-0 left-0 w-[500px] h-[500px] bg-secondary/5 rounded-full blur-[128px] -translate-x-1/3 translate-y-1/3"></div>
-      </div>
-
+    <div className="min-h-screen bg-base-200 relative overflow-x-hidden">
       <div className="relative z-10 mb-5 sm:mb-0">
         <Navbar user={user} />
 
-        <div className="flex h-[calc(100vh-64px)]">
+        {/* Clear of the side safe areas in iPhone landscape */}
+        <div className="flex h-[calc(100vh-64px)] pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)]">
           {/* Items Sidebar */}
           <ItemsSidebar
             items={auctionItems}
@@ -510,9 +503,12 @@ export default function ItemDetailPage({
             onToggle={toggleSidebar}
           />
 
-          {/* Main Content Area */}
-          <main className="christmas-item-page flex-1 overflow-y-auto bg-base-200/30">
-            <div className="christmas-item-content container mx-auto px-4 py-8 pb-20 max-w-6xl">
+          {/* Main Content Area: the page's own scroll container. `relative`
+              so the seasonal garland mounts at its top and scrolls away
+              with the content; `season-page` takes the garland's padding. */}
+          <main className="relative flex-1 overflow-y-auto">
+            <SeasonGarland />
+            <div className="season-page container mx-auto px-4 py-8 pb-[calc(80px+env(safe-area-inset-bottom))] max-w-6xl md:pb-20">
               <div className="mb-6 flex items-center justify-between ">
                 <Link
                   href={`/auctions/${auction.id}`}
@@ -543,11 +539,10 @@ export default function ItemDetailPage({
                 </div>
               )}
 
-              <div className="christmas-detail-columns flex flex-col xl:flex-row gap-8 items-start">
+              <div className="flex flex-col xl:flex-row gap-8 items-start">
                 {/* Main Content */}
-                <div className="christmas-detail-main flex-1 w-full min-w-0">
-                  <div className="christmas-detail-card card bg-base-100/80 backdrop-blur-sm border border-base-content/5 shadow-xl">
-                    <ChristmasFlake />
+                <div className="flex-1 w-full min-w-0">
+                  <div className="card bg-base-100/80 backdrop-blur-sm border border-base-content/5 shadow-xl">
                     <div className="card-body p-6 sm:p-8">
                       <div className="flex flex-col sm:flex-row sm:justify-between sm:items-start gap-4 mb-6">
                         <div className="w-full">
@@ -571,10 +566,10 @@ export default function ItemDetailPage({
                             </span>
                           )}
                           {isEnded && (
-                            <div className="badge badge-error gap-1 font-bold w-auto sm:w-full">
-                              <span className="icon-[tabler--flag-filled] size-3"></span>
-                              {tStatus("ended")}
-                            </div>
+                            <StatusBadge
+                              status="ended"
+                              className="w-auto justify-center sm:w-full"
+                            />
                           )}
                           {canEdit && (
                             <Link
@@ -756,7 +751,7 @@ export default function ItemDetailPage({
                                   </div>
                                 </div>
                                 <div className="text-right">
-                                  <div className="font-bold font-mono text-lg">
+                                  <div className="font-bold text-pen tabular-nums lining-nums text-lg">
                                     {formatAuctionBidDisplay({
                                       amount: bid.amount,
                                       enteredRepresentation:
@@ -809,7 +804,7 @@ export default function ItemDetailPage({
                             </span>
                           )}
                         </div>
-                        <div className="text-4xl font-extrabold text-primary tracking-tight mb-2">
+                        <div className="text-4xl font-extrabold text-pen tabular-nums lining-nums tracking-tight mb-2">
                           {item.currency.symbol}
                           {(item.currentBid || item.startingBid).toFixed(2)}
                         </div>
@@ -833,7 +828,7 @@ export default function ItemDetailPage({
                         <div
                           className={`flex flex-col gap-2 text-sm mb-6 p-3 rounded-lg ${
                             isEnded
-                              ? "bg-error/10 text-error"
+                              ? "bg-base-200/50 text-closed"
                               : "bg-base-200/50 text-base-content/70"
                           }`}
                         >
@@ -1070,7 +1065,7 @@ export default function ItemDetailPage({
                             <span className="icon-[tabler--chart-bar] size-4"></span>
                             Min Increment
                           </span>
-                          <span className="font-medium">
+                          <span className="font-medium text-pen tabular-nums lining-nums">
                             {item.currency.symbol}
                             {item.minBidIncrement.toFixed(2)}
                           </span>
@@ -1087,9 +1082,6 @@ export default function ItemDetailPage({
                       </div>
                     </div>
                   </div>
-                </div>
-                <div className="christmas-scene-slot">
-                  <ChristmasScene placement="sidebar" />
                 </div>
               </div>
             </div>

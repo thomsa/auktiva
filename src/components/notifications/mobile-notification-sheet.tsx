@@ -118,8 +118,8 @@ export function MobileNotificationSheet({
         );
       case "AUCTION_ENDED":
         return (
-          <div className="size-12 rounded-xl bg-error/10 flex items-center justify-center">
-            <span className="icon-[tabler--clock-off] size-6 text-error" />
+          <div className="size-12 rounded-xl bg-base-200 flex items-center justify-center">
+            <span className="icon-[tabler--clock-off] size-6 text-closed" />
           </div>
         );
       case "INVITE_RECEIVED":

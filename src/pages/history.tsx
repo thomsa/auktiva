@@ -1,7 +1,13 @@
 import Link from "next/link";
 import useSWR from "swr";
 import { fetcher } from "@/lib/fetcher";
-import { PageLayout, EmptyState } from "@/components/common";
+import {
+  PageLayout,
+  EmptyState,
+  HeaderSheet,
+  HeaderSheetIcon,
+  StatusBadge,
+} from "@/components/common";
 import { StatsCard, CurrencyStatsCard } from "@/components/ui/stats-card";
 import { SkeletonHistoryPage } from "@/components/ui/skeleton";
 import { formatDate } from "@/utils/formatters";
@@ -58,7 +64,6 @@ export default function HistoryPage({ user }: HistoryPageProps) {
   const t = useTranslations("nav");
   const tStats = useTranslations("dashboard.stats");
   const tHistory = useTranslations("item.history");
-  const tStatus = useTranslations("status");
   const tItem = useTranslations("item");
 
   // Client-side data fetching
@@ -85,11 +90,9 @@ export default function HistoryPage({ user }: HistoryPageProps) {
   if (isLoading) {
     return (
       <PageLayout user={user}>
-        <div className="christmas-overview-header flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4 mb-8">
+        <HeaderSheet className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-3">
-            <div className="christmas-header-icon w-12 h-12 rounded-xl bg-accent/10 flex items-center justify-center text-accent">
-              <span className="icon-[tabler--gavel] size-7"></span>
-            </div>
+            <HeaderSheetIcon icon="icon-[tabler--gavel]" />
             <div>
               <h1 className="text-2xl font-bold">{t("bidHistory")}</h1>
               <p className="text-base-content/60">
@@ -97,7 +100,7 @@ export default function HistoryPage({ user }: HistoryPageProps) {
               </p>
             </div>
           </div>
-        </div>
+        </HeaderSheet>
         <SkeletonHistoryPage />
       </PageLayout>
     );
@@ -105,11 +108,9 @@ export default function HistoryPage({ user }: HistoryPageProps) {
 
   return (
     <PageLayout user={user}>
-      <div className="christmas-overview-header flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4 mb-8">
+      <HeaderSheet className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-3">
-          <div className="christmas-header-icon w-12 h-12 rounded-xl bg-accent/10 flex items-center justify-center text-accent">
-            <span className="icon-[tabler--gavel] size-7"></span>
-          </div>
+          <HeaderSheetIcon icon="icon-[tabler--gavel]" />
           <div>
             <h1 className="text-2xl font-bold">{t("bidHistory")}</h1>
             <p className="text-base-content/60">
@@ -117,7 +118,7 @@ export default function HistoryPage({ user }: HistoryPageProps) {
             </p>
           </div>
         </div>
-      </div>
+      </HeaderSheet>
 
       {/* Stats */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-12">
@@ -184,16 +185,17 @@ export default function HistoryPage({ user }: HistoryPageProps) {
                         <div className="font-bold text-base-content">
                           {bid.item.name}
                         </div>
-                        {bid.isWinning ? (
-                          <span className="badge badge-success badge-sm gap-1 shadow-sm">
-                            <span className="icon-[tabler--trophy] size-3"></span>
-                            {isEnded ? tStatus("won") : tStatus("winning")}
-                          </span>
-                        ) : (
-                          <span className="badge badge-ghost badge-sm bg-base-content/5">
-                            {isEnded ? tStatus("lost") : tStatus("outbid")}
-                          </span>
-                        )}
+                        <StatusBadge
+                          status={
+                            bid.isWinning
+                              ? isEnded
+                                ? "won"
+                                : "winning"
+                              : isEnded
+                                ? "lost"
+                                : "outbid"
+                          }
+                        />
                       </div>
                       <div className="text-sm text-base-content/60 mb-3 flex items-center gap-1">
                         <span className="icon-[tabler--gavel] size-3"></span>
@@ -204,7 +206,7 @@ export default function HistoryPage({ user }: HistoryPageProps) {
                           <span className="text-xs text-base-content/50 uppercase font-semibold">
                             {tItem("bid.yourBid")}
                           </span>
-                          <span className="font-mono font-bold text-primary">
+                          <span className="font-bold text-pen tabular-nums lining-nums">
                             {bid.item.currency.symbol}
                             {bid.amount.toFixed(2)}
                           </span>
@@ -213,7 +215,7 @@ export default function HistoryPage({ user }: HistoryPageProps) {
                           <span className="text-xs text-base-content/50 uppercase font-semibold">
                             {tItem("bid.currentBid")}
                           </span>
-                          <span className="font-mono font-medium">
+                          <span className="font-medium text-pen tabular-nums lining-nums">
                             {bid.item.currency.symbol}
                             {(bid.item.currentBid || 0).toFixed(2)}
                           </span>
@@ -281,25 +283,26 @@ export default function HistoryPage({ user }: HistoryPageProps) {
                               {bid.auction.name}
                             </Link>
                           </td>
-                          <td className="text-right font-mono font-bold text-primary">
+                          <td className="text-right font-bold text-pen tabular-nums lining-nums">
                             {bid.item.currency.symbol}
                             {bid.amount.toFixed(2)}
                           </td>
-                          <td className="text-right font-mono text-base-content/70">
+                          <td className="text-right text-pen tabular-nums lining-nums">
                             {bid.item.currency.symbol}
                             {(bid.item.currentBid || 0).toFixed(2)}
                           </td>
                           <td className="text-center">
-                            {bid.isWinning ? (
-                              <span className="badge badge-success gap-1 shadow-sm font-medium">
-                                <span className="icon-[tabler--trophy] size-3"></span>
-                                {isEnded ? tStatus("won") : tStatus("winning")}
-                              </span>
-                            ) : (
-                              <span className="badge badge-ghost bg-base-content/5 font-medium">
-                                {isEnded ? tStatus("lost") : tStatus("outbid")}
-                              </span>
-                            )}
+                            <StatusBadge
+                              status={
+                                bid.isWinning
+                                  ? isEnded
+                                    ? "won"
+                                    : "winning"
+                                  : isEnded
+                                    ? "lost"
+                                    : "outbid"
+                              }
+                            />
                           </td>
                           <td className="text-right text-sm text-base-content/50 tabular-nums">
                             {formatBidDate(bid.createdAt)}

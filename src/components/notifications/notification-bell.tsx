@@ -86,10 +86,15 @@ export function NotificationBell() {
       <button
         className="btn btn-ghost btn-circle"
         onClick={() => setIsOpen(!isOpen)}
-        aria-label={t("title")}
       >
+        {/* Visually hidden text, not aria-label, so the unread count below
+            is part of the button's accessible name. */}
+        <span className="sr-only">{t("title")}</span>
         <div className="indicator">
-          <span className="icon-[tabler--bell] size-5"></span>
+          <span
+            className="icon-[tabler--bell] size-5"
+            aria-hidden="true"
+          ></span>
           {unreadCount > 0 && (
             <span className="indicator-item badge badge-primary badge-xs">
               {unreadCount > 9 ? "9+" : unreadCount}
@@ -186,7 +191,7 @@ export function NotificationBell() {
                         ) : notification.type === "MEMBER_JOINED" ? (
                           <span className="icon-[tabler--user-plus] size-5 text-info"></span>
                         ) : notification.type === "AUCTION_ENDED" ? (
-                          <span className="icon-[tabler--clock-off] size-5 text-error"></span>
+                          <span className="icon-[tabler--clock-off] size-5 text-closed"></span>
                         ) : notification.type === "INVITE_RECEIVED" ? (
                           <span className="icon-[tabler--mail] size-5 text-primary"></span>
                         ) : notification.type === "BIDDING_REOPENED" ? (

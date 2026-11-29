@@ -1,5 +1,12 @@
 @import "tailwindcss";
-@plugin "daisyui";
+
+/* Bid-sheet themes, tokens and component tuning */
+@import "./theme.css";
+
+/* The light and dark themes are declared in theme.css */
+@plugin "daisyui" {
+  themes: false;
+}
 
 /* Iconify */
 @plugin "@iconify/tailwind4" {

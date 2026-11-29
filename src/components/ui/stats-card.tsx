@@ -35,7 +35,9 @@ export function StatsCard({ icon, iconColor, value, label }: StatsCardProps) {
             <span className={`${icon} size-6 ${colors.text}`}></span>
           </div>
           <div className="min-w-0 flex-1">
-            <div className="text-2xl font-bold truncate">{value}</div>
+            <div className="text-2xl font-bold truncate tabular-nums lining-nums">
+              {value}
+            </div>
             <div className="text-xs text-base-content/60 truncate">{label}</div>
           </div>
         </div>
@@ -139,7 +141,7 @@ export function CurrencyStatsCard({
           <div>
             {currencyTotals.length > 0 ? (
               <div className="flex items-baseline gap-1 flex-col sm:flex-row">
-                <span className="text-2xl font-bold">
+                <span className="text-2xl font-bold text-pen tabular-nums lining-nums">
                   {currencyTotals[0].symbol}
                   {currencyTotals[0].total.toFixed(decimals)}
                 </span>
@@ -172,7 +174,7 @@ export function CurrencyStatsCard({
                                 <span className="text-base-content/70">
                                   {ct.code}
                                 </span>
-                                <span className="font-medium">
+                                <span className="font-medium text-pen tabular-nums lining-nums">
                                   {ct.symbol}
                                   {ct.total.toFixed(decimals)}
                                 </span>

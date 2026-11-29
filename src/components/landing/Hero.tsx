@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { useRef } from "react";
 import { useTranslations } from "next-intl";
-import { ChristmasScene } from "@/components/seasonal/ChristmasDecor";
+import { PaperSnow } from "@/components/seasonal";
 import packageJson from "../../../package.json";
 
 export function Hero() {
@@ -21,7 +21,7 @@ export function Hero() {
   };
 
   return (
-    <section className="christmas-landing relative min-h-screen flex items-center justify-center pt-20 overflow-hidden">
+    <section className="season-hero relative min-h-screen flex items-center justify-center pt-20 overflow-hidden">
       {/* Background Elements */}
       <div className="absolute inset-0 -z-10">
         <div className="absolute top-0 left-1/4 w-96 h-96 bg-primary/20 rounded-full blur-[128px] animate-pulse"></div>
@@ -163,7 +163,7 @@ export function Hero() {
           </dialog>
         </div>
       </div>
-      <ChristmasScene placement="landing" />
+      <PaperSnow />
     </section>
   );
 }

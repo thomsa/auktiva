@@ -127,12 +127,13 @@ export function ImportPreviewTable({
         </div>
       )}
 
-      {/* Bulk Edit Toolbar */}
+      {/* Bulk Edit Toolbar: from 768px it sticks below the 64px top bar on a
+          solid fill; on phones it is too tall to stick and stays in the flow. */}
       <div
-        className={`card p-4 sticky top-0 z-10 ${
+        className={`card p-4 md:sticky md:top-16 z-10 ${
           noneSelected
-            ? "bg-base-200/50 border border-base-300"
-            : "bg-primary/5 border border-primary/20"
+            ? "bg-base-200 border border-base-300"
+            : "bg-pen-wash border border-pen/20"
         }`}
       >
         <div className="flex flex-wrap items-center gap-4">

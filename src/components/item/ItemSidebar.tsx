@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { isItemEnded } from "@/utils/auction-helpers";
+import { StatusBadge } from "@/components/common/StatusBadge";
 import {
   SortDropdown,
   sidebarItemSortOptions,
@@ -75,7 +76,7 @@ export function ItemSidebar({
                       item.id === currentItemId
                         ? "bg-primary/10 border border-primary"
                         : "bg-base-200 hover:bg-base-300"
-                    } ${ended ? "opacity-60" : ""}`}
+                    }`}
                   >
                     <div className="flex gap-3">
                       <div className="relative shrink-0">
@@ -84,28 +85,26 @@ export function ItemSidebar({
                           <img
                             src={item.thumbnailUrl}
                             alt={item.name}
-                            className={`w-12 h-12 object-cover rounded ${ended ? "grayscale" : ""}`}
+                            className={`w-12 h-12 object-cover rounded ${ended ? "grayscale opacity-60" : ""}`}
                           />
                         ) : (
                           <div
-                            className={`w-12 h-12 bg-base-300 rounded flex items-center justify-center ${ended ? "grayscale" : ""}`}
+                            className={`w-12 h-12 bg-base-300 rounded flex items-center justify-center ${ended ? "grayscale opacity-60" : ""}`}
                           >
                             <span className="icon-[tabler--photo] size-6 text-base-content/40"></span>
                           </div>
                         )}
                         {ended && (
                           <div className="absolute -top-1 -left-1">
-                            <div className="badge badge-error badge-xs gap-0.5">
-                              <span className="icon-[tabler--flag-filled] size-2"></span>
-                            </div>
+                            <StatusBadge status="ended" iconOnly />
                           </div>
                         )}
                       </div>
-                      <div className="flex-1 min-w-0">
+                      <div
+                        className={`flex-1 min-w-0 ${ended ? "opacity-60" : ""}`}
+                      >
                         <div className="font-medium truncate">{item.name}</div>
-                        <div
-                          className={`text-sm font-semibold ${ended ? "text-base-content/50" : "text-primary"}`}
-                        >
+                        <div className="text-sm font-semibold text-pen tabular-nums lining-nums">
                           {item.currency.symbol}
                           {(item.currentBid || item.startingBid).toFixed(2)}
                         </div>

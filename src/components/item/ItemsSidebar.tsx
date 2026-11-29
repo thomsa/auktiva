@@ -5,6 +5,7 @@ import { useRouter } from "next/router";
 import { useMemo } from "react";
 import { useTranslations } from "next-intl";
 import { isItemEnded } from "@/utils/auction-helpers";
+import { StatusBadge as Stamp } from "@/components/common/StatusBadge";
 import {
   SortDropdown,
   sidebarItemSortOptions,
@@ -138,7 +139,7 @@ function SidebarItemCard({
           : isOwnItem
             ? "bg-base-100/50 border-secondary/40 hover:bg-base-100 hover:border-secondary/60"
             : "bg-base-100/50 border-transparent hover:bg-base-100 hover:border-base-content/10"
-      } ${isEnded ? "opacity-60" : ""}`}
+      }`}
     >
       <div className="flex gap-3">
         <div className="relative shrink-0">
@@ -148,13 +149,13 @@ function SidebarItemCard({
               src={item.thumbnailUrl}
               alt={item.name}
               className={`w-12 h-12 object-cover rounded-lg ${
-                isEnded ? "grayscale" : ""
+                isEnded ? "grayscale opacity-60" : ""
               }`}
             />
           ) : (
             <div
               className={`w-12 h-12 bg-base-200 rounded-lg flex items-center justify-center ${
-                isEnded ? "grayscale" : ""
+                isEnded ? "grayscale opacity-60" : ""
               }`}
             >
               <span className="icon-[tabler--photo] size-5 text-base-content/30"></span>
@@ -166,7 +167,8 @@ function SidebarItemCard({
             isOutbid={isOutbid}
           />
         </div>
-        <div className="flex-1 min-w-0">
+        {/* An ended row fades its picture and text, never its marker */}
+        <div className={`flex-1 min-w-0 ${isEnded ? "opacity-60" : ""}`}>
           <div
             className={`font-medium truncate text-sm ${
               isActive ? "text-primary" : ""
@@ -174,15 +176,7 @@ function SidebarItemCard({
           >
             {item.name}
           </div>
-          <div
-            className={`text-xs font-semibold mt-0.5 ${
-              isEnded
-                ? "text-base-content/50"
-                : isActive
-                  ? "text-primary"
-                  : "text-base-content/70"
-            }`}
-          >
+          <div className="text-xs font-semibold mt-0.5 text-pen tabular-nums lining-nums">
             {item.currency.symbol}
             {(item.currentBid || item.startingBid).toFixed(2)}
           </div>
@@ -214,9 +208,7 @@ function StatusBadge({
   if (isEnded) {
     return (
       <div className="absolute -top-1 -left-1">
-        <div className="badge badge-error badge-xs gap-0.5 shadow-sm">
-          <span className="icon-[tabler--flag-filled] size-2"></span>
-        </div>
+        <Stamp status="ended" iconOnly className="shadow-sm" />
       </div>
     );
   }

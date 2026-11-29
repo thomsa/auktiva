@@ -3,6 +3,7 @@ import { useTranslations } from "next-intl";
 import { isAuctionEnded } from "@/utils/auction-helpers";
 import { useFormatters } from "@/i18n";
 import { stripHtmlTags } from "@/components/ui/rich-text-editor";
+import { StatusBadge } from "@/components/common/StatusBadge";
 
 interface AuctionCardProps {
   auction: {
@@ -45,7 +46,7 @@ export function AuctionCard({ auction }: AuctionCardProps) {
   return (
     <Link
       href={href}
-      className={`christmas-item-card card bg-base-100/50 backdrop-blur-sm border border-base-content/5 shadow-lg hover:shadow-xl hover:-translate-y-1 transition-all duration-300 group ${
+      className={`card bg-base-100/50 backdrop-blur-sm border border-base-content/5 shadow-lg hover:shadow-xl hover:-translate-y-1 transition-all duration-300 group ${
         ended ? "opacity-70" : ""
       }`}
     >
@@ -82,10 +83,11 @@ export function AuctionCard({ auction }: AuctionCardProps) {
         </div>
         {ended && (
           <div className="absolute top-3 right-3">
-            <div className="badge badge-error gap-1 shadow-sm font-medium">
-              <span className="icon-[tabler--flag-filled] size-3"></span>
-              {t("ended")}
-            </div>
+            <StatusBadge
+              status="ended"
+              label={t("ended")}
+              className="shadow-sm"
+            />
           </div>
         )}
       </figure>
@@ -116,7 +118,7 @@ export function AuctionCard({ auction }: AuctionCardProps) {
           {auction.endDate && (
             <div
               className={`flex items-center gap-1.5 text-xs font-medium ${
-                ended ? "text-error" : "text-primary"
+                ended ? "text-closed" : "text-marker"
               }`}
             >
               <span className="icon-[tabler--clock] size-3.5"></span>

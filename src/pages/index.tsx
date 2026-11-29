@@ -170,7 +170,9 @@ export default function LandingPage() {
         }}
       />
 
-      <div className="min-h-screen bg-base-100 text-base-content selection:bg-primary/20">
+      {/* The side padding keeps the sections clear of the notch in iPhone
+          landscape (viewport-fit=cover); it is 0 everywhere else. */}
+      <div className="min-h-screen bg-base-100 pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)] text-base-content selection:bg-primary/20">
         <Navbar />
 
         <main>

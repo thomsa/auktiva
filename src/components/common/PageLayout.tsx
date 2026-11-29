@@ -1,6 +1,7 @@
 import { ReactNode } from "react";
 import { Navbar } from "@/components/layout/navbar";
 import { MobileBottomNav } from "@/components/layout/mobile-bottom-nav";
+import { SeasonGarland } from "@/components/seasonal";
 
 interface User {
   id: string;
@@ -23,7 +24,8 @@ const maxWidthClasses = {
   xl: "max-w-xl",
   "2xl": "max-w-2xl",
   "4xl": "max-w-4xl",
-  full: "",
+  // The app wrap: 1280px, the same width as the top bar's content.
+  full: "max-w-[1280px]",
 };
 
 export function PageLayout({
@@ -33,19 +35,23 @@ export function PageLayout({
   maxWidth = "full",
   hideBottomNav = false,
 }: PageLayoutProps) {
-  return (
-    <div className="min-h-screen bg-base-100 flex flex-col relative overflow-x-hidden selection:bg-primary/20">
-      {/* Background decorations */}
-      <div className="fixed inset-0 z-0 pointer-events-none overflow-hidden">
-        <div className="absolute top-0 right-0 w-[500px] h-[500px] bg-primary/5 rounded-full blur-[128px] translate-x-1/3 -translate-y-1/3"></div>
-        <div className="absolute bottom-0 left-0 w-[500px] h-[500px] bg-secondary/5 rounded-full blur-[128px] -translate-x-1/3 translate-y-1/3"></div>
-      </div>
+  // On phones the content clears the fixed tab bar (64px plus the bottom
+  // safe area) with room to spare, so the last row stays tappable.
+  const bottomPadding = hideBottomNav
+    ? "pb-16"
+    : "pb-[calc(80px+env(safe-area-inset-bottom))] md:pb-16";
 
+  return (
+    <div className="flex min-h-screen flex-col overflow-x-clip bg-base-200">
       <Navbar user={user} />
 
+      {/* `relative` so the seasonal garland mounts at the top of the page
+          content and scrolls away with it. `season-page` is the hook for
+          the garland's top padding in christmas.css. */}
       <main
-        className={`relative z-10 container mx-auto px-4 py-8 pb-24 md:pb-12 flex-1 ${maxWidthClasses[maxWidth]} ${className}`}
+        className={`season-page relative mx-auto w-full flex-1 pl-[max(clamp(16px,3vw,32px),env(safe-area-inset-left))] pr-[max(clamp(16px,3vw,32px),env(safe-area-inset-right))] pt-7 ${bottomPadding} ${maxWidthClasses[maxWidth]} ${className}`}
       >
+        <SeasonGarland placement="bleed" />
         {children}
       </main>
 

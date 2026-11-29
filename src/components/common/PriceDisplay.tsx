@@ -13,6 +13,10 @@ const sizeClasses = {
   xl: "text-3xl",
 };
 
+/**
+ * An amount in the bid ink (the Two Inks Rule), with tabular lining figures
+ * so stacked amounts line up in columns (the Tabular Money Rule).
+ */
 export function PriceDisplay({
   amount,
   symbol,
@@ -21,7 +25,9 @@ export function PriceDisplay({
   className = "",
 }: PriceDisplayProps) {
   return (
-    <span className={`font-bold ${sizeClasses[size]} ${className}`}>
+    <span
+      className={`font-bold text-pen tabular-nums lining-nums whitespace-nowrap ${sizeClasses[size]} ${className}`}
+    >
       {symbol}
       {amount.toFixed(decimals)}
     </span>

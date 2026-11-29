@@ -3,9 +3,15 @@ import Link from "next/link";
 import useSWR from "swr";
 import { getMessages, Locale } from "@/i18n";
 import { fetcher } from "@/lib/fetcher";
-import { PageLayout, EmptyState, SEO } from "@/components/common";
+import {
+  PageLayout,
+  EmptyState,
+  SEO,
+  HeaderSheet,
+  HeaderSheetIcon,
+  StatusBadge,
+} from "@/components/common";
 import { AuctionCard } from "@/components/auction";
-import { ChristmasScene } from "@/components/seasonal/ChristmasDecor";
 import { StatsCard, CurrencyStatsCard } from "@/components/ui/stats-card";
 import { SkeletonDashboard } from "@/components/ui/skeleton";
 import {
@@ -95,7 +101,6 @@ interface DashboardProps {
 }
 
 function BidItemCard({ item, userId }: { item: BidItem; userId: string }) {
-  const t = useTranslations("status");
   const ended = isItemEnded(item.endDate, item.auctionEndDate);
   const isWinning = item.highestBidderId === userId;
   const status = getBidStatus(isWinning, ended);
@@ -103,9 +108,7 @@ function BidItemCard({ item, userId }: { item: BidItem; userId: string }) {
   return (
     <Link
       href={`/auctions/${item.auctionId}/items/${item.id}`}
-      className={`flex gap-3 p-3 rounded-xl hover:bg-base-content/5 transition-colors ${
-        ended ? "opacity-60" : ""
-      }`}
+      className="flex gap-3 p-3 rounded-xl hover:bg-base-content/5 transition-colors"
     >
       <div className="relative shrink-0">
         {item.thumbnailUrl ? (
@@ -114,42 +117,36 @@ function BidItemCard({ item, userId }: { item: BidItem; userId: string }) {
             src={item.thumbnailUrl}
             alt={item.name}
             className={`w-14 h-14 object-cover rounded-lg shadow-sm ${
-              ended ? "grayscale" : ""
+              ended ? "grayscale opacity-60" : ""
             }`}
           />
         ) : (
           <div
             className={`w-14 h-14 bg-base-200 rounded-lg flex items-center justify-center ${
-              ended ? "grayscale" : ""
+              ended ? "grayscale opacity-60" : ""
             }`}
           >
             <span className="icon-[tabler--photo] size-6 text-base-content/30"></span>
           </div>
         )}
-        {ended && (
-          <div className="absolute -top-1 -left-1">
-            <div className="badge badge-error badge-xs gap-0.5">
-              <span className="icon-[tabler--flag-filled] size-2"></span>
-            </div>
-          </div>
-        )}
       </div>
+      {/* An ended row fades its picture and text, never its stamp */}
       <div className="flex-1 min-w-0">
-        <div className="font-medium text-sm truncate">{item.name}</div>
-        <div className="text-xs text-base-content/60 truncate">
+        <div
+          className={`font-medium text-sm truncate ${ended ? "opacity-60" : ""}`}
+        >
+          {item.name}
+        </div>
+        <div
+          className={`text-xs text-base-content/60 truncate ${ended ? "opacity-60" : ""}`}
+        >
           {item.auctionName}
         </div>
         <div className="flex items-center gap-2 mt-1">
+          <StatusBadge status={status} size="xs" />
           <span
-            className={`badge badge-xs ${
-              status === "winning" || status === "won"
-                ? "badge-success"
-                : "badge-warning"
-            }`}
+            className={`text-xs font-semibold text-pen tabular-nums lining-nums ${ended ? "opacity-60" : ""}`}
           >
-            {t(status)}
-          </span>
-          <span className="text-xs font-semibold">
             {item.currencySymbol}
             {(item.currentBid || 0).toFixed(0)}
           </span>
@@ -172,7 +169,7 @@ function UserItemCard({ item }: { item: UserItem }) {
         isDraft
           ? "border-warning/30 bg-warning/5"
           : "border-secondary/20 bg-secondary/5"
-      } ${ended ? "opacity-60" : ""}`}
+      }`}
     >
       <div className="relative shrink-0">
         {item.thumbnailUrl ? (
@@ -181,13 +178,13 @@ function UserItemCard({ item }: { item: UserItem }) {
             src={item.thumbnailUrl}
             alt={item.name}
             className={`w-14 h-14 object-cover rounded-lg shadow-sm ${
-              ended ? "grayscale" : ""
-            } ${isDraft ? "opacity-70" : ""}`}
+              ended ? "grayscale opacity-60" : isDraft ? "opacity-70" : ""
+            }`}
           />
         ) : (
           <div
             className={`w-14 h-14 bg-base-200 rounded-lg flex items-center justify-center ${
-              ended ? "grayscale" : ""
+              ended ? "grayscale opacity-60" : ""
             }`}
           >
             <span className="icon-[tabler--photo] size-6 text-base-content/30"></span>
@@ -201,28 +198,37 @@ function UserItemCard({ item }: { item: UserItem }) {
           </div>
         ) : ended ? (
           <div className="absolute -top-1 -left-1">
-            <div className="badge badge-error badge-xs gap-0.5">
-              <span className="icon-[tabler--flag-filled] size-2"></span>
-            </div>
+            <StatusBadge status="ended" iconOnly />
           </div>
         ) : null}
       </div>
+      {/* An ended row fades its picture and text, never its stamps */}
       <div className="flex-1 min-w-0">
-        <div className="font-medium text-sm truncate">{item.name}</div>
-        <div className="text-xs text-base-content/60 truncate">
+        <div
+          className={`font-medium text-sm truncate ${ended ? "opacity-60" : ""}`}
+        >
+          {item.name}
+        </div>
+        <div
+          className={`text-xs text-base-content/60 truncate ${ended ? "opacity-60" : ""}`}
+        >
           {item.auctionName}
         </div>
         <div className="flex items-center gap-2 mt-1">
           {isDraft ? (
-            <span className="badge badge-warning badge-xs">
-              {tItem("statusDraft")}
-            </span>
+            <StatusBadge
+              variant="draft"
+              size="xs"
+              label={tItem("statusDraft")}
+            />
           ) : (
             <span className="badge badge-secondary badge-xs">
               {t("myListings.bids", { count: item.bidCount })}
             </span>
           )}
-          <span className="text-xs font-semibold">
+          <span
+            className={`text-xs font-semibold text-pen tabular-nums lining-nums ${ended ? "opacity-60" : ""}`}
+          >
             {item.currencySymbol}
             {(item.currentBid || item.startingBid).toFixed(0)}
           </span>
@@ -276,11 +282,9 @@ export default function DashboardPage({ user }: DashboardProps) {
   );
 
   const header = (
-    <div className="christmas-dashboard-header flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4 mb-8">
+    <HeaderSheet className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
       <div className="flex min-w-0 items-center gap-3">
-        <div className="christmas-header-icon w-12 h-12 shrink-0 rounded-xl bg-primary/10 flex items-center justify-center text-primary">
-          <span className="icon-[tabler--layout-dashboard] size-7"></span>
-        </div>
+        <HeaderSheetIcon icon="icon-[tabler--layout-dashboard]" />
         <div className="min-w-0 wrap-anywhere">
           <h1 className="text-2xl font-bold">{t("title")}</h1>
           <p className="text-base-content/60">
@@ -295,8 +299,7 @@ export default function DashboardPage({ user }: DashboardProps) {
         <span className="icon-[tabler--plus] size-5"></span>
         {t("createAuction")}
       </Link>
-      <ChristmasScene placement="dashboard" />
-    </div>
+    </HeaderSheet>
   );
 
   // Show skeleton while loading

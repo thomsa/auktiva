@@ -10,11 +10,17 @@ import {
   getPendingAuctionArrival,
   PENDING_AUCTION_ARRIVAL_PARAM,
 } from "@/lib/services/pending-auction.service";
-import { PageLayout, BackLink, EmptyState } from "@/components/common";
+import {
+  PageLayout,
+  BackLink,
+  EmptyState,
+  HeaderSheet,
+  HeaderSheetIcon,
+} from "@/components/common";
 import { AuctionOverviewHeader, AuctionSidebar } from "@/components/auction";
 import type { AuctionPhase } from "@/lib/auction-overview";
 import { ItemCard, ItemListItem } from "@/components/item";
-import { ChristmasScene } from "@/components/seasonal/ChristmasDecor";
+import { GiftScene } from "@/components/seasonal";
 import { SkeletonAuctionPage } from "@/components/ui/skeleton";
 import {
   SortDropdown,
@@ -258,18 +264,18 @@ export default function AuctionDetailPage({
   }
 
   return (
-    <PageLayout user={user} className="christmas-auction-page">
-      {/* Header */}
-      <div className="christmas-overview-header mb-8">
+    <PageLayout user={user}>
+      {/* Header: the back link sits on the desk above the header sheet */}
+      <div className="mb-3">
         <BackLink
           href="/dashboard"
           label={t("create.backToDashboard")}
           shortLabel={tCommon("back")}
         />
-        <div className="flex items-center gap-3 mt-4">
-          <div className="christmas-header-icon w-12 h-12 shrink-0 rounded-xl bg-linear-to-br from-primary to-secondary flex items-center justify-center text-primary-content shadow-lg shadow-primary/20">
-            <span className="icon-[tabler--gavel] size-7"></span>
-          </div>
+      </div>
+      <HeaderSheet className="mb-8">
+        <div className="flex items-center gap-3">
+          <HeaderSheetIcon icon="icon-[tabler--gavel]" />
           <h1 className="min-w-0 wrap-anywhere text-2xl sm:text-3xl font-extrabold tracking-tight">
             {auction.name}
           </h1>
@@ -281,11 +287,11 @@ export default function AuctionDetailPage({
           onDeadlineReached={handleDeadlineReached}
           onPhaseChange={handlePhaseChange}
         />
-      </div>
+      </HeaderSheet>
 
-      <div className="christmas-detail-columns flex flex-col lg:flex-row gap-8">
+      <div className="flex flex-col lg:flex-row gap-8">
         {/* Main Content - Items */}
-        <div className="christmas-detail-main flex-1 min-w-0">
+        <div className="flex-1 min-w-0">
           <div className="card bg-base-100/50 backdrop-blur-sm border border-base-content/5 shadow-xl">
             <div className="card-body p-6">
               {/* Items Header */}
@@ -422,9 +428,9 @@ export default function AuctionDetailPage({
             deadlinePassed={knownPhase === "overtime"}
             endedAt={knownEndedAt}
           />
-        </div>
-        <div className="christmas-scene-slot">
-          <ChristmasScene placement="sidebar" />
+          {/* Seasonal mount point: the gift scene closes the sidebar
+              column, after the last card (1024px and wider). */}
+          <GiftScene />
         </div>
       </div>
     </PageLayout>

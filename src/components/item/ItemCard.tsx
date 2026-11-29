@@ -3,6 +3,7 @@ import { useTranslations } from "next-intl";
 import { isItemEnded, getBidStatus } from "@/utils/auction-helpers";
 import { useFormatters } from "@/i18n";
 import { stripHtmlTags } from "@/components/ui/rich-text-editor";
+import { StatusBadge } from "@/components/common/StatusBadge";
 
 interface ItemCardProps {
   item: {
@@ -50,7 +51,7 @@ export function ItemCard({
 
   return (
     <div
-      className={`christmas-item-card card bg-base-100/50 backdrop-blur-sm border hover:shadow-lg transition-all duration-300 relative group overflow-hidden ${
+      className={`card bg-base-100/50 backdrop-blur-sm border hover:shadow-lg transition-all duration-300 relative group overflow-hidden ${
         ended ? "opacity-75" : ""
       } ${
         isOwnItem
@@ -88,10 +89,7 @@ export function ItemCard({
               </div>
             ) : ended ? (
               <div className="absolute top-3 left-3">
-                <div className="badge badge-error gap-1 shadow-sm font-bold">
-                  <span className="icon-[tabler--flag-filled] size-3"></span>
-                  {t("status.ended")}
-                </div>
+                <StatusBadge status="ended" className="shadow-sm" />
               </div>
             ) : bidStatus === "winning" ? (
               <div className="absolute top-3 left-3">
@@ -134,10 +132,7 @@ export function ItemCard({
               </div>
             ) : ended ? (
               <div className="absolute top-3 left-3">
-                <div className="badge badge-error gap-1 shadow-sm font-bold">
-                  <span className="icon-[tabler--flag-filled] size-3"></span>
-                  {t("status.ended")}
-                </div>
+                <StatusBadge status="ended" className="shadow-sm" />
               </div>
             ) : bidStatus === "winning" ? (
               <div className="absolute top-3 left-3">
@@ -197,15 +192,7 @@ export function ItemCard({
                     ? t("item.bid.currentBid")
                     : t("item.bid.startingBid")}
                 </div>
-                <div
-                  className={`text-xl font-bold font-mono tracking-tight ${
-                    bidStatus === "winning" || bidStatus === "won"
-                      ? "text-success"
-                      : bidStatus === "outbid"
-                        ? "text-warning"
-                        : "text-primary"
-                  }`}
-                >
+                <div className="text-xl font-bold text-pen tabular-nums lining-nums tracking-tight">
                   {item.currentBid !== null
                     ? `${item.currentBid} ${item.currencyCode}`
                     : `${item.startingBid} ${item.currencyCode}`}

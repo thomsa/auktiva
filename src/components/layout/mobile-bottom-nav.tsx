@@ -4,95 +4,105 @@ import Link from "next/link";
 import { useRouter } from "next/router";
 import { useTranslations } from "next-intl";
 
+export type NavSection =
+  | "dashboard"
+  | "listings"
+  | "history"
+  | "settings"
+  | "admin";
+
+/**
+ * Which navigation section a route belongs to. Auction and item pages count
+ * as the Dashboard section. With `hasAdminSection` (the top bar, which has an
+ * Auction admin link) `/auctions/admin` is its own section; the tab bar has
+ * no Admin tab, so there it stays under Dashboard as before.
+ */
+export function isNavSectionActive(
+  pathname: string,
+  section: NavSection,
+  { hasAdminSection = false }: { hasAdminSection?: boolean } = {},
+): boolean {
+  const isAdminPage = pathname === "/auctions/admin";
+  switch (section) {
+    case "dashboard":
+      return (
+        pathname === "/dashboard" ||
+        (pathname.startsWith("/auctions") && !(hasAdminSection && isAdminPage))
+      );
+    case "listings":
+      return pathname === "/listings";
+    case "history":
+      return pathname === "/history";
+    case "settings":
+      return pathname === "/settings";
+    case "admin":
+      return hasAdminSection && isAdminPage;
+  }
+}
+
+const tabs: {
+  href: string;
+  section: NavSection;
+  icon: string;
+  labelKey: "dashboard" | "myListings" | "myBids" | "profile";
+}[] = [
+  {
+    href: "/dashboard",
+    section: "dashboard",
+    icon: "icon-[tabler--layout-dashboard]",
+    labelKey: "dashboard",
+  },
+  {
+    href: "/listings",
+    section: "listings",
+    icon: "icon-[tabler--tag]",
+    labelKey: "myListings",
+  },
+  {
+    href: "/history",
+    section: "history",
+    icon: "icon-[tabler--gavel]",
+    labelKey: "myBids",
+  },
+  {
+    href: "/settings",
+    section: "settings",
+    icon: "icon-[tabler--user]",
+    labelKey: "profile",
+  },
+];
+
 export function MobileBottomNav() {
   const t = useTranslations("nav");
   const router = useRouter();
-  const currentPath = router.pathname;
-
-  const isActive = (path: string) => {
-    if (path === "/dashboard") {
-      return (
-        currentPath === "/dashboard" || currentPath.startsWith("/auctions")
-      );
-    }
-    if (path === "/listings") {
-      return currentPath === "/listings";
-    }
-    if (path === "/history") {
-      return currentPath === "/history";
-    }
-    if (path === "/settings") {
-      return currentPath === "/settings";
-    }
-    return false;
-  };
 
   return (
-    <nav className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-base-100/95 backdrop-blur-lg border-t border-base-content/10 safe-area-bottom">
-      <div className="flex items-center justify-around h-16 px-2">
-        <Link
-          href="/dashboard"
-          className={`flex flex-col items-center justify-center flex-1 h-full gap-1 transition-colors ${
-            isActive("/dashboard")
-              ? "text-primary"
-              : "text-base-content/60 hover:text-base-content"
-          }`}
-        >
-          <span
-            className={`icon-[tabler--layout-dashboard] size-6 ${
-              isActive("/dashboard") ? "text-primary" : ""
-            }`}
-          />
-          <span className="text-xs font-medium">{t("dashboard")}</span>
-        </Link>
-
-        <Link
-          href="/listings"
-          className={`flex flex-col items-center justify-center flex-1 h-full gap-1 transition-colors ${
-            isActive("/listings")
-              ? "text-primary"
-              : "text-base-content/60 hover:text-base-content"
-          }`}
-        >
-          <span
-            className={`icon-[tabler--tag] size-6 ${
-              isActive("/listings") ? "text-primary" : ""
-            }`}
-          />
-          <span className="text-xs font-medium">{t("myListings")}</span>
-        </Link>
-
-        <Link
-          href="/history"
-          className={`flex flex-col items-center justify-center flex-1 h-full gap-1 transition-colors ${
-            isActive("/history")
-              ? "text-primary"
-              : "text-base-content/60 hover:text-base-content"
-          }`}
-        >
-          <span
-            className={`icon-[tabler--gavel] size-6 ${
-              isActive("/history") ? "text-primary" : ""
-            }`}
-          />
-          <span className="text-xs font-medium">{t("myBids")}</span>
-        </Link>
-
-        <Link
-          href="/settings"
-          className={`flex flex-col items-center justify-center flex-1 h-full gap-1 transition-colors ${
-            isActive("/settings")
-              ? "text-primary"
-              : "text-base-content/60 hover:text-base-content"
-          }`}
-        >
-          <span
-            className={`icon-[tabler--user] size-6 ${
-              isActive("/settings") ? "text-primary" : ""
-            }`}
-          />
-          <span className="text-xs font-medium">{t("profile")}</span>
-        </Link>
+    <nav className="fixed inset-x-0 bottom-0 z-50 border-t border-hair bg-base-100 pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] md:hidden">
+      <div className="grid h-16 grid-cols-4">
+        {tabs.map((tab) => {
+          const current = isNavSectionActive(router.pathname, tab.section);
+          return (
+            <Link
+              key={tab.href}
+              href={tab.href}
+              aria-current={current ? "page" : undefined}
+              className={`flex min-w-0 flex-col items-center justify-start gap-[3px] px-0.5 pt-[9px] text-[11px] leading-tight font-semibold transition-[color,background-color] duration-180 ease-paper ${
+                current ? "text-pen" : "text-ink-3 hover:text-base-content"
+              }`}
+            >
+              <span
+                className={`${tab.icon} size-[22px] shrink-0`}
+                aria-hidden="true"
+              />
+              {/* Long labels (pl "Moje przedmioty") take a second line
+                  rather than truncating. Icons sit 9px from the top so they
+                  line up across tabs, and two lines still fit the 64px bar. */}
+              <span className="line-clamp-2 max-w-full text-center leading-[1.1] [overflow-wrap:anywhere] [text-wrap:balance]">
+                {t(tab.labelKey)}
+              </span>
+            </Link>
+          );
+        })}
       </div>
     </nav>
   );

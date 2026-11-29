@@ -141,7 +141,7 @@ export function BidForm({
               </span>
             )}
           </div>
-          <div className="text-3xl font-bold text-primary">
+          <div className="text-3xl font-bold text-pen">
             {item.currency.symbol}
             {(item.currentBid || item.startingBid).toFixed(2)}
           </div>

@@ -1,513 +1,390 @@
-.christmas-decoration {
-  display: none;
-}
+/*
+ * Christmas layer: the hall dressed for the Christmas fair.
+ *
+ * Active only under html[data-season="christmas"], which the inline script
+ * from src/lib/season.ts sets before first paint (20 November to 6 January,
+ * or forced with localStorage["auktiva-season"] = "on" | "off").
+ *
+ * This file is imported unlayered in src/pages/_app.tsx, after globals.css.
+ * Keep it unlayered: daisyUI's dark theme selector lives in @layer base with
+ * a higher specificity, and only an unlayered rule reliably wins over it.
+ *
+ * The Season Never Rewrites the Sheet Rule: this file may recolour the
+ * action colour, the desk, the deep desk and the ruled line (and in dark
+ * mode the sheet and the hairline). It never declares --pen, --marker,
+ * --closed, --color-success, --color-warning or --color-error; the unit
+ * test in christmas-tokens.test.ts fails if it does.
+ *
+ * Decorations (src/components/seasonal) mount only in season, are
+ * aria-hidden, absolutely placed and take no pointer events. The one layout
+ * change is the top padding that leaves room for the garland (64px, 54px
+ * under 640px).
+ */
 
+/* ---------- Season tokens ---------- */
+
+/* Light season. */
 :root[data-season="christmas"] {
-  --christmas-pine: #1f593f;
-  --christmas-fir: #408268;
-  --christmas-cranberry: #a44550;
-  --christmas-gold: #a87126;
-  --christmas-light: #ffe2a0;
-  --christmas-trim: linear-gradient(
-    90deg,
-    var(--christmas-pine),
-    var(--christmas-gold) 52%,
-    var(--christmas-cranberry)
-  );
-  --christmas-wash:
-    radial-gradient(
-      ellipse at 100% 0%,
-      color-mix(in oklab, var(--christmas-gold) 13%, transparent),
-      transparent 60%
-    ),
-    linear-gradient(
-      105deg,
-      color-mix(in oklab, var(--christmas-pine) 13%, transparent),
-      transparent 85%
-    );
+  --color-primary: #a51d36;
+  --color-primary-content: #ffffff;
+  --color-base-200: #eef4f0;
+  --color-base-300: #e0eae3;
+  --rule: #d3e4d9;
+
+  /* The action colour where it is text (links, tinted icons, soft and
+     outline badges and buttons, gradient wordmarks). In light it is the
+     action colour itself. */
+  --season-action-text: #a51d36;
+
+  /* Decoration palette */
+  --season-pine: #1f5b43;
+  --season-fir: #2f7a59;
+  --season-cranberry: #a51d36;
+  --season-gold: #c8942a;
+  --season-kraft: #e8cd9b;
+  --season-bulb-1: #f5b400;
+  --season-bulb-2: #e8384f;
+  --season-bulb-3: #23a565;
+  --season-bulb-4: #ff8a1f;
+  --season-bulb-5: #3d8bff;
+  --season-wire: #23402f;
+  --season-wire-twist: #4b6f5b;
+  --season-snow: var(--season-fir);
 }
 
+/* Dark season. The dark cranberry fill (#9c2038) carries white labels at
+   7.84:1, but as text on the pine sheet it reads at about 2:1, so the
+   action colour as text is a lighter cranberry: 5.50:1 on the sheet, 6.23:1
+   on the desk. */
 :root[data-season="christmas"][data-theme="dark"] {
-  --christmas-fir: #62a08a;
-  --christmas-cranberry: #ca7580;
-  --christmas-gold: #e0b775;
+  --color-primary: #9c2038;
+  --color-primary-content: #ffffff;
+  --color-base-100: #12241d;
+  --color-base-200: #0a1712;
+  --color-base-300: #07110d;
+  --rule: #24443a;
+  --hair: rgb(233 238 249 / 0.09);
+  --season-action-text: #f06b82;
+
+  --season-pine: #7fd1a8;
+  --season-fir: #5fbf92;
+  --season-cranberry: #c73a52;
+  --season-gold: #e9b95a;
+  --season-kraft: #c9a46a;
+  --season-wire: #3f6a55;
+  --season-wire-twist: #6f9a83;
+  --season-snow: #e9f3ee;
 }
 
-[data-season="christmas"] .christmas-landing {
-  padding-block-end: clamp(3.5rem, 6vw, 5.75rem);
+/* Dark season before the theme script has run, or when storage is blocked
+   and it cannot: matches daisyUI's `prefersdark` fallback in theme.css. */
+@media (prefers-color-scheme: dark) {
+  :root[data-season="christmas"]:not([data-theme]) {
+    --color-primary: #9c2038;
+    --color-primary-content: #ffffff;
+    --color-base-100: #12241d;
+    --color-base-200: #0a1712;
+    --color-base-300: #07110d;
+    --rule: #24443a;
+    --hair: rgb(233 238 249 / 0.09);
+    --season-action-text: #f06b82;
+
+    --season-pine: #7fd1a8;
+    --season-fir: #5fbf92;
+    --season-cranberry: #c73a52;
+    --season-gold: #e9b95a;
+    --season-kraft: #c9a46a;
+    --season-wire: #3f6a55;
+    --season-wire-twist: #6f9a83;
+    --season-snow: #e9f3ee;
+  }
 }
 
-[data-season="christmas"] .christmas-flake {
-  display: block;
+/* ---------- The action colour as text ----------
+   Wherever the action colour is text, it reads --season-action-text: the
+   action colour itself in light, the lighter cranberry in dark. Amounts,
+   stamps and the marker are not touched. */
+
+:root[data-season="christmas"]
+  :is(
+    .text-primary,
+    .text-primary\/80,
+    .link-primary,
+    .hover\:text-primary:hover,
+    .hover\:text-primary\/80:hover,
+    .group:hover .group-hover\:text-primary
+  ) {
+  color: var(--season-action-text);
+}
+
+:root[data-season="christmas"]
+  .badge-primary:is(.badge-soft, .badge-outline, .badge-dash) {
+  --badge-color: var(--season-action-text);
+}
+
+:root[data-season="christmas"]
+  .btn-primary:is(.btn-outline, .btn-dash, .btn-soft, .btn-ghost, .btn-link) {
+  --btn-color: var(--season-action-text);
+}
+
+/* Gradient text (wordmarks, hero headings, avatar initials): a stop on the
+   action colour uses the text cranberry, so the gradient's cranberry end
+   reads at 5.50:1 on the dark pine sheet instead of about 2:1. Gradient
+   fills behind white text keep the fill colour. */
+:root[data-season="christmas"] .bg-clip-text.from-primary {
+  --tw-gradient-from: var(--season-action-text);
+}
+
+:root[data-season="christmas"] .bg-clip-text.via-primary {
+  --tw-gradient-via: var(--season-action-text);
+}
+
+:root[data-season="christmas"] .bg-clip-text.to-primary {
+  --tw-gradient-to: var(--season-action-text);
+}
+
+/* In dark season, a filled hover on outline and dash primary buttons takes
+   a dark label on the light cranberry fill. */
+:root[data-season="christmas"][data-theme="dark"]
+  .btn-primary:is(.btn-outline, .btn-dash):is(:hover, :active, :focus-visible) {
+  --btn-fg: var(--color-base-200);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root[data-season="christmas"]:not([data-theme])
+    .btn-primary:is(.btn-outline, .btn-dash):is(
+      :hover,
+      :active,
+      :focus-visible
+    ) {
+    --btn-fg: var(--color-base-200);
+  }
+}
+
+/* ---------- Garland padding on the page scroll containers ---------- */
+
+:root[data-season="christmas"] .season-page {
+  padding-top: 64px;
+}
+
+/* The landing hero starts under its fixed 72px navbar. */
+:root[data-season="christmas"] .season-hero {
+  padding-top: calc(72px + 64px);
+}
+
+/* ---------- Fairy lights hanging under the top bar ---------- */
+
+.season-garland {
   position: absolute;
-  inset-block-start: -0.2rem;
-  inset-inline-end: -0.3rem;
-  width: 0.85rem;
-  height: 0.85rem;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 30;
+  height: 64px;
+  overflow: hidden;
   pointer-events: none;
-  color: var(--christmas-gold);
 }
 
-[data-season="christmas"] .christmas-dashboard-header,
-[data-season="christmas"] .christmas-overview-header {
-  background-image: var(--christmas-wash);
-  border: 1px solid color-mix(in oklab, var(--christmas-fir) 29%, transparent);
-  border-radius: 1rem;
-  padding: clamp(0.875rem, 2vw, 1.5rem);
+/* Inside the 1280px page wrap the string still spans the whole window. The
+   page canvas clips horizontal overflow. */
+.season-garland--bleed {
+  right: auto;
+  left: calc(50% - 50vw);
+  width: 100vw;
 }
 
-[data-season="christmas"] .christmas-dashboard-header {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto clamp(8rem, 18vw, 13rem);
-  align-items: center;
-  column-gap: clamp(1rem, 3vw, 2.75rem);
+/* Under the landing page's fixed navbar; it scrolls with the document. */
+.season-garland--landing {
+  top: 72px;
 }
 
-[data-season="christmas"] .christmas-header-icon {
-  color: #fff8e8;
-  background: linear-gradient(145deg, #327459, #174734);
-  box-shadow: 0 4px 12px #143e3326;
-}
-
-[data-season="christmas"] .christmas-item-page {
-  background-image: radial-gradient(
-    ellipse 85% 22rem at 85% 0%,
-    color-mix(in oklab, var(--christmas-fir) 12%, transparent),
-    transparent
-  );
-}
-
-[data-season="christmas"] .christmas-detail-card {
-  background-image:
-    var(--christmas-trim),
-    radial-gradient(
-      ellipse at 12% 0%,
-      color-mix(in oklab, var(--christmas-fir) 11%, transparent),
-      transparent 70%
-    ),
-    radial-gradient(
-      ellipse at 58% 0%,
-      color-mix(in oklab, var(--christmas-gold) 8%, transparent),
-      transparent 70%
-    );
-  background-size:
-    100% 2px,
-    100% 11rem,
-    100% 11rem;
-  background-repeat: no-repeat;
-}
-
-[data-season="christmas"] .christmas-detail-card > .christmas-flake {
-  inset-block-start: 0.55rem;
-  inset-inline-end: 0.65rem;
-}
-
-[data-season="christmas"] .christmas-item-card figure::after {
-  position: absolute;
-  inset: auto 0 0;
-  height: 2px;
-  background-image: var(--christmas-trim);
-  opacity: 0.72;
-  pointer-events: none;
-  content: "";
-}
-
-[data-season="christmas"] .christmas-item-row {
-  background-image: linear-gradient(
-    90deg,
-    color-mix(in oklab, var(--christmas-fir) 13%, transparent),
-    transparent 38%
-  );
-}
-
-[data-season="christmas"] .christmas-scene {
+.season-garland svg {
   display: block;
+  overflow: visible;
+}
+
+.season-garland .wire {
+  fill: none;
+  stroke: var(--season-wire);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+
+.season-garland .wire.twist {
+  stroke: var(--season-wire-twist);
+  stroke-width: 1;
+  stroke-dasharray: 2.5 2.5;
+}
+
+.season-garland .clip {
+  fill: var(--season-wire);
+}
+
+.season-garland .sock {
+  fill: #2f5240;
+}
+
+.season-garland .ridge {
+  fill: none;
+  stroke: #1b3326;
+  stroke-width: 0.8;
+}
+
+.season-garland .glass {
+  fill: var(--c);
+  filter: drop-shadow(0 0 3px var(--c)) drop-shadow(0 3px 6px var(--c));
+  animation: season-twinkle var(--d, 3s) ease-in-out var(--delay, 0s) infinite;
+}
+
+:root[data-theme="dark"] .season-garland .glass {
+  filter: drop-shadow(0 0 5px var(--c)) drop-shadow(0 0 14px var(--c));
+}
+
+.season-garland .shine {
+  fill: #ffffff;
+  opacity: 0.65;
+}
+
+@keyframes season-twinkle {
+  0%,
+  100% {
+    opacity: 1;
+  }
+
+  45% {
+    opacity: 0.55;
+  }
+
+  55% {
+    opacity: 0.95;
+  }
+}
+
+/* ---------- Holly on the header sheets ---------- */
+
+.season-holly {
+  position: absolute;
+  top: -32px;
+  right: 22px;
+  z-index: 2;
+  width: 78px;
+  height: 48px;
+  pointer-events: none;
+  transform: rotate(8deg);
+}
+
+.season-holly svg {
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 3px 3px rgb(0 0 0 / 0.12));
+}
+
+/* ---------- A sprig on the brand mark ---------- */
+
+.season-sprig {
+  position: absolute;
+  top: -5px;
+  right: -8px;
+  width: 26px;
+  height: 17px;
+  pointer-events: none;
+  transform: rotate(18deg);
+}
+
+/* ---------- Wrapped gifts below the auction sidebar ----------
+   The one decoration in the flow: it closes the sidebar column, after the
+   last card, so it moves nothing and never hangs past the page canvas. */
+
+.season-scene {
+  max-width: 280px;
+  margin: 24px auto 0;
   pointer-events: none;
 }
 
-.christmas-scene--dashboard {
-  position: relative;
-  height: clamp(5rem, 8.5vw, 7rem);
-  background:
-    radial-gradient(
-      circle at 8% 30%,
-      var(--christmas-gold) 0.8px,
-      transparent 1.7px
-    ),
-    radial-gradient(
-      circle at 40% 10%,
-      var(--christmas-gold) 1px,
-      transparent 2px
-    ),
-    radial-gradient(
-      circle at 94% 28%,
-      var(--christmas-gold) 1px,
-      transparent 2px
-    ),
-    radial-gradient(
-      ellipse 55% 9% at 55% 92%,
-      color-mix(in oklab, var(--christmas-fir) 25%, transparent),
-      transparent
-    );
-}
-
-.christmas-santa {
-  position: absolute;
-  inset: 0 1% 3% 40%;
-  background: url("/pictures/christmas-santa.webp") right bottom / contain
-    no-repeat;
-}
-
-.christmas-tree {
-  position: absolute;
+.season-scene svg {
   display: block;
-  aspect-ratio: 0.76;
-  transform-origin: 50% 96%;
+  width: 100%;
+  height: auto;
+  overflow: visible;
 }
 
-.christmas-tree::before,
-.christmas-tree::after,
-.christmas-tree-lights {
-  position: absolute;
-  content: "";
-}
-
-.christmas-tree::before {
-  inset: 7% 0 0;
-  background: linear-gradient(
-    108deg,
-    var(--christmas-fir),
-    var(--christmas-pine) 70%
-  );
-  clip-path: polygon(
-    50% 0%,
-    79% 37%,
-    68% 37%,
-    90% 65%,
-    76% 65%,
-    100% 88%,
-    57% 88%,
-    57% 100%,
-    43% 100%,
-    43% 88%,
-    0% 88%,
-    24% 65%,
-    10% 65%,
-    32% 37%,
-    21% 37%
-  );
-}
-
-.christmas-tree::after {
-  inset: 0 39% auto;
-  aspect-ratio: 1;
-  background: var(--christmas-gold);
-  clip-path: polygon(
-    50% 0%,
-    62% 37%,
-    100% 50%,
-    62% 62%,
-    50% 100%,
-    38% 62%,
-    0 50%,
-    38% 37%
-  );
-}
-
-.christmas-tree-lights {
-  inset: 0;
-  background:
-    radial-gradient(
-      circle at 48% 38%,
-      var(--christmas-light) 1px,
-      transparent 2px
-    ),
-    radial-gradient(circle at 62% 53%, #f9aaaa 1.2px, transparent 2.2px),
-    radial-gradient(
-      circle at 38% 62%,
-      var(--christmas-light) 1.2px,
-      transparent 2.4px
-    ),
-    radial-gradient(
-      circle at 63% 75%,
-      var(--christmas-light) 1px,
-      transparent 2px
-    ),
-    radial-gradient(circle at 24% 79%, #f9aaaa 1px, transparent 2px);
-}
-
-.christmas-scene--dashboard .christmas-tree--large {
-  inset: auto auto 7% 18%;
-  height: 86%;
-}
-
-.christmas-scene--dashboard .christmas-tree--small {
-  inset: auto auto 6% 3%;
-  height: 58%;
-}
-
-.christmas-detail-columns {
-  flex: 1;
-  grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-rows: auto 1fr;
-}
-
-.christmas-detail-main {
-  grid-area: 1 / 1 / -1 / 2;
-}
-
-/* The slot bounds the sticky scene below the sidebar cards. */
-.christmas-scene-slot {
-  display: none;
-  grid-area: 2 / 2;
-  align-self: stretch;
-  flex-direction: column;
-  justify-content: flex-end;
-  padding-block-start: 1rem;
-}
-
-@media (width >= 64rem) {
-  [data-season="christmas"] :has(> .christmas-auction-page) {
-    overflow-x: clip;
-  }
-
-  [data-season="christmas"] .christmas-auction-page {
-    display: flex;
-    flex-direction: column;
-    padding-block-end: 1.5rem;
-  }
-
-  [data-season="christmas"] .christmas-auction-page .christmas-detail-columns {
-    display: grid;
-    row-gap: 0;
-  }
-
-  [data-season="christmas"] .christmas-auction-page .christmas-scene-slot {
-    display: flex;
-  }
-}
-
-@media (width >= 80rem) {
-  [data-season="christmas"] .christmas-item-content {
-    display: flex;
-    flex-direction: column;
-    min-height: 100%;
-    padding-block-end: 1.5rem;
-  }
-
-  [data-season="christmas"] .christmas-item-content .christmas-detail-columns {
-    display: grid;
-    row-gap: 0;
-  }
-
-  [data-season="christmas"] .christmas-item-content .christmas-scene-slot {
-    display: flex;
-  }
-}
-
-.christmas-scene--sidebar {
-  position: sticky;
-  bottom: 1.5rem;
-  width: min(100%, 14rem);
-  aspect-ratio: 7 / 4;
-  margin-inline-start: auto;
-  background:
-    radial-gradient(
-      circle at 10% 35%,
-      var(--christmas-gold) 1px,
-      transparent 2px
-    ),
-    radial-gradient(
-      circle at 54% 20%,
-      var(--christmas-gold) 1px,
-      transparent 2px
-    ),
-    radial-gradient(
-      circle at 92% 40%,
-      var(--christmas-gold) 1px,
-      transparent 2px
-    ),
-    radial-gradient(
-      ellipse 47% 9% at 52% 93%,
-      color-mix(in oklab, var(--christmas-fir) 24%, transparent),
-      transparent
-    );
-}
-
-.christmas-scene--sidebar .christmas-tree--large {
-  inset: auto auto 8% 13%;
-  height: 84%;
-}
-
-.christmas-scene--sidebar .christmas-santa {
-  inset: 11% 10% 7% 47%;
-}
-
-.christmas-scene--landing {
-  position: absolute;
-  inset: auto 0 0;
-  height: clamp(7.5rem, 11vw, 10rem);
-  --christmas-snow: color-mix(
-    in oklab,
-    var(--christmas-fir) 14%,
-    var(--color-base-100)
-  );
-  --christmas-frost: color-mix(
-    in oklab,
-    var(--christmas-fir) 7%,
-    var(--color-base-100)
-  );
-  background:
-    radial-gradient(
-      circle at 5% 43%,
-      var(--christmas-gold) 1px,
-      transparent 2px
-    ),
-    radial-gradient(
-      circle at 24% 35%,
-      var(--christmas-gold) 1px,
-      transparent 2px
-    ),
-    radial-gradient(
-      circle at 94% 40%,
-      var(--christmas-gold) 1px,
-      transparent 2px
-    ),
-    radial-gradient(
-      ellipse 13% 0.65rem at 14% calc(100% - 1.1rem),
-      color-mix(in oklab, var(--christmas-fir) 24%, transparent),
-      transparent
-    ),
-    radial-gradient(
-      ellipse 13% 0.65rem at 87% calc(100% - 1.05rem),
-      color-mix(in oklab, var(--christmas-fir) 24%, transparent),
-      transparent
-    ),
-    radial-gradient(
-      ellipse 65% 3.6rem at 13% calc(100% + 0.9rem),
-      var(--christmas-snow) 98%,
-      transparent
-    ),
-    radial-gradient(
-      ellipse 70% 3.4rem at 86% calc(100% + 0.95rem),
-      var(--christmas-frost) 98%,
-      transparent
-    ),
-    radial-gradient(
-      ellipse 82% 85% at 50% 100%,
-      color-mix(in oklab, var(--christmas-fir) 9%, transparent),
-      transparent
-    );
-}
-
-.christmas-scene--landing .christmas-tree--large {
-  inset: auto auto 1.3rem clamp(2.3rem, 11%, 11rem);
-  height: 78%;
-}
-
-.christmas-scene--landing .christmas-tree--small {
-  inset: auto auto 1.15rem clamp(0.65rem, 6%, 6.5rem);
-  height: 52%;
-}
-
-.christmas-scene--landing .christmas-tree--distant {
-  inset: auto clamp(7rem, 16%, 16rem) 1.5rem auto;
-  height: 46%;
-  opacity: 0.75;
-}
-
-.christmas-scene--landing .christmas-tree--companion {
-  inset: auto clamp(4.4rem, 11%, 11rem) 1.25rem auto;
-  height: 66%;
-}
-
-.christmas-scene--landing .christmas-santa {
-  inset: auto clamp(1rem, 5%, 5.5rem) 1rem auto;
-  width: clamp(4.75rem, 9vw, 9rem);
-  height: 73%;
-}
-
-@media (width < 40rem) {
-  [data-season="christmas"] .christmas-dashboard-header {
-    grid-template-columns: minmax(0, 1fr) 5.5rem;
-    gap: 0.875rem;
-  }
-
-  .christmas-dashboard-header .christmas-scene {
-    grid-column: 2;
-    grid-row: 1;
-    height: 4rem;
-  }
-
-  [data-season="christmas"] .christmas-dashboard-header > .btn {
-    grid-column: 1 / -1;
-  }
-
-  .christmas-scene--dashboard .christmas-tree--large {
-    inset-inline-start: 10%;
-    height: 75%;
-  }
-
-  .christmas-scene--dashboard .christmas-tree--small {
-    inset-inline-start: 0;
-    height: 47%;
-  }
-}
-
-@media (width <= 360px) {
-  [data-season="christmas"] .christmas-dashboard-header .christmas-header-icon {
+@media (max-width: 1023px) {
+  .season-scene {
     display: none;
   }
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  [data-season="christmas"]
-    :is(.christmas-scene--dashboard, .christmas-scene--landing[data-in-view])
-    .christmas-tree {
-    animation: christmas-tree-settle 1.45s ease-out both;
+/* ---------- Paper snow on the landing hero ---------- */
+
+.season-snow {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.season-snow i {
+  position: absolute;
+  top: -40px;
+  color: var(--season-snow);
+  opacity: 0.35;
+  animation: season-fall var(--t, 14s) linear var(--delay, 0s) infinite;
+}
+
+:root[data-theme="dark"] .season-snow i {
+  opacity: 0.28;
+}
+
+.season-snow svg {
+  display: block;
+  width: var(--s, 18px);
+  height: var(--s, 18px);
+}
+
+@keyframes season-fall {
+  from {
+    transform: translate3d(0, -40px, 0) rotate(0);
   }
 
-  [data-season="christmas"] .christmas-tree--small {
-    animation-delay: 160ms;
-  }
-
-  [data-season="christmas"]
-    :is(.christmas-scene--dashboard, .christmas-scene--landing[data-in-view])
-    .christmas-tree-lights {
-    animation: christmas-lights-glow 1.85s ease-in-out 2;
+  to {
+    transform: translate3d(var(--dx, 40px), 110vh, 0) rotate(220deg);
   }
 }
 
-@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
-  [data-season="christmas"] .christmas-tree {
-    transition: rotate 250ms ease-in-out;
+/* ---------- Phones ---------- */
+
+@media (max-width: 639px) {
+  :root[data-season="christmas"] .season-page {
+    padding-top: 54px;
   }
 
-  [data-season="christmas"] .christmas-tree::before {
-    pointer-events: auto;
+  :root[data-season="christmas"] .season-hero {
+    padding-top: calc(72px + 54px);
   }
 
-  [data-season="christmas"] .christmas-tree:hover {
-    rotate: 5deg;
-  }
-}
-
-@keyframes christmas-tree-settle {
-  0% {
-    transform: rotate(-7deg) scale(0.94);
+  .season-garland {
+    height: 46px;
   }
 
-  60% {
-    transform: rotate(2deg);
-  }
-
-  100% {
-    transform: none;
+  /* Higher than the prototype's -18px: the phone sheet has 20px of
+     padding, and the leaves must stay off the title. */
+  .season-holly {
+    top: -28px;
+    right: 10px;
+    width: 70px;
+    height: 44px;
   }
 }
 
-@keyframes christmas-lights-glow {
-  50% {
-    opacity: 0.38;
+/* ---------- Reduced motion: steady bulbs, no snow ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .season-garland .glass {
+    animation: none;
+  }
+
+  .season-snow {
+    display: none;
   }
 }

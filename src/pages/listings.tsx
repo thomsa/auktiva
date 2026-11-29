@@ -2,7 +2,13 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import useSWR from "swr";
 import { fetcher } from "@/lib/fetcher";
-import { PageLayout, EmptyState } from "@/components/common";
+import {
+  PageLayout,
+  EmptyState,
+  HeaderSheet,
+  HeaderSheetIcon,
+  StatusBadge,
+} from "@/components/common";
 import {
   SortDropdown,
   listingSortOptions,
@@ -11,10 +17,7 @@ import {
 import { SlidingSwitch } from "@/components/ui/sliding-switch";
 import { SkeletonListingsPage } from "@/components/ui/skeleton";
 import { useSortFilter } from "@/hooks/ui";
-import {
-  getEffectiveItemEndDate,
-  isItemEnded,
-} from "@/utils/auction-helpers";
+import { getEffectiveItemEndDate, isItemEnded } from "@/utils/auction-helpers";
 import { getMessages, Locale } from "@/i18n";
 import { useTranslations } from "next-intl";
 import { useFormatters } from "@/i18n";
@@ -128,17 +131,15 @@ export default function ListingsPage({ user }: ListingsPageProps) {
   if (isLoading) {
     return (
       <PageLayout user={user}>
-        <div className="christmas-overview-header flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4 mb-8">
+        <HeaderSheet className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-3">
-            <div className="christmas-header-icon w-12 h-12 rounded-xl bg-secondary/10 flex items-center justify-center text-secondary">
-              <span className="icon-[tabler--tag] size-7"></span>
-            </div>
+            <HeaderSheetIcon icon="icon-[tabler--tag]" />
             <div>
               <h1 className="text-2xl font-bold">{t("myListings")}</h1>
               <p className="text-base-content/60">{tListings("subtitle")}</p>
             </div>
           </div>
-        </div>
+        </HeaderSheet>
         <SkeletonListingsPage />
       </PageLayout>
     );
@@ -146,11 +147,9 @@ export default function ListingsPage({ user }: ListingsPageProps) {
 
   return (
     <PageLayout user={user}>
-      <div className="christmas-overview-header flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4 mb-8">
+      <HeaderSheet className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-3">
-          <div className="christmas-header-icon w-12 h-12 rounded-xl bg-secondary/10 flex items-center justify-center text-secondary">
-            <span className="icon-[tabler--tag] size-7"></span>
-          </div>
+          <HeaderSheetIcon icon="icon-[tabler--tag]" />
           <div>
             <h1 className="text-2xl font-bold">{t("myListings")}</h1>
             <p className="text-base-content/60">{tListings("subtitle")}</p>
@@ -174,7 +173,7 @@ export default function ListingsPage({ user }: ListingsPageProps) {
             </Link>
           )}
         </div>
-      </div>
+      </HeaderSheet>
 
       {items.length === 0 ? (
         <div className="card bg-base-100 shadow-xl">
@@ -246,6 +245,8 @@ export default function ListingsPage({ user }: ListingsPageProps) {
             rightValue="ended"
             value={viewMode}
             onChange={(val) => setViewMode(val as "active" | "ended")}
+            rightColor="bg-closed"
+            activeTextColor="text-base-100"
           />
 
           {/* Current View with Sort */}
@@ -361,7 +362,7 @@ function JustEndedCard({ item }: { item: UserItem }) {
         </Link>
         <div className="flex items-center gap-1 text-xs text-base-content/60 mt-0.5">
           <span className="icon-[tabler--trophy] size-3 text-primary"></span>
-          <span className="font-medium">
+          <span className="font-medium text-pen tabular-nums lining-nums">
             {item.currencySymbol}
             {(item.currentBid || item.startingBid).toFixed(0)}
           </span>
@@ -430,9 +431,7 @@ function ListingCard({
             )}
             {ended && (
               <div className="absolute -top-1 -right-1">
-                <div className="badge badge-error badge-xs gap-0.5">
-                  <span className="icon-[tabler--flag-filled] size-2"></span>
-                </div>
+                <StatusBadge status="ended" iconOnly />
               </div>
             )}
           </div>
@@ -445,7 +444,7 @@ function ListingCard({
               <span className="badge badge-secondary badge-sm">
                 {tListings("bids", { count: item.bidCount })}
               </span>
-              <span className="text-sm font-semibold">
+              <span className="text-sm font-semibold text-pen tabular-nums lining-nums">
                 {item.currencySymbol}
                 {(item.currentBid || item.startingBid).toFixed(0)}
               </span>
@@ -457,7 +456,7 @@ function ListingCard({
             <span className="text-base-content/60">
               {ended ? tStatus("ended") : tStatus("ends")}
             </span>
-            <span className={ended ? "text-error" : "text-base-content/80"}>
+            <span className={ended ? "text-closed" : "text-base-content/80"}>
               {formatShortDate(endDate)}
             </span>
           </div>

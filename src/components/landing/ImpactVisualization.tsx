@@ -374,7 +374,7 @@ export function ImpactVisualization() {
             <div className="text-xs text-base-content/60">
               {t("totalValue")}
             </div>
-            <div className="text-lg font-bold font-mono text-primary">
+            <div className="text-lg font-bold text-pen tabular-nums lining-nums">
               <Counter
                 value={124500}
                 duration={BUILD_DURATION}

@@ -12,6 +12,7 @@ import { useRouter } from "next/router";
 import { useLocale, useTranslations } from "next-intl";
 import { useFormatters } from "@/i18n";
 import { useConfirmDialog } from "@/hooks/ui";
+import { StatusBadge as Stamp } from "@/components/common/StatusBadge";
 import {
   getAuctionItemStats,
   getAuctionTiming,
@@ -95,15 +96,7 @@ function useNow(tickUntil: number | null): number | null {
 function StatusBadge({ phase }: { phase: AuctionPhase }) {
   const t = useTranslations("auction.overview.status");
   if (phase === "ended") {
-    return (
-      <span className="badge badge-error gap-1 font-semibold">
-        <span
-          className="icon-[tabler--flag-filled] size-3.5"
-          aria-hidden="true"
-        ></span>
-        {t("ended")}
-      </span>
-    );
+    return <Stamp status="ended" label={t("ended")} />;
   }
   if (phase === "open") {
     return (
@@ -116,16 +109,20 @@ function StatusBadge({ phase }: { phase: AuctionPhase }) {
       </span>
     );
   }
-  // Live is the auction's own state, not a bid outcome: brand indigo, not success.
-  return (
-    <span className="badge badge-primary badge-soft gap-1.5 font-semibold">
-      <span
-        className="size-1.5 rounded-full bg-current"
-        aria-hidden="true"
-      ></span>
-      {phase === "overtime" ? t("overtime") : t("live")}
-    </span>
-  );
+  // Live is the auction's own state, not a bid outcome: the Live stamp in
+  // pen, which the season never recolours.
+  if (phase === "overtime") {
+    return (
+      <span className="badge gap-1.5 border-transparent bg-pen-wash font-semibold text-pen">
+        <span
+          className="size-1.5 rounded-full bg-current"
+          aria-hidden="true"
+        ></span>
+        {t("overtime")}
+      </span>
+    );
+  }
+  return <Stamp status="active" label={t("live")} />;
 }
 
 /**

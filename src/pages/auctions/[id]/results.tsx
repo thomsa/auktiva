@@ -1,6 +1,11 @@
 import Link from "next/link";
 import * as auctionService from "@/lib/services/auction.service";
-import { PageLayout, BackLink, EmptyState } from "@/components/common";
+import {
+  PageLayout,
+  BackLink,
+  EmptyState,
+  StatusBadge,
+} from "@/components/common";
 import { StatsCard } from "@/components/ui/stats-card";
 import { getMessages, Locale } from "@/i18n";
 import { useTranslations } from "next-intl";
@@ -119,11 +124,11 @@ function ValueStatsCard({
           </div>
           <div className="min-w-0 flex-1">
             {totals.length <= 1 ? (
-              <div className="text-2xl font-bold font-mono break-words">
+              <div className="text-2xl font-bold text-pen tabular-nums lining-nums break-words">
                 {totals[0]?.formatted ?? "0"}
               </div>
             ) : (
-              <ul className="font-bold font-mono text-base leading-snug space-y-1 pt-0.5">
+              <ul className="font-bold text-pen tabular-nums lining-nums text-base leading-snug space-y-1 pt-0.5">
                 {totals.map((total) => (
                   <li
                     key={total.key}
@@ -244,7 +249,6 @@ export default function ResultsPage({
   const t = useTranslations("auction.results");
   const tCommon = useTranslations("common");
   const tAuction = useTranslations("auction");
-  const tStatus = useTranslations("status");
 
   const wonRows = results.filter((row) => row.status === "won");
   const leadingCount = results.length - wonRows.length;
@@ -289,15 +293,9 @@ export default function ResultsPage({
             </div>
             <div className="flex flex-wrap items-center gap-3 lg:justify-end lg:shrink-0">
               {auction.isEnded ? (
-                <div className="badge badge-error badge-lg font-bold shadow-sm gap-1">
-                  <span className="icon-[tabler--flag-filled] size-3"></span>
-                  {tStatus("ended")}
-                </div>
+                <StatusBadge status="ended" size="md" />
               ) : (
-                <div className="badge badge-success badge-lg font-bold shadow-sm gap-1 animate-pulse">
-                  <span className="w-2 h-2 rounded-full bg-white"></span>
-                  {tStatus("active")}
-                </div>
+                <StatusBadge status="active" size="md" />
               )}
               {isAdmin && (
                 <div
@@ -392,7 +390,7 @@ export default function ResultsPage({
                         >
                           {win.itemName}
                         </div>
-                        <div className="text-primary font-bold font-mono mt-1 break-words">
+                        <div className="text-pen font-bold tabular-nums lining-nums mt-1 break-words">
                           {formatRowAmount(win)}
                         </div>
                       </div>
@@ -407,7 +405,7 @@ export default function ResultsPage({
                         {userWinTotals.map((total) => (
                           <li
                             key={total.key}
-                            className="text-xl font-bold font-mono text-primary break-words"
+                            className="text-xl font-bold tabular-nums lining-nums text-pen break-words"
                           >
                             {total.formatted}
                             {userWinTotals.length > 1 && (
@@ -511,13 +509,7 @@ export default function ResultsPage({
                             <BidderCell row={row} compact={false} />
                           </td>
                           <td className="text-right pr-4 sm:pr-8 align-middle">
-                            <span
-                              className={`font-bold font-mono text-sm sm:text-lg whitespace-nowrap ${
-                                row.status === "leading"
-                                  ? "text-base-content/80"
-                                  : ""
-                              }`}
-                            >
+                            <span className="font-bold text-pen tabular-nums lining-nums text-sm sm:text-lg whitespace-nowrap">
                               {formatRowAmount(row)}
                             </span>
                           </td>

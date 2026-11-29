@@ -1,6 +1,6 @@
 import { useState, useCallback } from "react";
 import { useRouter } from "next/router";
-import { PageLayout } from "@/components/common";
+import { PageLayout, HeaderSheet, HeaderSheetIcon } from "@/components/common";
 import { BulkEditTable, BulkEditItem } from "@/components/item/BulkEditTable";
 import { SkeletonBulkEditTable } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
@@ -157,17 +157,15 @@ export default function AdminPage({
 
   return (
     <PageLayout user={user} maxWidth="full">
-      <div className="christmas-overview-header mb-8">
-        <div className="flex items-center gap-3 mb-2">
-          <div className="w-12 h-12 rounded-xl bg-warning/10 flex items-center justify-center text-warning">
-            <span className="icon-[tabler--shield-check] size-7"></span>
-          </div>
+      <HeaderSheet className="mb-8">
+        <div className="flex items-center gap-3">
+          <HeaderSheetIcon icon="icon-[tabler--shield-check]" />
           <div>
             <h1 className="text-2xl font-bold">{t("title")}</h1>
             <p className="text-base-content/60">{t("subtitle")}</p>
           </div>
         </div>
-      </div>
+      </HeaderSheet>
 
       {/* Auction Selector */}
       <div className="card bg-base-100/50 backdrop-blur-sm border border-base-content/5 shadow-xl mb-6">

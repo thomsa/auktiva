@@ -64,7 +64,7 @@ export function BidHistory({ bids, currencySymbol }: BidHistoryProps) {
                 </div>
               </div>
               <div className="text-right">
-                <div className="font-bold">
+                <div className="font-bold text-pen tabular-nums lining-nums">
                   {formatCurrency(bid.amount, currencySymbol)}
                 </div>
                 <div className="text-xs text-base-content/60">

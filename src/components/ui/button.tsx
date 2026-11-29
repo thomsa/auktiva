@@ -17,6 +17,20 @@ type ButtonSize = "xs" | "sm" | "md" | "lg" | "xl";
 
 type ButtonModifier = "wide" | "block" | "square" | "circle";
 
+/*
+ * Bid-sheet sizes that daisyUI's scale does not give: small buttons are 34px
+ * with a 13px label, large ones 52px with a 16px label, 24px padding and an
+ * 8px radius (circles stay round). They key off the class, so a size passed
+ * through `className` gets them too, and they set daisyUI's own variables,
+ * so a height utility on the element still wins. Colours, borders, the 40px
+ * default and the press nudge come from theme.css.
+ */
+const SIZE_CLASSES = [
+  "[&.btn-sm]:[--size:34px] [&.btn-sm]:[--fontsize:13px]",
+  "[&.btn-lg]:[--size:52px] [&.btn-lg]:[--fontsize:1rem] [&.btn-lg]:[--btn-p:1.5rem]",
+  "[&.btn-lg:not(.btn-circle)]:rounded-lg [&.btn-xl:not(.btn-circle)]:rounded-lg",
+].join(" ");
+
 interface ButtonProps extends Omit<
   ButtonHTMLAttributes<HTMLButtonElement>,
   "children"
@@ -67,6 +81,7 @@ const Button = forwardRef<HTMLButtonElement, ButtonProps>(
 
     const classes = [
       "btn",
+      SIZE_CLASSES,
       variantClass,
       styleClass,
       sizeClass,
@@ -81,11 +96,15 @@ const Button = forwardRef<HTMLButtonElement, ButtonProps>(
         ref={ref}
         className={classes}
         disabled={disabled || isLoading}
+        aria-busy={isLoading || undefined}
         {...props}
       >
         {isLoading ? (
           <>
-            <span className="loading loading-spinner"></span>
+            <span
+              aria-hidden="true"
+              className="loading loading-spinner loading-sm"
+            ></span>
             {loadingText || t("loading")}
           </>
         ) : (

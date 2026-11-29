@@ -1,0 +1,623 @@
+/*
+ * Auktiva bid-sheet theme.
+ *
+ * daisyUI's `light` and `dark` themes are customised in place, so the
+ * existing `data-theme` attribute, the `auktiva-theme` preference and the
+ * theme provider keep working. The extra bid-sheet tokens daisyUI has no
+ * slot for are plain custom properties, exposed as Tailwind utilities with
+ * `@theme inline` so a scoped redeclaration of `--pen` or
+ * `--color-base-content` re-themes every utility inside that element.
+ *
+ * The Two Inks Rule: amounts use `pen` (`text-pen`), actions use daisyUI
+ * `primary` (`btn-primary`). They share a value outside the season; the
+ * season recolours `primary` only.
+ *
+ * Reference: prototypes/bid-sheet/ and the root DESIGN.md.
+ */
+
+/* ---------- daisyUI themes ---------- */
+
+@plugin "daisyui/theme" {
+  name: "light";
+  default: true;
+  prefersdark: false;
+  color-scheme: light;
+
+  --color-base-100: #ffffff;
+  --color-base-200: #f2f5fa;
+  --color-base-300: #e6ecf5;
+  --color-base-content: #14213d;
+  --color-primary: #1f3fbf;
+  --color-primary-content: #ffffff;
+  --color-secondary: #14213d;
+  --color-secondary-content: #ffffff;
+  --color-accent: #19339e;
+  --color-accent-content: #ffffff;
+  --color-neutral: #14213d;
+  --color-neutral-content: #ffffff;
+  --color-info: #1f3fbf;
+  --color-info-content: #ffffff;
+  --color-success: #0b7a43;
+  --color-success-content: #ffffff;
+  --color-warning: #a85106;
+  --color-warning-content: #ffffff;
+  --color-error: #b3192e;
+  --color-error-content: #ffffff;
+
+  --radius-selector: 4px;
+  --radius-field: 6px;
+  --radius-box: 6px;
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+}
+
+@plugin "daisyui/theme" {
+  name: "dark";
+  default: false;
+  prefersdark: true;
+  color-scheme: dark;
+
+  --color-base-100: #162038;
+  --color-base-200: #0d1424;
+  --color-base-300: #0a101d;
+  --color-base-content: #e9eef9;
+  --color-primary: #9db0ff;
+  --color-primary-content: #0d1424;
+  --color-secondary: #e9eef9;
+  --color-secondary-content: #0d1424;
+  --color-accent: #b9c7ff;
+  --color-accent-content: #0d1424;
+  --color-neutral: #e9eef9;
+  --color-neutral-content: #0d1424;
+  --color-info: #9db0ff;
+  --color-info-content: #0d1424;
+  --color-success: #4fd398;
+  --color-success-content: #0d1424;
+  --color-warning: #f6b25d;
+  --color-warning-content: #0d1424;
+  --color-error: #ff7a86;
+  --color-error-content: #0d1424;
+
+  --radius-selector: 4px;
+  --radius-field: 6px;
+  --radius-box: 6px;
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+}
+
+/* ---------- Bid-sheet tokens daisyUI has no slot for ---------- */
+
+@layer base {
+  :root,
+  [data-theme="light"] {
+    --pen: #1f3fbf;
+    --pen-hover: #19339e;
+    --pen-wash: #e9eefc;
+    --marker: #d7263d;
+    --rule: #c9dcf0;
+    --hair: rgb(20 33 61 / 0.1);
+    --win-wash: #e4f4ea;
+    --outbid-wash: #fdf0dd;
+    --closed: #14213d;
+    --lift: 0 1px 0 rgb(20 33 61 / 0.05), 0 1px 2px rgb(20 33 61 / 0.06);
+    --lift-hover:
+      0 14px 28px -16px rgb(20 33 61 / 0.35), 0 2px 6px rgb(20 33 61 / 0.06);
+    --ease: cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  [data-theme="dark"] {
+    --pen: #9db0ff;
+    --pen-hover: #b9c7ff;
+    --pen-wash: #1e2b52;
+    --marker: #ff7487;
+    --rule: #2a3b60;
+    --hair: rgb(233 238 249 / 0.1);
+    --win-wash: #11372a;
+    --outbid-wash: #3a2a12;
+    --closed: #e9eef9;
+    --lift: 0 0 0 1px rgb(233 238 249 / 0.04);
+    --lift-hover:
+      0 18px 30px -18px rgb(0 0 0 / 0.8), 0 0 0 1px rgb(233 238 249 / 0.08);
+  }
+
+  /* Matches daisyUI's `prefersdark` before the theme script has run. */
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme]) {
+      --pen: #9db0ff;
+      --pen-hover: #b9c7ff;
+      --pen-wash: #1e2b52;
+      --marker: #ff7487;
+      --rule: #2a3b60;
+      --hair: rgb(233 238 249 / 0.1);
+      --win-wash: #11372a;
+      --outbid-wash: #3a2a12;
+      --closed: #e9eef9;
+      --lift: 0 0 0 1px rgb(233 238 249 / 0.04);
+      --lift-hover:
+        0 18px 30px -18px rgb(0 0 0 / 0.8), 0 0 0 1px rgb(233 238 249 / 0.08);
+    }
+  }
+}
+
+/* `inline` makes each utility read the variable at the element, which is
+   what lets a scoped redeclaration re-theme everything inside it. */
+@theme inline {
+  --color-pen: var(--pen);
+  --color-pen-hover: var(--pen-hover);
+  --color-pen-wash: var(--pen-wash);
+  --color-marker: var(--marker);
+  --color-rule: var(--rule);
+  --color-hair: var(--hair);
+  --color-ink-2: color-mix(
+    in oklab,
+    var(--color-base-content) 78%,
+    transparent
+  );
+  --color-ink-3: color-mix(
+    in oklab,
+    var(--color-base-content) 66%,
+    transparent
+  );
+  --color-ink-4: color-mix(
+    in oklab,
+    var(--color-base-content) 12%,
+    transparent
+  );
+  --color-win-wash: var(--win-wash);
+  --color-outbid-wash: var(--outbid-wash);
+  --color-closed: var(--closed);
+  --shadow-lift: var(--lift);
+  --shadow-lift-hover: var(--lift-hover);
+  --ease-paper: var(--ease);
+}
+
+/* Libre Franklin is loaded with next/font in src/pages/_app.tsx, which sets
+   --font-libre-franklin on :root so portals inherit it. */
+@theme {
+  --font-sans:
+    var(--font-libre-franklin, "Libre Franklin"), ui-sans-serif, system-ui,
+    -apple-system, "Segoe UI", sans-serif;
+}
+
+/* ---------- Globals: focus, selection, caret, motion ---------- */
+
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--pen);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background-color: var(--pen);
+    color: var(--color-base-100);
+  }
+
+  input,
+  textarea,
+  select,
+  [contenteditable] {
+    caret-color: var(--pen);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.001ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.001ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+/* ---------- Component tuning ----------
+ *
+ * daisyUI 5 emits its components into Tailwind's `utilities` layer, inside
+ * the sub-layers `daisyui.l1` (styles such as ghost and outline),
+ * `daisyui.l1.l2` (sizes and colour modifiers) and `daisyui.l1.l2.l3`
+ * (the base component). A rule in `@layer components` sits below
+ * `utilities` and cannot override them, so this block adds to daisyUI's
+ * own sub-layers instead. Each rule only lands in the slot daisyUI uses for
+ * the same selector, so size and style modifiers still win over the base
+ * tuning and Tailwind utilities on an element still win over all of it.
+ * No daisyUI component is copied.
+ */
+
+@layer utilities {
+  @layer daisyui {
+    @layer l1 {
+      /* Ghost: pen wash on hover, focus and press */
+      .btn-ghost:focus-visible,
+      .btn-ghost:active:not(.btn-active, :disabled, [disabled], .btn-disabled) {
+        --btn-bg: var(--pen-wash);
+        --btn-border: #0000;
+        --btn-fg: var(--pen);
+      }
+
+      @media (hover: hover) {
+        .btn-ghost:hover:not(
+            .btn-active,
+            :disabled,
+            [disabled],
+            .btn-disabled
+          ) {
+          --btn-bg: var(--pen-wash);
+          --btn-border: #0000;
+          --btn-fg: var(--pen);
+        }
+      }
+
+      /* Ghost danger (a ghost button with error text, such as Remove
+         member): a soft danger wash instead of the pen wash, so red text
+         never sits on blue. */
+      .btn-ghost.text-error:focus-visible,
+      .btn-ghost.text-error:active:not(
+          .btn-active,
+          :disabled,
+          [disabled],
+          .btn-disabled
+        ) {
+        --btn-bg: color-mix(in oklab, var(--color-error) 10%, transparent);
+        --btn-fg: var(--color-error);
+      }
+
+      @media (hover: hover) {
+        .btn-ghost.text-error:hover:not(
+            .btn-active,
+            :disabled,
+            [disabled],
+            .btn-disabled
+          ) {
+          --btn-bg: color-mix(in oklab, var(--color-error) 10%, transparent);
+          --btn-fg: var(--color-error);
+        }
+      }
+
+      .btn-link:focus-visible {
+        outline-color: var(--pen);
+      }
+
+      @layer l2 {
+        /* Alerts: soft washes in the status colour instead of solid fills */
+        .alert-info {
+          color: var(--color-info);
+          background-color: var(--pen-wash);
+          --alert-border-color: #0000;
+        }
+
+        .alert-success {
+          color: var(--color-success);
+          background-color: var(--win-wash);
+          --alert-border-color: #0000;
+        }
+
+        .alert-warning {
+          color: var(--color-warning);
+          background-color: var(--outbid-wash);
+          --alert-border-color: #0000;
+        }
+
+        .alert-error {
+          color: var(--color-error);
+          background-color: color-mix(
+            in oklab,
+            var(--color-error) 10%,
+            var(--color-base-100)
+          );
+          --alert-border-color: #0000;
+        }
+
+        @layer l3 {
+          /* Buttons. Default (no colour) is a sheet with a quiet ink border. */
+          .btn {
+            --btn-bg: var(--btn-color, var(--color-base-100));
+            --btn-border: var(
+              --btn-color,
+              color-mix(in oklab, var(--color-base-content) 12%, transparent)
+            );
+            outline-color: var(--pen);
+            transition-property:
+              color, background-color, border-color, box-shadow, translate;
+            transition-duration: 180ms, 180ms, 180ms, 180ms, 120ms;
+            transition-timing-function: var(--ease);
+          }
+
+          @media (hover: hover) {
+            /* A coloured button without a rule below (an outline danger
+               button) fills with its colour, as daisyUI does. */
+            .btn:hover {
+              --btn-bg: var(--btn-color, var(--color-base-200));
+              --btn-border: var(
+                --btn-color,
+                color-mix(in oklab, var(--color-base-content) 30%, transparent)
+              );
+            }
+
+            /* Filled buttons move toward the ink: darker in light, lighter
+               in dark, and they follow a seasonal primary. */
+            .btn:is(
+                .btn-primary,
+                .btn-accent,
+                .btn-info,
+                .btn-success,
+                .btn-warning
+              ):hover {
+              --btn-bg: color-mix(
+                in oklab,
+                var(--btn-color),
+                var(--color-base-content) 16%
+              );
+              --btn-border: var(--btn-bg);
+            }
+
+            .btn:is(.btn-secondary, .btn-neutral):hover {
+              --btn-bg: color-mix(
+                in oklab,
+                var(--btn-color),
+                var(--color-base-100) 16%
+              );
+              --btn-border: var(--btn-bg);
+            }
+          }
+
+          .btn:active:not(.btn-active) {
+            translate: 0 1px;
+            --btn-border: var(
+              --btn-color,
+              color-mix(in oklab, var(--color-base-content) 30%, transparent)
+            );
+          }
+
+          /* Danger: sheet fill, danger text and a 40% danger border. Styled
+             variants (outline, soft, ghost, link, dash) keep daisyUI's look. */
+          .btn-error:not(
+            .btn-outline,
+            .btn-soft,
+            .btn-dash,
+            .btn-ghost,
+            .btn-link
+          ) {
+            --btn-bg: var(--color-base-100);
+            --btn-fg: var(--color-error);
+            --btn-border: color-mix(
+              in oklab,
+              var(--color-error) 40%,
+              transparent
+            );
+          }
+
+          @media (hover: hover) {
+            .btn-error:not(
+                .btn-outline,
+                .btn-soft,
+                .btn-dash,
+                .btn-ghost,
+                .btn-link
+              ):hover {
+              --btn-bg: color-mix(
+                in oklab,
+                var(--color-error) 8%,
+                var(--color-base-100)
+              );
+              --btn-border: var(--color-error);
+            }
+          }
+
+          /* Pressed danger keeps its wash fill. daisyUI's own
+             `.btn:active:not(.btn-active)` would fill it with the danger
+             colour under the danger text. */
+          .btn-error:not(
+              .btn-outline,
+              .btn-soft,
+              .btn-dash,
+              .btn-ghost,
+              .btn-link
+            ):active:not(.btn-active) {
+            --btn-bg: color-mix(
+              in oklab,
+              var(--color-error) 14%,
+              var(--color-base-100)
+            );
+            --btn-fg: var(--color-error);
+            --btn-border: var(--color-error);
+          }
+
+          /* A default-size button joined to a default-size field (a
+             currency prefix, a search button) takes the field's 44px
+             height, so the join reads as one control. */
+          .join:has(
+              > :is(.input, .select):not(
+                  .input-xs,
+                  .input-sm,
+                  .input-md,
+                  .input-lg,
+                  .input-xl,
+                  .select-xs,
+                  .select-sm,
+                  .select-md,
+                  .select-lg,
+                  .select-xl
+                )
+            )
+            > .btn.join-item:not(.btn-xs, .btn-sm, .btn-md, .btn-lg, .btn-xl) {
+            --size: 44px;
+          }
+
+          /* Fields: 44px, a 55% ink border, pen border and ring on focus.
+             The border is ink composited over the field's own sheet fill;
+             55% is the lowest whole step that meets 3:1 against the sheet,
+             the desk and the deep desk in both themes, the season's green
+             desk tints included (light 3.71, 3.39 and 3.12; season light
+             3.33 and 3.01 on its desks). */
+          .input,
+          .select {
+            --size: 44px;
+          }
+
+          .input,
+          .select,
+          .textarea {
+            --input-color: color-mix(
+              in oklab,
+              var(--color-base-content) 55%,
+              transparent
+            );
+            transition-property: border-color, box-shadow;
+            transition-duration: 150ms;
+            transition-timing-function: var(--ease);
+          }
+
+          @media (hover: hover) {
+            :is(.input, .select, .textarea):hover {
+              --input-color: color-mix(
+                in oklab,
+                var(--color-base-content) 66%,
+                transparent
+              );
+            }
+          }
+
+          :is(.input, .select, .textarea):is(:focus, :focus-within) {
+            --input-color: var(--pen);
+            /* Transparent, not none, so forced-colours mode still shows it */
+            outline: 2px solid #0000;
+            outline-offset: 0;
+            box-shadow: 0 0 0 3px
+              color-mix(in oklab, var(--input-color) 18%, transparent);
+          }
+
+          /* Invalid: `aria-invalid="true"` looks the same as daisyUI's
+             `input-error`: a danger border at rest, on hover and on focus,
+             with a danger focus ring. */
+          :is(.input, .select, .textarea):is(
+            [aria-invalid="true"],
+            .input-error,
+            .select-error,
+            .textarea-error
+          ) {
+            --input-color: var(--color-error);
+          }
+
+          /* Field labels at the ink-3 step (66%), not daisyUI's 60%, so
+             they meet 4.5:1 on the sheet and the desk in both themes. */
+          .label {
+            color: color-mix(in oklab, currentcolor 66%, transparent);
+          }
+
+          .fieldset-label {
+            color: color-mix(
+              in oklab,
+              var(--color-base-content) 66%,
+              transparent
+            );
+          }
+
+          /* Alerts */
+          .alert {
+            gap: 10px;
+            padding-inline: 14px;
+            font-weight: 600;
+          }
+
+          /* Menus: pen wash on hover and keyboard focus */
+          .menu
+            :where(
+              li:not(.menu-title, .disabled)
+                > :not(ul, details, .menu-title):not(
+                  .menu-active,
+                  :active,
+                  .btn
+                ):hover,
+              li:not(.menu-title, .disabled)
+                > details
+                > summary:not(.menu-title):not(
+                  .menu-active,
+                  :active,
+                  .btn
+                ):hover
+            ) {
+            background-color: var(--pen-wash);
+            color: var(--pen);
+          }
+
+          .menu
+            :where(
+              li:not(.menu-title, .disabled) > :not(ul, details, .menu-title),
+              li:not(.menu-title, .disabled)
+                > details
+                > summary:not(.menu-title)
+            ):not(.menu-active, :active, .btn):is(.menu-focus, :focus-visible) {
+            background-color: var(--pen-wash);
+            color: var(--pen);
+            outline: 2px solid var(--pen);
+            outline-offset: -2px;
+          }
+        }
+      }
+    }
+  }
+}
+
+/* ---------- Legacy muted text, focus and field errors ----------
+ *
+ * Plain `@layer utilities` rules sit after Tailwind's generated utilities
+ * and above daisyUI's nested sub-layers, so they win at equal specificity
+ * while hover:, group-hover: and focus-visible: variants (higher
+ * specificity) still win over them.
+ */
+
+@layer utilities {
+  /* Pages not yet redesigned mute text with base-content at 50% or 60%.
+     With the bid-sheet ink those steps fall below 4.5:1 (light 60% is 4.32
+     on the sheet), so both read as ink-3 (66%): 5.23 on the sheet, 5.04 on
+     the desk and 4.86 on the deep desk in light (season desks 5.00 and
+     4.79), 6.79 or more in dark. 40% and below stay as they are; they are
+     used for decorative icons and placeholders. */
+  .text-base-content\/50,
+  .text-base-content\/60 {
+    color: color-mix(in oklab, var(--color-base-content) 66%, transparent);
+  }
+
+  /* Every keyboard focus ring is the pen, in and out of season, including
+     daisyUI links, ghost buttons and controls that outline in
+     currentColor. Fields keep their own border and ring instead. */
+  :focus-visible:not(.input, .select, .textarea, .input *, .select *) {
+    outline-color: var(--pen);
+  }
+}
+
+/* A field's error text leads with the alert-circle icon (tabler), so the
+   danger colour is never the only signal. It covers daisyUI label hints and
+   the error paragraphs under fields (role="alert", or the compact text-xs
+   ones in the CSV import table); danger headings, destructive buttons and
+   the toast icon are not matched. */
+@layer components {
+  :is(.label-text-alt, .label > span, .fieldset-label).text-error::before,
+  p.text-error:is([role="alert"], .text-xs)::before {
+    content: "";
+    display: inline-block;
+    width: 1.15em;
+    height: 1.15em;
+    margin-inline-end: 0.3em;
+    vertical-align: -0.22em;
+    background-color: currentColor;
+    -webkit-mask: var(--field-error-icon) center / contain no-repeat;
+    mask: var(--field-error-icon) center / contain no-repeat;
+  }
+
+  :root {
+    --field-error-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='%23000' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M3 12a9 9 0 1 0 18 0a9 9 0 0 0-18 0m9-4v4m0 4h.01'/%3E%3C/svg%3E");
+  }
+}

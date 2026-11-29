@@ -6,6 +6,7 @@ import { useFormatters } from "@/i18n";
 import { RichTextRenderer } from "@/components/ui/rich-text-editor";
 import { QuitAuctionModal } from "@/components/auction/QuitAuctionModal";
 import { useAuctionShareLink } from "./useAuctionShareLink";
+import { StatusBadge } from "@/components/common/StatusBadge";
 
 interface AuctionSidebarProps {
   auction: {
@@ -136,12 +137,7 @@ export function AuctionSidebar({
             <span className="badge badge-primary badge-sm font-semibold shadow-sm shadow-primary/20">
               {roleLabel}
             </span>
-            {ended && (
-              <span className="badge badge-error badge-sm gap-1">
-                <span className="icon-[tabler--flag-filled] size-3"></span>
-                {t("card.ended")}
-              </span>
-            )}
+            {ended && <StatusBadge status="ended" label={t("card.ended")} />}
           </div>
 
           {auction.description && (
@@ -189,10 +185,10 @@ export function AuctionSidebar({
                 <span
                   className={`font-medium ${
                     ended
-                      ? "text-error"
+                      ? "text-closed"
                       : deadlinePassed
                         ? "text-base-content/50"
-                        : "text-primary"
+                        : "text-marker"
                   }`}
                 >
                   {formatShortDate(
