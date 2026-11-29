@@ -182,11 +182,20 @@ See [Upgrading](/developers/upgrading) for how to apply them and what to check.
 
 An item is announced (e-mail, in-app notification and realtime `item:created`) when it is first published, and `announcedAt` is set at that moment. Publishing it again later sends nothing.
 
+### Auction Channel Key Field
+
+| Field        | Type             | Meaning                                                                                                                                                                   |
+| ------------ | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `channelKey` | `String`, unique | The random last part of the auction's realtime channel names and its items'. 32 URL-safe characters. The Prisma client fills it for new auctions (`@default(nanoid(32))`) |
+
+The app replaces the key when a member is removed, leaves or deletes their account, so sockets still subscribed to the old channel names receive nothing more. See [Revoking access](/developers/realtime#revoking-access). Do not copy keys between auctions; any random 32-character value from `A-Z`, `a-z`, `0-9`, `_` and `-` is valid.
+
 ### Migrations after v1.24.0
 
 - `20261129120000_add_item_announced_at` adds the nullable `auction_items.announcedAt` column and sets it to `createdAt` for every existing item. Older releases announced items when they were created, drafts included, so items from before the upgrade are not announced again when they are published. The migration only fills empty values, so it is safe to run again.
+- `20261129180000_add_auction_channel_key` adds the required, unique `auctions.channelKey` column. SQLite cannot add a required column with a computed value in place, so the migration rebuilds the `auctions` table with foreign keys switched off (the way Prisma rebuilds SQLite tables) and gives every existing auction its own random 128-bit key, `lower(hex(randomblob(16)))`, evaluated per row. Rows that reference auctions (members, items, bids, invites) are kept. Prisma records it once; it is not meant to be run twice.
 
-Apply it as usual: `npx prisma migrate deploy` for SQLite, or `npm run db:migrate:turso` for Turso.
+Apply them as usual: `npx prisma migrate deploy` for SQLite, or `npm run db:migrate:turso` for Turso.
 
 ## Backups
 

@@ -17,9 +17,11 @@ This release adds the migration `20261129120000_add_item_announced_at`. It adds 
 
 New items are now announced (email, in-app notification and realtime `item:created`) only when they are first published, never as drafts, and only once, even if the item is unpublished and published again. Drafts that existed before the upgrade are not announced when published, because older releases already announced them at creation.
 
+It also adds the migration `20261129180000_add_auction_channel_key`. It adds a unique `auctions.channelKey` column and rebuilds the `auctions` table to give every existing auction its own random key; rows that reference auctions are kept. Back up the database first, as for any table rebuild, and apply it with the same command. Realtime channel names change with this release (`private-auction-{auctionId}-{channelKey}`, `private-item-{itemId}-{channelKey}`), so tabs opened before the deploy fall back to polling until they are reloaded. When a member is removed, leaves or deletes their account, the app now replaces the auction's key, so sockets still subscribed to the old channels receive nothing more. See [Revoking access](/developers/realtime#revoking-access).
+
 On Vercel, realtime publishes now run through `waitUntil` from `@vercel/functions` and finish after the response is sent. Self-hosted Node, Docker and PM2 installs need no change.
 
-Self-hosted realtime servers need user authentication enabled so that removed members stop receiving events: `SOCKUDO_DEFAULT_APP_ENABLE_USER_AUTHENTICATION=true` for Sockudo, or `SOKETI_DEFAULT_APP_USER_AUTHENTICATION=true` for Soketi. Recreate the realtime container after changing it. See [Revoking access](/developers/realtime#revoking-access).
+Self-hosted realtime servers need user authentication enabled so that a removed member's open page learns at once that it lost access: `SOCKUDO_DEFAULT_APP_ENABLE_USER_AUTHENTICATION=true` for Sockudo, or `SOKETI_DEFAULT_APP_USER_AUTHENTICATION=true` for Soketi. Recreate the realtime container after changing it. See [Revoking access](/developers/realtime#revoking-access).
 
 ## Upgrading to v1.23.0
 

@@ -36,7 +36,7 @@ openssl rand -hex 32
 
 In `.env`, set `REALTIME_HOSTNAME=push.example.org` and `ACME_EMAIL`. Set `REALTIME_APP_KEY` and `REALTIME_APP_SECRET` to the generated values respectively, and choose a `REALTIME_APP_ID`. Set `REALTIME_ALLOWED_ORIGINS` to the comma-separated list of Auktiva browser origins, for example `https://auctions.example.org`. Include the scheme and any non-default port, with no trailing slash. Keep the file readable only by the deployment user.
 
-Auktiva signs every browser connection in with Pusher user authentication, so it can close a user's connections when they lose access to an auction. Sockudo and Soketi refuse sign-ins unless user authentication is enabled for the app. For Sockudo, set `SOCKUDO_DEFAULT_APP_ENABLE_USER_AUTHENTICATION=true` in the service environment. For Soketi, set `SOKETI_DEFAULT_APP_USER_AUTHENTICATION=true`. Without it, live updates still work, but removed members keep their open connections until they reload. See [Revoking access](#revoking-access).
+Auktiva signs every browser connection in with Pusher user authentication, so it can close a user's connections when they lose access to an auction. Sockudo and Soketi refuse sign-ins unless user authentication is enabled for the app. For Sockudo, set `SOCKUDO_DEFAULT_APP_ENABLE_USER_AUTHENTICATION=true` in the service environment. For Soketi, set `SOKETI_DEFAULT_APP_USER_AUTHENTICATION=true`. Without it, live updates still work and a removed member stops receiving the auction's events, but their open page does not learn at once that it lost access. See [Revoking access](#revoking-access).
 
 Start the bundle and inspect both services:
 
@@ -129,16 +129,16 @@ Polling intervals:
 
 ## Event Types
 
-All events are sent on private channels that require authentication.
+All events are sent on private channels that require authentication. Auction and item channel names end in the auction's current channel key, which changes when a member loses access (see [Revoking access](#revoking-access)). With Auktiva's 25-character ids the longest name is about 75 characters, within the 200-character limit of Pusher and of Sockudo's default configuration.
 
 ### Item Events
 
-| Event                | Channel                 | Description                                                       |
-| -------------------- | ----------------------- | ----------------------------------------------------------------- |
-| `bid:new`            | `private-item-{itemId}` | New bid placed                                                    |
-| `item:updated`       | `private-item-{itemId}` | Item changed, for example reopened (`changes: { endDate: null }`) |
-| `discussion:new`     | `private-item-{itemId}` | New comment posted                                                |
-| `discussion:deleted` | `private-item-{itemId}` | Comment deleted                                                   |
+| Event                | Channel                              | Description                                                       |
+| -------------------- | ------------------------------------ | ----------------------------------------------------------------- |
+| `bid:new`            | `private-item-{itemId}-{channelKey}` | New bid placed                                                    |
+| `item:updated`       | `private-item-{itemId}-{channelKey}` | Item changed, for example reopened (`changes: { endDate: null }`) |
+| `discussion:new`     | `private-item-{itemId}-{channelKey}` | New comment posted                                                |
+| `discussion:deleted` | `private-item-{itemId}-{channelKey}` | Comment deleted                                                   |
 
 <Callout type="info">
   `item:updated` is published when bidding reopens on an item and when a member
@@ -150,11 +150,12 @@ All events are sent on private channels that require authentication.
 
 ### User Events
 
-| Event                | Channel                 | Description          |
-| -------------------- | ----------------------- | -------------------- |
-| `bid:outbid`         | `private-user-{userId}` | User was outbid      |
-| `notification:new`   | `private-user-{userId}` | New notification     |
-| `notification:count` | `private-user-{userId}` | Unread count updated |
+| Event                | Channel                 | Description                                                                                                       |
+| -------------------- | ----------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `bid:outbid`         | `private-user-{userId}` | User was outbid                                                                                                   |
+| `notification:new`   | `private-user-{userId}` | New notification                                                                                                  |
+| `notification:count` | `private-user-{userId}` | Unread count updated                                                                                              |
+| `channels:rotated`   | `private-user-{userId}` | The channel key of the auction in `{ auctionId }` changed. The event carries no key; the page fetches the new one |
 
 ### Auction Events
 
@@ -162,9 +163,9 @@ New items are announced (e-mail, in-app notification and realtime `item:created`
 
 On Vercel, realtime publishes run through `waitUntil` from `@vercel/functions` and finish after the response is sent. Self-hosted Node, Docker and PM2 installs need no change.
 
-| Event          | Channel                       | Description                              |
-| -------------- | ----------------------------- | ---------------------------------------- |
-| `item:created` | `private-auction-{auctionId}` | An item was published for the first time |
+| Event          | Channel                                    | Description                              |
+| -------------- | ------------------------------------------ | ---------------------------------------- |
+| `item:created` | `private-auction-{auctionId}-{channelKey}` | An item was published for the first time |
 
 ## Security
 
@@ -172,11 +173,11 @@ On Vercel, realtime publishes run through `waitUntil` from `@vercel/functions` a
 
 **All channels in Auktiva are private** and require authentication. This ensures that only authorized users can receive realtime updates.
 
-| Channel                       | Who Can Subscribe                                                                                            |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `private-user-{userId}`       | Only the user with matching ID                                                                               |
-| `private-auction-{auctionId}` | Only members of the auction                                                                                  |
-| `private-item-{itemId}`       | Members of the item's auction who can see the item: any member for a published item, the creator for a draft |
+| Channel                                    | Who Can Subscribe                                                                                            |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
+| `private-user-{userId}`                    | Only the user with matching ID                                                                               |
+| `private-auction-{auctionId}-{channelKey}` | Only members of the auction                                                                                  |
+| `private-item-{itemId}-{channelKey}`       | Members of the item's auction who can see the item: any member for a published item, the creator for a draft |
 
 ### Authentication Flow
 
@@ -191,7 +192,7 @@ The browser opens a connection only when a page subscribes to a private channel,
 3. Server validates:
    - User is logged in (NextAuth session, `401` otherwise)
    - `socket_id` and `channel_name` are strings in Pusher's format (`400` otherwise)
-   - The channel is one of Auktiva's private channel kinds and the user may subscribe to it (`403` otherwise)
+   - The channel is one of Auktiva's private channel kinds, an auction or item channel carries the auction's current channel key, and the user may subscribe to it (`403` otherwise)
 4. Server signs the auth response with `SOKETI_APP_SECRET` or `PUSHER_SECRET` (HMAC-SHA256)
 5. Client presents signed auth to Sockudo, Soketi or Pusher
 6. The realtime server verifies the signature and allows the subscription
@@ -200,37 +201,54 @@ Refused channel names are logged through the structured logger, with control cha
 
 ### Authorization Rules
 
-| Channel Pattern               | Who Can Subscribe                                                                                            |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `private-user-{userId}`       | Only the user with matching ID                                                                               |
-| `private-auction-{auctionId}` | Only members of the auction                                                                                  |
-| `private-item-{itemId}`       | Members of the item's auction who can see the item: any member for a published item, the creator for a draft |
+| Channel Pattern                            | Who Can Subscribe                                                                                            |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
+| `private-user-{userId}`                    | Only the user with matching ID                                                                               |
+| `private-auction-{auctionId}-{channelKey}` | Only members of the auction                                                                                  |
+| `private-item-{itemId}-{channelKey}`       | Members of the item's auction who can see the item: any member for a published item, the creator for a draft |
 
 The item rule matches the item page, the item lists and the item API. Owners and admins get no exception for drafts there, so they get none on the channel.
 
+For auction and item channels, the key in the name must also be the auction's current `channelKey`, compared in constant time; a name with an older key is refused with `403`. The key has a fixed length of 32 characters, so the id is everything between the prefix and the dash 33 characters from the end, even when an id contains dashes.
+
+Pages get the key from their server-side props (the item page loads it with the membership check) or from `GET /api/auctions/{auctionId}/realtime-channels`, which requires a session and membership and answers `403` otherwise. The key grants nothing on its own: every subscription is still checked against membership and item visibility.
+
 ### Revoking access
 
-Channel authorization only runs when a socket subscribes. When a user loses access, Auktiva closes their open connections with the provider's `terminate_connections` API:
+Channel authorization only runs when a socket subscribes, and the realtime server keeps a subscription until the socket closes. When a user loses access, Auktiva therefore does two things:
 
-| Action                             | Whose connections close |
-| ---------------------------------- | ----------------------- |
-| An owner or admin removes a member | The removed member      |
-| A member leaves the auction        | That member             |
-| A user deletes their account       | That user               |
+| Action                             | Whose connections close | Auctions whose channel key rotates     |
+| ---------------------------------- | ----------------------- | -------------------------------------- |
+| An owner or admin removes a member | The removed member      | That auction                           |
+| A member leaves the auction        | That member             | That auction                           |
+| A user deletes their account       | That user               | Every auction they were still a member |
 
-The call runs after the database change commits, within the 5-second publish timeout. A failure is logged and never fails the membership change. Deleting an auction closes no connections, because nothing is published to its channels afterwards.
+**Channel key rotation.** Every auction has a random `channelKey` (32 URL-safe characters), and its auction and item channels end in it: `private-auction-{auctionId}-{channelKey}` and `private-item-{itemId}-{channelKey}`. The transaction that deletes the membership (or the account) also writes a new key. From the commit on, every publish goes to the new names and `/api/pusher/auth` refuses the old ones, so a socket still subscribed to an old name receives nothing more. This covers every socket, including a modified client that subscribed without signing in, which termination cannot reach.
 
-Termination closes every connection the user holds, including their own channel and other auctions. The server closes them with code 4009, and pusher-js does not reconnect after codes 4000 to 4099, so the client reconnects with the bounded backoff described under [Option 3](#option-3-disabled-polling-fallback). Every channel is then authorized again. The lost auction's channels are refused with `403` and those parts of the page fall back to polling, while the user's other channels stay live. pusher-js does not retry a refused subscription on its own, only on the next reconnect.
+**Connection termination.** After the commit, Auktiva closes the user's open connections with the provider's `terminate_connections` API, within the 5-second publish timeout. This is what makes the user's own open page notice at once: it reconnects, its old channels are refused, and the page shows that the user no longer has access (see below). A failure is logged and never fails the membership change.
+
+**Moving the remaining members.** After termination, each remaining member gets `channels:rotated` with `{ auctionId }` on their own `private-user-{userId}` channel, in the background, at most 100 user channels per request (the limit of Pusher and Sockudo's default `max_channels_at_once`). The event carries no key. An open item page then calls `GET /api/auctions/{auctionId}/realtime-channels`, which returns `{ "channelKey": "..." }` to members only, subscribes under the new key, unsubscribes the old channels and refetches its data and discussions once. A page that missed the event (for example while offline) finds out on its next reconnect, when its old channel is refused with `403`, and fetches the key the same way.
+
+What is not covered:
+
+- **In-flight publishes.** A bid or comment whose request read the key just before the rotation committed can still publish one event to the old names right after it. Nothing published later uses the old key.
+- **Between rotation and resubscribing.** Remaining members miss events published while their page fetches the new key; the one refetch after resubscribing catches up.
+- **Unpublishing an item** rotates nothing. Members who subscribed to the item's channel while it was published, other than its creator, keep receiving its events until the next rotation of the auction's key or until their page reconnects (the draft's channel is then refused).
+- **Deleting an auction** rotates nothing and closes no connections, because nothing is published to its channels afterwards.
+
+Termination closes every connection the user holds, including their own channel and other auctions. The server closes them with code 4009, and pusher-js does not reconnect after codes 4000 to 4099, so the client reconnects with the bounded backoff described under [Option 3](#option-3-disabled-polling-fallback). Every channel is then authorized again. The lost auction's channels are refused with `403`, while the user's other channels stay live. pusher-js does not retry a refused subscription on its own, only on the next reconnect.
+
+When the item page, the auction page or the key endpoint answers `403`, the page stops polling and replaces its content with a message that the user no longer has access to the auction, with a link to their auctions. The message is announced to screen readers and takes focus.
 
 Termination needs user authentication on the realtime server:
 
-| Server                  | Revocation | Setting                                               | Close code | Connections that never sign in                                           |
-| ----------------------- | ---------- | ----------------------------------------------------- | ---------- | ------------------------------------------------------------------------ |
-| Pusher Channels         | Works      | None                                                  | Not stated | Not stated                                                               |
-| Sockudo (bundled build) | Works      | `SOCKUDO_DEFAULT_APP_ENABLE_USER_AUTHENTICATION=true` | 4009       | Closed after 3600 seconds, unless they subscribed to a private channel   |
-| Soketi 1.6.1            | Works      | `SOKETI_DEFAULT_APP_USER_AUTHENTICATION=true`         | 4009       | Closed after 30 seconds. Subscribing to a private channel does not count |
+| Server                  | Termination | Setting                                               | Close code | Connections that never sign in                                           |
+| ----------------------- | ----------- | ----------------------------------------------------- | ---------- | ------------------------------------------------------------------------ |
+| Pusher Channels         | Works       | None                                                  | Not stated | Not stated                                                               |
+| Sockudo (bundled build) | Works       | `SOCKUDO_DEFAULT_APP_ENABLE_USER_AUTHENTICATION=true` | 4009       | Closed after 3600 seconds, unless they subscribed to a private channel   |
+| Soketi 1.6.1            | Works       | `SOKETI_DEFAULT_APP_USER_AUTHENTICATION=true`         | 4009       | Closed after 30 seconds. Subscribing to a private channel does not count |
 
-The bundle in `deploy/realtime`, the root `docker-compose.yml`, the setup wizard and the `soketi:*` scripts set the setting. Without it, Sockudo and Soketi refuse or ignore the sign-in, the terminate request finds no connections, and removed members keep receiving events until they reload. Auktiva opens a connection only for a private channel and signs in first, so its own connections are not closed for failing to sign in. Pusher's documentation does not state the close code. The client reconnects after any close that pusher-js does not retry itself.
+The bundle in `deploy/realtime`, the root `docker-compose.yml`, the setup wizard and the `soketi:*` scripts set the setting. Without it, Sockudo and Soketi refuse or ignore the sign-in and the terminate request finds no connections. Rotation still stops the lost auction's events, but the removed member's open page only learns that it lost access when it reconnects or is reloaded. Auktiva opens a connection only for a private channel and signs in first, so its own connections are not closed for failing to sign in. Pusher's documentation does not state the close code. The client reconnects after any close that pusher-js does not retry itself.
 
 Soketi 1.6.1 answers a request with a wrong app secret with HTTP 200 and the body `{"error": "...", "code": 401}`, because it writes its CORS headers before it checks the signature. Auktiva reads the body and logs such a response as a failure with status 401, for publishes and for terminate requests alike. If live updates stop after a secret change, look for these errors in the app's logs.
 
@@ -272,7 +290,7 @@ Users **cannot**:
 
 - Subscribe to other users' private channels
 - Access auction or item channels without membership, or the channel of a draft they did not create
-- Keep receiving an auction's events on an open page after they are removed or leave, when the realtime server supports user authentication
+- Keep receiving an auction's events after they are removed, leave or delete their account, even on a socket that never signed in
 - Forge authentication (requires server-side secret)
 
 ## Troubleshooting
@@ -309,12 +327,12 @@ Private channels require authentication. Check:
 
 1. User is logged in (`401`)
 2. `/api/pusher/auth` endpoint is accessible
-3. User has permission to access the channel, for example an auction member who can see the item (`403`)
+3. User has permission to access the channel, for example an auction member who can see the item, and the name carries the auction's current channel key (`403`)
 4. The client is under the rate limit (`429`)
 
 ### Removed members still receive events
 
-Check that the realtime server accepts user authentication. With `REALTIME_DEBUG` enabled in the browser, a `pusher:error` after the request to `/api/pusher/user-auth` means the server refused the sign-in. Enable user authentication for the app as described under [Option 1](#option-1-self-hosted-realtime-server). Then remove a test member and check the realtime server's logs for the `terminate_connections` request.
+Events stop for a removed member's channels once the rotated channel key commits, whatever the server's settings, so first check that `auctions.channelKey` changed. If their open page does not show the lost-access message at once, check that the realtime server accepts user authentication. With `REALTIME_DEBUG` enabled in the browser, a `pusher:error` after the request to `/api/pusher/user-auth` means the server refused the sign-in. Enable user authentication for the app as described under [Option 1](#option-1-self-hosted-realtime-server). Then remove a test member and check the realtime server's logs for the `terminate_connections` request.
 
 ## Local Development
 
