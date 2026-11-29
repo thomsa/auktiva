@@ -17,6 +17,7 @@ import {
   seedV122Data,
   seededWonAt,
   v122Migrations,
+  v123Migrations,
   type MigrateRun,
 } from "@/lib/testing/v1-22-upgrade-fixture";
 import {
@@ -92,8 +93,8 @@ before(async () => {
     splitSqlStatements(readUpgradeSql("precheck.sql")),
     { readOnly: true },
   );
-  firstRun = await migrateLikeTurso(migrator);
-  secondRun = await migrateLikeTurso(migrator);
+  firstRun = await migrateLikeTurso(migrator, v123Migrations());
+  secondRun = await migrateLikeTurso(migrator, v123Migrations());
   migratedRows = await prisma.auctionItem.findMany({
     select: {
       id: true,

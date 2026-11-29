@@ -5,7 +5,10 @@ import http from "node:http";
 import type net from "node:net";
 import os from "node:os";
 import path from "node:path";
-import { applyMigrations } from "@/lib/testing/apply-migrations";
+import {
+  applyMigrations,
+  listMigrations,
+} from "@/lib/testing/apply-migrations";
 import type { NextApiRequest, NextApiResponse } from "next";
 
 /**
@@ -20,10 +23,14 @@ import type { NextApiRequest, NextApiResponse } from "next";
  * outbids him. Viewers are the item owner, Carol (a member who never bids),
  * Bob (outbid) and Alice (highest bidder).
  *
- * Legacy ITEM_CHOICE auctions cannot be read through Prisma at all (the enum
- * no longer lists the value), so they are covered here by a fail-closed
- * check, and the shared rule's ITEM_CHOICE branch by the unit tests of
- * `isBidderIdentityHidden` and `buildBidNewEvent`.
+ * Legacy auctions holding the init migration's ITEM_CHOICE default cannot be
+ * read through Prisma (the enum no longer lists the value). The migration
+ * 20261129120000_migrate_item_choice_bidder_visibility turns them into
+ * ANONYMOUS auctions. Here a legacy auction is stored as ITEM_CHOICE with raw
+ * SQL, shown to break Prisma reads, migrated, and then read through every
+ * route and reader with bidders hidden from members. The shared rule still
+ * hides ITEM_CHOICE in case a row escapes the migration: see the last test
+ * and the unit tests of `isBidderIdentityHidden` and `buildBidNewEvent`.
  */
 
 const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "auktiva-visibility-"));
@@ -104,26 +111,42 @@ const SCENARIOS: Scenario[] = [
 ];
 
 /**
- * A legacy auction still holding the init migration's `ITEM_CHOICE` default,
- * which the `BidderVisibility` Prisma enum no longer lists. Its bids are
- * placed by a user of their own: Prisma refuses to load the row, and that
- * would also break the dashboard of anyone who bid on it.
+ * A legacy auction stored with the init migration's `ITEM_CHOICE` default,
+ * which the `BidderVisibility` Prisma enum no longer lists. Its bidders are
+ * users of their own, so their dashboards cover the auction too. Dora bids
+ * before the migration, Erin outbids her through the bid route after it.
  */
 const LEGACY = {
   auctionId: "vis_a_item_choice",
   itemId: "vis_i_item_choice",
   bidder: { id: "vis_dora", name: "Dora Legacybidder" },
+  rival: { id: "vis_erin", name: "Erin Legacyrival" },
 } as const;
+const ITEM_CHOICE_MIGRATION =
+  "20261129120000_migrate_item_choice_bidder_visibility";
+
+/** Prisma's error for a stored value the enum does not list. */
+function isInvalidEnumValue(error: unknown): boolean {
+  return (
+    (error as { code?: string }).code === "P2023" &&
+    String((error as Error).message).includes(
+      "Value 'ITEM_CHOICE' not found in enum 'BidderVisibility'",
+    )
+  );
+}
 
 type Route = (req: NextApiRequest, res: NextApiResponse) => Promise<void>;
 type Services = {
   prisma: typeof import("@/lib/prisma").prisma;
   encode: typeof import("next-auth/jwt").encode;
+  auctionService: typeof import("@/lib/services/auction.service");
   itemService: typeof import("@/lib/services/item.service");
   bidService: typeof import("@/lib/services/bid.service");
   bidsRoute: Route;
   itemRoute: Route;
   itemsRoute: Route;
+  dashboardRoute: Route;
+  userBidsRoute: Route;
 };
 let services: Services;
 
@@ -196,6 +219,7 @@ before(async () => {
   services = {
     prisma,
     encode,
+    auctionService: await import("@/lib/services/auction.service"),
     itemService: await import("@/lib/services/item.service"),
     bidService: await import("@/lib/services/bid.service"),
     bidsRoute: (await import("@/pages/api/auctions/[id]/items/[itemId]/bids"))
@@ -203,13 +227,25 @@ before(async () => {
     itemRoute: (await import("@/pages/api/auctions/[id]/items/[itemId]/index"))
       .default,
     itemsRoute: (await import("@/pages/api/auctions/[id]/items/index")).default,
+    dashboardRoute: (await import("@/pages/api/user/dashboard")).default,
+    userBidsRoute: (await import("@/pages/api/user/bids")).default,
   };
-  await applyMigrations(prisma);
+  // Everything but the ITEM_CHOICE migration, which runs once the legacy
+  // auction is stored, as on a database upgraded to this release.
+  const migrations = listMigrations();
+  assert.ok(
+    migrations.includes(ITEM_CHOICE_MIGRATION),
+    "ITEM_CHOICE migration missing",
+  );
+  await applyMigrations(
+    prisma,
+    migrations.filter((name) => name !== ITEM_CHOICE_MIGRATION),
+  );
 
   await prisma.currency.create({
     data: { code: "EUR", name: "Euro", symbol: "€" },
   });
-  const allUsers = [...Object.values(USERS), LEGACY.bidder];
+  const allUsers = [...Object.values(USERS), LEGACY.bidder, LEGACY.rival];
   await prisma.user.createMany({
     data: allUsers.map((user) => ({ ...user, email: emailOf(user.id) })),
   });
@@ -253,7 +289,7 @@ before(async () => {
     });
   }
 
-  // The legacy auction gets its bid while it can still be read, then the
+  // The legacy auction gets Dora's bid while it can still be read, then the
   // stored mode is set to ITEM_CHOICE with raw SQL (it is not in the enum).
   await prisma.auction.create({
     data: {
@@ -271,6 +307,7 @@ before(async () => {
         userId: LEGACY.bidder.id,
         role: "BIDDER",
       },
+      { auctionId: LEGACY.auctionId, userId: LEGACY.rival.id, role: "BIDDER" },
     ],
   });
   await prisma.auctionItem.create({
@@ -298,6 +335,15 @@ before(async () => {
     `UPDATE "auctions" SET "bidderVisibility" = 'ITEM_CHOICE' WHERE "id" = ?`,
     LEGACY.auctionId,
   );
+  // The fixture reproduces the reported failure, then the migration runs.
+  await assert.rejects(
+    services.auctionService.getUserMembershipWithAuction(
+      LEGACY.auctionId,
+      USERS.carol.id,
+    ),
+    isInvalidEnumValue,
+  );
+  await applyMigrations(prisma, [ITEM_CHOICE_MIGRATION]);
 
   for (const scenario of SCENARIOS) {
     const query = { id: scenario.auctionId, itemId: scenario.itemId };
@@ -316,19 +362,30 @@ before(async () => {
     assert.equal(alice.status, 201, `${scenario.key}: Alice's bid`);
   }
 
+  // After the migration the legacy auction takes bids again: Erin outbids
+  // Dora.
+  const rival = await call(
+    services.bidsRoute,
+    "POST",
+    { id: LEGACY.auctionId, itemId: LEGACY.itemId },
+    LEGACY.rival.id,
+    { amount: 20 },
+  );
+  assert.equal(rival.status, 201, "ITEM_CHOICE: Erin's bid");
+
   // Publishing is fire-and-forget. Wait for every bid event and for the
   // outbid chain (outbid event, then the in-app notification event) so no
   // query is still running when the database closes.
   const count = (name: string) =>
     published.filter((event) => event.name === name).length;
   await waitFor(
-    () => count("bid:new") === SCENARIOS.length * 2,
+    () => count("bid:new") === SCENARIOS.length * 2 + 1,
     "bid:new events",
   );
   await waitFor(
     () =>
-      count("bid:outbid") === SCENARIOS.length &&
-      count("notification:new") === SCENARIOS.length,
+      count("bid:outbid") === SCENARIOS.length + 1 &&
+      count("notification:new") === SCENARIOS.length + 1,
     "outbid events",
   );
 });
@@ -640,69 +697,268 @@ for (const scenario of SCENARIOS) {
 }
 
 // ----------------------------------------------------------------------------
-// Legacy ITEM_CHOICE auctions
+// Legacy ITEM_CHOICE auctions, after the migration
 // ----------------------------------------------------------------------------
 
-/** Prisma's error for a stored value the enum does not list. */
-function isInvalidEnumValue(error: unknown): boolean {
+type LegacyUser = { id: string; name: string };
+const LEGACY_BIDDERS: LegacyUser[] = [LEGACY.bidder, LEGACY.rival];
+
+function leaksUser(serialized: string, user: LegacyUser) {
   return (
-    (error as { code?: string }).code === "P2023" &&
-    String((error as Error).message).includes(
-      "Value 'ITEM_CHOICE' not found in enum 'BidderVisibility'",
-    )
+    serialized.includes(user.id) ||
+    serialized.includes(user.name) ||
+    serialized.includes(emailOf(user.id))
   );
 }
 
-test("ITEM_CHOICE: Prisma refuses the stored mode, so the API fails closed without a bidder", async () => {
+/**
+ * Everything one viewer receives about the legacy item, read the way each
+ * route and page loads it: the item, bid and item-list routes, the item page
+ * (membership with the auction row, then its data), the auction and settings
+ * page reader, the results page, the list page and sidebar, and the dashboard
+ * and bid-history routes.
+ */
+async function legacySurfacesFor(viewerId: string) {
+  const { auctionService, itemService, bidService } = services;
   const query = { id: LEGACY.auctionId, itemId: LEGACY.itemId };
-  const viewerId = USERS.carol.id;
-  const bidder = LEGACY.bidder;
-  const responses = [
-    await call(services.itemRoute, "GET", query, viewerId),
-    await call(services.bidsRoute, "GET", query, viewerId),
-    await call(services.itemsRoute, "GET", { id: LEGACY.auctionId }, viewerId),
-    await call(services.bidsRoute, "POST", query, viewerId, { amount: 50 }),
-  ];
-  for (const response of responses) {
-    assert.equal(response.status, 500);
-    const serialized = JSON.stringify(response.body);
-    assert.equal(serialized.includes(bidder.id), false, serialized);
-    assert.equal(serialized.includes(bidder.name), false, serialized);
-    assert.equal(serialized.includes(emailOf(bidder.id)), false, serialized);
+  const label = (name: string) => `ITEM_CHOICE/${viewerId}: ${name}`;
+
+  const item = await call(services.itemRoute, "GET", query, viewerId);
+  const bids = await call(services.bidsRoute, "GET", query, viewerId);
+  const items = await call(
+    services.itemsRoute,
+    "GET",
+    { id: LEGACY.auctionId },
+    viewerId,
+  );
+  const dashboard = await call(services.dashboardRoute, "GET", {}, viewerId);
+  const userBids = await call(services.userBidsRoute, "GET", {}, viewerId);
+  for (const [name, response] of Object.entries({
+    item,
+    bids,
+    items,
+    dashboard,
+    userBids,
+  })) {
+    assert.equal(
+      response.status,
+      200,
+      `${label(name)}: ${JSON.stringify(response.body)}`,
+    );
   }
 
-  // The bid was refused before anything was stored or published.
-  assert.equal(
-    await services.prisma.bid.count({
-      where: { auctionItemId: LEGACY.itemId },
-    }),
-    1,
+  const membership = await auctionService.getUserMembershipWithAuction(
+    LEGACY.auctionId,
+    viewerId,
   );
-  assert.equal(
-    published.some((event) => event.data.itemId === LEGACY.itemId),
-    false,
+  assert.ok(membership, label("membership"));
+  const isAdmin = auctionService.isAdmin(membership);
+  const pageData = await itemService.getItemDetailPageData(
+    LEGACY.itemId,
+    LEGACY.auctionId,
+    viewerId,
+    membership.auction.bidderVisibility,
+    isAdmin,
+    membership.auction.endDate,
+  );
+  assert.ok(pageData, label("item page data"));
+  const results = await auctionService.getAuctionResultsData(
+    LEGACY.auctionId,
+    viewerId,
+    isAdmin,
+  );
+  assert.ok(results, label("results"));
+  const auctionPage = await auctionService.getAuctionForDetailPage(
+    LEGACY.auctionId,
+  );
+  assert.ok(auctionPage, label("auction page"));
+
+  const byId = <T extends { id: string }>(rows: T[]) =>
+    rows.find((row) => row.id === LEGACY.itemId);
+
+  return {
+    mode: membership.auction.bidderVisibility,
+    auctionPage: { bidderVisibility: auctionPage.bidderVisibility },
+    getItem: item.body as ItemResponse,
+    listBids: bids.body as BidList,
+    listItems: byId(items.body as ListedItem[])!,
+    itemPage: { item: pageData.item, bids: pageData.bids },
+    results: { results: results.results, userWins: results.userWins },
+    listPage: byId(
+      await itemService.getAuctionItemsForListPage(LEGACY.auctionId, viewerId),
+    )!,
+    sidebar: byId(
+      await itemService.getAuctionItemsForSidebar(LEGACY.auctionId, viewerId),
+    )!,
+    dashboard: byId(await bidService.getUserBidItems(viewerId)) ?? null,
+    dashboardApi: dashboard.body,
+    userBidsApi: userBids.body,
+  };
+}
+
+test("ITEM_CHOICE: the migration stores the legacy auction as ANONYMOUS", async () => {
+  const { prisma } = services;
+  const stored = await prisma.$queryRawUnsafe<{ bidderVisibility: string }[]>(
+    `SELECT "bidderVisibility" FROM "auctions" WHERE "id" = ?`,
+    LEGACY.auctionId,
+  );
+  assert.deepEqual(stored, [{ bidderVisibility: "ANONYMOUS" }]);
+  const left = await prisma.$queryRawUnsafe<{ n: bigint | number }[]>(
+    `SELECT COUNT(*) AS "n" FROM "auctions" WHERE "bidderVisibility" = 'ITEM_CHOICE'`,
+  );
+  assert.equal(Number(left[0].n), 0);
+
+  // The other auctions keep their modes.
+  const modes = await prisma.auction.findMany({
+    select: { id: true, bidderVisibility: true },
+    orderBy: { id: "asc" },
+  });
+  assert.deepEqual(
+    modes.map((row) => [row.id, row.bidderVisibility]),
+    [
+      ["vis_a_anonymous", "ANONYMOUS"],
+      ["vis_a_item_choice", "ANONYMOUS"],
+      ["vis_a_per_bid", "PER_BID"],
+      ["vis_a_visible", "VISIBLE"],
+    ],
   );
 
-  // The list readers fail the same way, and so does the dashboard of anyone
-  // who bid on such an item.
-  const { itemService, bidService } = services;
-  await assert.rejects(
-    itemService.getAuctionItemsForListPage(LEGACY.auctionId, viewerId),
-    isInvalidEnumValue,
-  );
-  await assert.rejects(
-    itemService.getAuctionItemsForSidebar(LEGACY.auctionId, viewerId),
-    isInvalidEnumValue,
-  );
-  await assert.rejects(
-    bidService.getUserBidItems(bidder.id),
-    isInvalidEnumValue,
-  );
+  // Dora's bid from before the migration is kept, followed by Erin's.
+  const bids = await prisma.bid.findMany({
+    where: { auctionItemId: LEGACY.itemId },
+    select: { userId: true, amount: true, isAnonymous: true },
+    orderBy: { amount: "asc" },
+  });
+  assert.deepEqual(bids, [
+    { userId: LEGACY.bidder.id, amount: 10, isAnonymous: false },
+    { userId: LEGACY.rival.id, amount: 20, isAnonymous: false },
+  ]);
 });
 
-test("ITEM_CHOICE: item page data given the stored mode hides the bidder from members", async () => {
+test("ITEM_CHOICE: a bid after the migration is published without identity", () => {
+  const events = published.filter(
+    (event) => event.name === "bid:new" && event.data.itemId === LEGACY.itemId,
+  );
+  assert.equal(events.length, 1);
+  const [event] = events;
+  assert.deepEqual(event.channels, [`private-item-${LEGACY.itemId}`]);
+  assert.equal(event.data.amount, 20);
+  assert.equal(leaksUser(event.raw, LEGACY.rival), false, event.raw);
+  assert.equal("bidderId" in event.data, false, event.raw);
+  assert.equal(event.data.bidderName, null, event.raw);
+  assert.equal(event.data.isAnonymous, true, event.raw);
+
+  const outbid = published.filter(
+    (event) =>
+      event.name === "bid:outbid" && event.data.itemId === LEGACY.itemId,
+  );
+  assert.equal(outbid.length, 1);
+  assert.deepEqual(outbid[0].channels, [`private-user-${LEGACY.bidder.id}`]);
+  assert.equal(leaksUser(outbid[0].raw, LEGACY.rival), false, outbid[0].raw);
+});
+
+test("ITEM_CHOICE: every reader loads the migrated auction and hides bidders from a member", async () => {
+  const surfaces = await legacySurfacesFor(USERS.carol.id);
+  assert.equal(surfaces.mode, "ANONYMOUS");
+  assert.equal(surfaces.auctionPage.bidderVisibility, "ANONYMOUS");
+
+  for (const user of LEGACY_BIDDERS) {
+    for (const [name, value] of Object.entries(surfaces)) {
+      const serialized = JSON.stringify(value);
+      assert.equal(
+        leaksUser(serialized, user),
+        false,
+        `${name} leaks ${user.name}: ${serialized}`,
+      );
+    }
+  }
+
+  // Both bids are listed, without users and flagged anonymous.
+  assert.equal(surfaces.listBids.length, 2);
+  assert.ok(
+    surfaces.listBids.every((bid) => bid.user === null && bid.isAnonymous),
+  );
+  assert.ok(surfaces.itemPage.bids.every((bid) => bid.user === null));
+  assert.equal(surfaces.getItem.item.highestBidderId, null);
+  assert.equal(surfaces.itemPage.item.highestBidderId, null);
+  assert.equal(surfaces.listItems.highestBidderId, null);
+  assert.equal(surfaces.listPage.highestBidderId, null);
+  assert.equal(surfaces.sidebar.highestBidderId, null);
+  assert.equal(surfaces.dashboard, null);
+});
+
+test("ITEM_CHOICE: the item owner still sees bidder names", async () => {
+  const surfaces = await legacySurfacesFor(USERS.owner.id);
+  for (const user of LEGACY_BIDDERS) {
+    for (const bids of [
+      surfaces.listBids,
+      surfaces.getItem.bids,
+      surfaces.itemPage.bids,
+    ] as { user: { id: string; name: string | null } | null }[][]) {
+      assert.ok(
+        bids.some(
+          (bid) => bid.user?.id === user.id && bid.user.name === user.name,
+        ),
+        `owner sees ${user.name}`,
+      );
+    }
+    // Names, not contact details, while the item is open. The dashboard
+    // route is left out: its list of the owner's own items
+    // (`userItems[].winner`) carries the leading bidder's e-mail in every
+    // mode, which this migration does not change.
+    for (const [name, value] of Object.entries(surfaces)) {
+      if (name === "dashboardApi") continue;
+      assert.equal(
+        JSON.stringify(value).includes(emailOf(user.id)),
+        false,
+        name,
+      );
+    }
+  }
+  assert.ok(
+    JSON.stringify(surfaces.results).includes(LEGACY.rival.name),
+    "results name the leading bidder for the owner",
+  );
+  assert.equal(surfaces.getItem.item.highestBidderId, LEGACY.rival.id);
+  assert.equal(surfaces.itemPage.item.highestBidderId, LEGACY.rival.id);
+  assert.equal(surfaces.listItems.highestBidderId, LEGACY.rival.id);
+  assert.equal(surfaces.listPage.highestBidderId, LEGACY.rival.id);
+  assert.equal(surfaces.sidebar.highestBidderId, LEGACY.rival.id);
+});
+
+test("ITEM_CHOICE: the bidders' dashboards load and show only their own standing", async () => {
+  // Dora was outbid by a hidden bidder.
+  const dora = await legacySurfacesFor(LEGACY.bidder.id);
+  assert.ok(dora.dashboard, "Dora's dashboard lists the item");
+  assert.equal(dora.dashboard.highestBidderId, null);
+  for (const [name, value] of Object.entries(dora)) {
+    const serialized = JSON.stringify(value);
+    assert.equal(
+      leaksUser(serialized, LEGACY.rival),
+      false,
+      `${name} leaks Erin to Dora: ${serialized}`,
+    );
+  }
+
+  // Erin leads and is told so, without learning who she outbid.
+  const erin = await legacySurfacesFor(LEGACY.rival.id);
+  assert.ok(erin.dashboard, "Erin's dashboard lists the item");
+  assert.equal(erin.dashboard.highestBidderId, LEGACY.rival.id);
+  assert.equal(erin.getItem.item.highestBidderId, LEGACY.rival.id);
+  for (const [name, value] of Object.entries(erin)) {
+    const serialized = JSON.stringify(value);
+    assert.equal(
+      leaksUser(serialized, LEGACY.bidder),
+      false,
+      `${name} leaks Dora to Erin: ${serialized}`,
+    );
+  }
+});
+
+test("ITEM_CHOICE: a mode that escapes the migration still hides bidders on the item page", async () => {
   // The item page service takes the mode as a string and does not load the
-  // auction row, so it applies the shared rule to the real bid rows.
+  // auction row, so the shared rule's ITEM_CHOICE branch applies to the real
+  // bid rows.
   const pageData = (viewerId: string) =>
     services.itemService.getItemDetailPageData(
       LEGACY.itemId,
@@ -712,26 +968,35 @@ test("ITEM_CHOICE: item page data given the stored mode hides the bidder from me
       false,
       null,
     );
-  const bidder = LEGACY.bidder;
 
   const member = await pageData(USERS.carol.id);
   assert.ok(member);
   const serialized = JSON.stringify({ item: member.item, bids: member.bids });
-  assert.equal(serialized.includes(bidder.id), false, serialized);
-  assert.equal(serialized.includes(bidder.name), false, serialized);
+  for (const user of LEGACY_BIDDERS) {
+    assert.equal(leaksUser(serialized, user), false, serialized);
+  }
   assert.deepEqual(
     member.bids.map((bid) => [bid.user, bid.isAnonymous]),
-    [[null, true]],
+    [
+      [null, true],
+      [null, true],
+    ],
   );
   assert.equal(member.item.highestBidderId, null);
 
   const owner = await pageData(USERS.owner.id);
   assert.ok(owner);
-  assert.deepEqual(owner.bids[0].user, { id: bidder.id, name: bidder.name });
-  assert.equal(owner.item.highestBidderId, bidder.id);
+  assert.deepEqual(
+    owner.bids.map((bid) => bid.user),
+    [
+      { id: LEGACY.rival.id, name: LEGACY.rival.name },
+      { id: LEGACY.bidder.id, name: LEGACY.bidder.name },
+    ],
+  );
+  assert.equal(owner.item.highestBidderId, LEGACY.rival.id);
 
-  const self = await pageData(bidder.id);
+  const self = await pageData(LEGACY.rival.id);
   assert.ok(self);
-  assert.equal(self.item.highestBidderId, bidder.id);
+  assert.equal(self.item.highestBidderId, LEGACY.rival.id);
   assert.equal(self.isHighestBidder, true);
 });

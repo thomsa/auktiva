@@ -14,6 +14,7 @@ import {
   runV122Notifier,
   seedV122Data,
   v122Migrations,
+  v123Migrations,
 } from "@/lib/testing/v1-22-upgrade-fixture";
 import {
   runSqlStatements,
@@ -145,7 +146,7 @@ test("deploy first: v1.23.0 code cannot read items on the v1.22.0 schema", async
 });
 
 test("window: the v1.22.0 notifier on the migrated schema", async (t) => {
-  const run = await migrateLikeTurso(migrator);
+  const run = await migrateLikeTurso(migrator, v123Migrations());
   assert.equal(run.applied.length, 2);
 
   const windowStart = new Date();

@@ -11,6 +11,40 @@ This guide covers how to upgrade your Auktiva installation to the latest version
   does not run them.
 </Callout>
 
+## Legacy ITEM_CHOICE auctions
+
+Auctions created before the bidder visibility setting existed can still
+store the old `ITEM_CHOICE` value. Current versions cannot read those
+auctions, so their pages, item lists, bids and results, and the dashboard of
+anyone who bid on them, fail with a server error. Releases after v1.24.0
+include the migration
+`20261129120000_migrate_item_choice_bidder_visibility`, which changes these
+auctions to **Anonymous**. That keeps bidder names hidden from members, as
+before. The item owner still sees who bid. The migration changes no other
+column and does nothing on a second run.
+
+To see whether your database has such auctions, run this read-only query
+first, for example with `turso db shell <db-name>` or
+`sqlite3 <path-to-db>`:
+
+```sql
+SELECT COUNT(*) FROM "auctions" WHERE "bidderVisibility" = 'ITEM_CHOICE';
+```
+
+The migration runs with the others:
+
+- **Vercel and Turso:** the build in this repository's `vercel.json` runs
+  `npm run db:migrate:turso` before `next build`. Without that build command,
+  run `npm run db:migrate:turso` yourself.
+- **Self-hosted SQLite:** `scripts/update.sh` (the Deployment Admin updater
+  from v1.23.1 on) runs `npx prisma migrate deploy`. For a manual upgrade, see
+  [Step 7](#step-7-run-database-migrations). The updater of v1.23.0 and
+  earlier uses `prisma db push`, which skips data migrations. After such an
+  update, run
+  `npx prisma db execute --file prisma/migrations/20261129120000_migrate_item_choice_bidder_visibility/migration.sql`.
+
+After the migration, the query above returns `0`.
+
 ## Upgrading to v1.23.0
 
 v1.23.0 changes how auction winners are notified, and it ships two

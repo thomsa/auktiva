@@ -24,6 +24,15 @@ export function v122Migrations(): string[] {
   return listMigrations().filter((name) => name < V1_23_MIGRATIONS[0]);
 }
 
+/**
+ * The migration folders v1.23.0 shipped: v1.22.0's plus V1_23_MIGRATIONS.
+ * The upgrade tests migrate to this set so later releases' migrations do
+ * not change what they check.
+ */
+export function v123Migrations(): string[] {
+  return [...v122Migrations(), ...V1_23_MIGRATIONS];
+}
+
 export interface MigrateRun {
   applied: string[];
   skipped: string[];
