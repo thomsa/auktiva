@@ -5,11 +5,12 @@ import os from "node:os";
 import path from "node:path";
 import type { NextApiRequest, NextApiResponse } from "next";
 import { applyMigrations } from "@/lib/testing/apply-migrations";
-import type { ApiContext } from "@/lib/api/types";
+import type { ApiContext, ApiHandler } from "@/lib/api/types";
 
 /**
  * The item API follows the item page: members see published items and their
- * own drafts, never another member's draft. Runs against a throwaway SQLite
+ * own drafts, never another member's draft. The bid list follows the same
+ * rule, and nobody can bid on a draft. Runs against a throwaway SQLite
  * database built from the checked-in migrations.
  */
 
@@ -20,6 +21,7 @@ type Services = {
   prisma: typeof import("@/lib/prisma").prisma;
   items: typeof import("@/lib/services/item.service");
   handlers: typeof import("@/lib/api/handlers/item.handlers");
+  bids: typeof import("@/lib/api/handlers/bid.handlers");
   errors: typeof import("@/lib/api/errors");
 };
 let services: Services;
@@ -33,6 +35,7 @@ before(async () => {
     prisma,
     items: await import("@/lib/services/item.service"),
     handlers: await import("@/lib/api/handlers/item.handlers"),
+    bids: await import("@/lib/api/handlers/bid.handlers"),
     errors: await import("@/lib/api/errors"),
   };
   await applyMigrations(prisma);
@@ -81,7 +84,12 @@ async function listedIds(viewerId: string) {
   return items.map((item) => item.id).sort();
 }
 
-async function getItem(itemId: string, userId: string) {
+async function call(
+  handler: ApiHandler,
+  itemId: string,
+  userId: string,
+  req: unknown = {},
+) {
   let body: unknown;
   let status = 0;
   const res = {
@@ -101,7 +109,16 @@ async function getItem(itemId: string, userId: string) {
       expires: "2999-01-01T00:00:00.000Z",
     },
   };
-  await services.handlers.getItem({} as NextApiRequest, res, ctx);
+  await handler(req as NextApiRequest, res, ctx);
+  return { status, body };
+}
+
+async function getItem(itemId: string, userId: string) {
+  const { status, body } = await call(
+    services.handlers.getItem,
+    itemId,
+    userId,
+  );
   return { status, body: body as { item: { id: string } } };
 }
 
@@ -133,6 +150,38 @@ test("another member's draft reads as not found", async () => {
       services.errors.NotFoundError,
     );
   }
+});
+
+test("a draft's bids are listed only for its creator", async () => {
+  const own = await call(services.bids.listBids, "draft", "creator");
+  assert.equal(own.status, 200);
+  assert.deepEqual(own.body, []);
+
+  for (const userId of ["member", "owner"]) {
+    await assert.rejects(
+      call(services.bids.listBids, "draft", userId),
+      services.errors.NotFoundError,
+    );
+    const published = await call(services.bids.listBids, "published", userId);
+    assert.equal(published.status, 200);
+  }
+});
+
+test("nobody can bid on a draft", async () => {
+  for (const userId of ["member", "owner"]) {
+    await assert.rejects(
+      call(services.bids.placeBid, "draft", userId, {
+        validatedBody: { amount: 10 },
+      }),
+      (err: unknown) =>
+        err instanceof services.errors.BadRequestError &&
+        /unpublished/.test(err.message),
+    );
+  }
+  assert.equal(
+    await services.prisma.bid.count({ where: { auctionItemId: "draft" } }),
+    0,
+  );
 });
 
 test("the list and auction pages share the rule", async () => {
