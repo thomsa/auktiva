@@ -1,11 +1,9 @@
 /**
  * Who may see an auction item.
  *
- * Matches the item page and item lists (`getItemDetailPageData`,
- * `getAuctionItemsForListPage`, `getAuctionItemsForSidebar` in
- * item.service.ts): a published item is visible to the auction's members,
- * and a draft only to its creator. Owners and admins get no exception there,
- * so they get none here.
+ * The rule for the item page, the item lists, the item API and the item's
+ * realtime channel: a published item is visible to the auction's members, and
+ * a draft only to its creator. Owners and admins get no exception.
  */
 
 export interface ItemVisibilityFields {
@@ -19,4 +17,9 @@ export function isItemVisibleTo(
   viewerId: string,
 ): boolean {
   return item.isPublished || item.creatorId === viewerId;
+}
+
+/** Prisma `where` fragment for the items a viewer may see. */
+export function visibleItemsWhere(viewerId: string) {
+  return { OR: [{ isPublished: true }, { creatorId: viewerId }] };
 }

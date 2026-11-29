@@ -8,6 +8,7 @@ import { createLogger } from "@/lib/logger";
 import type { ItemCreatedEvent } from "@/lib/realtime/events";
 import type { AuctionItem, AuctionMember } from "@/generated/prisma/client";
 import { isResultItemEnded } from "@/lib/results-summary";
+import { isItemVisibleTo, visibleItemsWhere } from "./item-visibility";
 import {
   redactHighestBidderId,
   redactListedHighestBidderId,
@@ -275,7 +276,7 @@ export async function getItemDetailPageData(
   if (!item || item.auctionId !== auctionId) return null;
 
   // Check if user can view this item (must be published or creator)
-  if (!item.isPublished && item.creatorId !== viewerId) {
+  if (!isItemVisibleTo(item, viewerId)) {
     return null;
   }
 
@@ -528,15 +529,16 @@ export async function getItemForEditPage(
 }
 
 /**
- * Get all items for an auction, with the highest bidder and recorded winner
- * ids redacted for the viewer
+ * Get the items of an auction the viewer may see (published, or their own
+ * drafts), with the highest bidder and recorded winner ids redacted for the
+ * viewer
  */
 export async function getAuctionItems(
   auctionId: string,
   viewerId: string,
 ): Promise<AuctionItem[]> {
   const items = await prisma.auctionItem.findMany({
-    where: { auctionId },
+    where: { auctionId, ...visibleItemsWhere(viewerId) },
     include: {
       currency: true,
       creator: {
@@ -566,7 +568,7 @@ export async function getAuctionItemsForListPage(
   const items = await prisma.auctionItem.findMany({
     where: {
       auctionId,
-      OR: [{ isPublished: true }, { creatorId: userId }],
+      ...visibleItemsWhere(userId),
     },
     include: {
       currency: {
@@ -631,7 +633,7 @@ export async function getAuctionItemsForSidebar(
   const items = await prisma.auctionItem.findMany({
     where: {
       auctionId,
-      OR: [{ isPublished: true }, { creatorId: userId }],
+      ...visibleItemsWhere(userId),
     },
     select: {
       id: true,
