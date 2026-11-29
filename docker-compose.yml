@@ -20,8 +20,8 @@ services:
         NEXT_PUBLIC_REALTIME_DRIVER: ${NEXT_PUBLIC_REALTIME_DRIVER:-disabled}
         NEXT_PUBLIC_SOKETI_APP_KEY: ${NEXT_PUBLIC_SOKETI_APP_KEY:-}
         # Browsers must reach this host. The bundled soketi service is
-        # published on localhost:6001. Use your public host (and a TLS proxy
-        # with NEXT_PUBLIC_SOKETI_USE_TLS=true) for remote users.
+        # published on 127.0.0.1:6001 only. Use your public host (and a TLS
+        # proxy with NEXT_PUBLIC_SOKETI_USE_TLS=true) for remote users.
         NEXT_PUBLIC_SOKETI_HOST: ${NEXT_PUBLIC_SOKETI_HOST:-localhost}
         NEXT_PUBLIC_SOKETI_PORT: ${NEXT_PUBLIC_SOKETI_PORT:-6001}
         NEXT_PUBLIC_SOKETI_USE_TLS: ${NEXT_PUBLIC_SOKETI_USE_TLS:-false}
@@ -111,17 +111,28 @@ services:
   # Soketi - WebSocket Server (Optional, for realtime features)
   # ---------------------------------------------------------------------------
   soketi:
-    image: quay.io/soketi/soketi:latest
+    # Soketi 1.6.1 (latest release), pinned by digest. Never use latest.
+    # Keep in sync with SOKETI_IMAGE in cli/realtime-env.ts.
+    image: quay.io/soketi/soketi:1.6.1-16-debian@sha256:713223456cf16459833f9cccef5711055e9c546bf88d910bbd817601563ef762
     container_name: soketi
     restart: unless-stopped
+    # Plain ws:// on loopback only. The app reaches soketi:6001 on the Compose
+    # network. For remote browsers, put a TLS proxy on this host in front of
+    # 127.0.0.1:6001 (NEXT_PUBLIC_SOKETI_USE_TLS=true). Publishing on all
+    # interfaces ("6001:6001") sends realtime traffic unencrypted.
     ports:
-      - "6001:6001"
+      - "127.0.0.1:6001:6001"
     environment:
       - SOKETI_DEBUG=${SOKETI_DEBUG:-false}
+      # Listen on all container interfaces so the published port reaches it.
+      - SOKETI_HOST=0.0.0.0
       - SOKETI_DEFAULT_APP_ID=${SOKETI_APP_ID:-auktiva}
       - SOKETI_DEFAULT_APP_KEY=${NEXT_PUBLIC_SOKETI_APP_KEY:-}
       - SOKETI_DEFAULT_APP_SECRET=${SOKETI_APP_SECRET:-}
-      - SOKETI_DEFAULT_APP_HOST=0.0.0.0
+      # Needed for pusher:signin, which the app uses to terminate a removed
+      # member's connections. Soketi 1.6.1 has no allowed-origins setting.
+      - SOKETI_DEFAULT_APP_USER_AUTHENTICATION=true
+      - SOKETI_DEFAULT_APP_ENABLE_CLIENT_MESSAGES=false
     healthcheck:
       test:
         [

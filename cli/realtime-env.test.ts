@@ -5,11 +5,16 @@ import { getClientConfig } from "../src/lib/realtime/client";
 import { getRealtimeConfig } from "../src/lib/realtime/config";
 import { buildConnectSrc } from "../src/lib/realtime/csp";
 import {
+  SOKETI_IMAGE,
   buildRealtimeEnv,
-  buildSoketiDockerRunArgs,
+  buildSoketiDockerRun,
+  describeCommandError,
   formatEnvLine,
   formatRealtimeEnvSection,
+  formatSoketiManualCommand,
+  redactSecrets,
   validateHost,
+  validateSoketiPort,
   validateTlsPublicPort,
   type RealtimeAnswers,
 } from "./realtime-env";
@@ -269,30 +274,145 @@ test("the TLS public port cannot be the local Soketi port", () => {
   );
 });
 
+test("the Soketi port is compared with the app port as a number", () => {
+  for (const [soketiPort, appPort] of [
+    ["3000", "3000"],
+    [" 3000", "3000"],
+    ["03000", "3000"],
+    ["3000", " 3000 "],
+  ]) {
+    assert.match(
+      String(validateSoketiPort(soketiPort, appPort)),
+      /app port/,
+      `${soketiPort} vs ${appPort}`,
+    );
+    assert.throws(
+      () => buildRealtimeEnv({ ...soketi, localPort: soketiPort, appPort }),
+      /app port/,
+    );
+  }
+  assert.equal(validateSoketiPort("6001", "3000"), true);
+  assert.equal(validateSoketiPort("6001"), true);
+  assert.notEqual(validateSoketiPort("60x1", "3000"), true);
+  assert.notEqual(validateSoketiPort("0", "3000"), true);
+});
+
 function publishedPort(args: string[]) {
   return args[args.indexOf("-p") + 1];
 }
 
+/** The values passed with `-e`. */
+function containerEnv(args: string[]) {
+  return args.filter((_, i) => args[i - 1] === "-e");
+}
+
+test("the Soketi image is pinned by version and digest", () => {
+  assert.match(
+    SOKETI_IMAGE,
+    /^quay\.io\/soketi\/soketi:\d+\.\d+\.\d+-[\w-]+@sha256:[0-9a-f]{64}$/,
+  );
+  assert.doesNotMatch(SOKETI_IMAGE, /latest/);
+  const { args } = buildSoketiDockerRun(roundTrip(soketi));
+  assert.equal(args.at(-1), SOKETI_IMAGE);
+});
+
 test("the Soketi container gets the same key, secret and port as .env", () => {
   const env = roundTrip({ ...soketi, localPort: "6002" });
-  const args = buildSoketiDockerRunArgs(env);
+  const run = buildSoketiDockerRun(env);
+  const vars = containerEnv(run.args);
 
-  // Browsers connect directly without TLS, so all interfaces are published.
-  assert.equal(publishedPort(args), "6002:6001");
-  assert.ok(args.includes("SOKETI_DEFAULT_APP_ID=auktiva"));
-  assert.ok(args.includes(`SOKETI_DEFAULT_APP_KEY=${soketi.appKey}`));
-  assert.ok(args.includes(`SOKETI_DEFAULT_APP_SECRET=${soketi.appSecret}`));
-  assert.ok(!args.some((arg) => arg.includes("undefined")));
+  assert.ok(vars.includes("SOKETI_DEFAULT_APP_ID=auktiva"));
+  assert.ok(vars.includes(`SOKETI_DEFAULT_APP_KEY=${soketi.appKey}`));
+  // `-e NAME` makes Docker copy the secret from its own environment.
+  assert.ok(vars.includes("SOKETI_DEFAULT_APP_SECRET"));
+  assert.deepEqual(run.env, { SOKETI_DEFAULT_APP_SECRET: soketi.appSecret });
+  // Soketi 1.6.1 reads SOKETI_HOST; SOKETI_DEFAULT_APP_HOST does not exist.
+  assert.ok(vars.includes("SOKETI_HOST=0.0.0.0"));
+  assert.ok(!vars.some((v) => v.startsWith("SOKETI_DEFAULT_APP_HOST")));
+  // Soketi ignores pusher:signin unless user authentication is enabled.
+  assert.ok(vars.includes("SOKETI_DEFAULT_APP_USER_AUTHENTICATION=true"));
+  assert.ok(!run.args.some((arg) => arg.includes("undefined")));
 
   assert.throws(() =>
-    buildSoketiDockerRunArgs(buildRealtimeEnv({ driver: "disabled" })),
+    buildSoketiDockerRun(buildRealtimeEnv({ driver: "disabled" })),
+  );
+});
+
+test("the secret never appears in the docker arguments", () => {
+  for (const answers of [
+    soketi,
+    { ...soketi, publicUseTLS: true },
+  ] satisfies RealtimeAnswers[]) {
+    for (const lanAccess of [false, true]) {
+      const { args } = buildSoketiDockerRun(roundTrip(answers), { lanAccess });
+      assert.ok(!args.join(" ").includes(soketi.appSecret));
+    }
+  }
+});
+
+test("without TLS the Soketi port stays on loopback unless LAN access is chosen", () => {
+  const env = roundTrip({ ...soketi, localPort: "6002" });
+  assert.equal(
+    publishedPort(buildSoketiDockerRun(env).args),
+    "127.0.0.1:6002:6001",
+  );
+  assert.equal(
+    publishedPort(buildSoketiDockerRun(env, { lanAccess: false }).args),
+    "127.0.0.1:6002:6001",
+  );
+  assert.equal(
+    publishedPort(buildSoketiDockerRun(env, { lanAccess: true }).args),
+    "0.0.0.0:6002:6001",
   );
 });
 
 test("behind a TLS proxy the Soketi container listens on loopback only", () => {
   const env = roundTrip({ ...soketi, localPort: "6002", publicUseTLS: true });
-  assert.equal(
-    publishedPort(buildSoketiDockerRunArgs(env)),
-    "127.0.0.1:6002:6001",
+  for (const lanAccess of [undefined, false, true]) {
+    assert.equal(
+      publishedPort(buildSoketiDockerRun(env, { lanAccess }).args),
+      "127.0.0.1:6002:6001",
+    );
+  }
+});
+
+test("a failed docker run is reported without the secret", () => {
+  const secret = soketi.appSecret;
+  // The shape of an execFileSync error: the command and stderr are included.
+  const error = Object.assign(
+    new Error(
+      `Command failed: docker run -e SOKETI_DEFAULT_APP_SECRET=${secret} image\ndocker: Error response from daemon: port is already allocated.`,
+    ),
+    {
+      cmd: `docker run -e SOKETI_DEFAULT_APP_SECRET=${secret} image`,
+      stderr: Buffer.from(`warning: ${secret} rejected\n`),
+    },
   );
+
+  const text = describeCommandError(error, [secret]);
+  assert.ok(!text.includes(secret));
+  assert.match(text, /SOKETI_DEFAULT_APP_SECRET=\[redacted\]/);
+  assert.match(text, /port is already allocated/);
+  assert.match(text, /warning: \[redacted\] rejected/);
+
+  assert.equal(
+    describeCommandError("plain failure", [secret]),
+    "plain failure",
+  );
+  assert.equal(redactSecrets("abc", [undefined, ""]), "abc");
+  assert.equal(
+    redactSecrets("x-abcd-abc", ["abc", "abcd"]),
+    "x-[redacted]-[redacted]",
+  );
+});
+
+test("the manual start command does not print the secret", () => {
+  const lines = formatSoketiManualCommand(
+    buildSoketiDockerRun(roundTrip(soketi)),
+  );
+
+  assert.ok(!lines.join("\n").includes(soketi.appSecret));
+  assert.match(lines[0], /^export SOKETI_DEFAULT_APP_SECRET=/);
+  assert.match(lines[1], /^docker run .* -e SOKETI_DEFAULT_APP_SECRET /);
+  assert.ok(lines[1].includes("127.0.0.1:6001:6001"));
 });

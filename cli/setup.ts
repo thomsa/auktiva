@@ -8,15 +8,19 @@ import { select, input, password, confirm } from "@inquirer/prompts";
 import ora from "ora";
 import chalk from "chalk";
 import { parseRealtimeDriver } from "../src/lib/realtime/config";
+import { copyToPrivateFile, writePrivateFile } from "./private-file";
 import {
   DEFAULT_TLS_PUBLIC_PORT,
   SOKETI_LOCAL_HOST,
   buildRealtimeEnv,
-  buildSoketiDockerRunArgs,
+  buildSoketiDockerRun,
+  describeCommandError,
   formatRealtimeEnvSection,
+  formatSoketiManualCommand,
+  soketiPublishHost,
   validateEnvValue,
   validateHost,
-  validatePort,
+  validateSoketiPort,
   validateTlsPublicPort,
   type RealtimeEnv,
 } from "./realtime-env";
@@ -120,6 +124,11 @@ interface EnvConfig extends RealtimeEnv {
   MICROSOFT_CLIENT_SECRET?: string;
   // Deployment admin
   DEPLOYMENT_ADMIN_EMAIL?: string;
+  /**
+   * Wizard choice, not written to .env: publish the plain ws:// Soketi port
+   * on every interface instead of 127.0.0.1.
+   */
+  soketiLanAccess?: boolean;
 }
 
 // =============================================================================
@@ -863,14 +872,7 @@ async function setupRealtime(
     const soketiPort = await input({
       message: "Soketi port:",
       default: "6001",
-      validate: (value) => {
-        const valid = validatePort(value);
-        if (valid !== true) return valid;
-        if (value.trim() === port) {
-          return "Soketi port must be different from the app port";
-        }
-        return true;
-      },
+      validate: (value) => validateSoketiPort(value, port),
     });
 
     // Ask for public host (for browser connections)
@@ -938,6 +940,50 @@ async function setupRealtime(
       });
     }
 
+    // Without TLS, Soketi stays on loopback unless the user explicitly opts
+    // into publishing the unencrypted port on the network.
+    let soketiLanAccess = false;
+    if (!publicUseTLS) {
+      console.log();
+      console.log(
+        chalk.dim(
+          `  Without TLS, Soketi listens on ${SOKETI_LOCAL_HOST} only, so only`,
+        ),
+      );
+      console.log(chalk.dim("  browsers on this machine can connect."));
+      console.log(
+        chalk.yellow(
+          "  Direct LAN access publishes unencrypted ws:// on every network",
+        ),
+      );
+      console.log(
+        chalk.yellow(
+          "  interface. Anyone on the network can read realtime traffic.",
+        ),
+      );
+      console.log();
+      soketiLanAccess = await confirm({
+        message: "Allow direct LAN access over unencrypted ws://?",
+        default: false,
+      });
+      if (
+        !soketiLanAccess &&
+        publicHost !== SOKETI_LOCAL_HOST &&
+        publicHost !== "localhost"
+      ) {
+        console.log(
+          chalk.yellow(
+            `  Browsers on other machines cannot reach ws://${publicHost}.`,
+          ),
+        );
+        console.log(
+          chalk.yellow(
+            "  Use a TLS reverse proxy, or run setup again and allow LAN access.",
+          ),
+        );
+      }
+    }
+
     const realtimeEnv = buildRealtimeEnv({
       driver: "soketi",
       appId: "auktiva",
@@ -951,7 +997,9 @@ async function setupRealtime(
     });
 
     printSuccess("Generated Soketi credentials");
-    printInfo(`Soketi will run on port ${chalk.cyan(realtimeEnv.SOKETI_PORT)}`);
+    printInfo(
+      `Soketi will listen on ${chalk.cyan(`${soketiPublishHost(realtimeEnv, { lanAccess: soketiLanAccess })}:${realtimeEnv.SOKETI_PORT}`)}`,
+    );
     printInfo(
       `Server connects via ${chalk.cyan(`${realtimeEnv.SOKETI_HOST}:${realtimeEnv.SOKETI_PORT}`)} (internal)`,
     );
@@ -959,7 +1007,7 @@ async function setupRealtime(
       `Browsers connect via ${chalk.cyan(`${publicUseTLS ? "wss" : "ws"}://${realtimeEnv.NEXT_PUBLIC_SOKETI_HOST}:${realtimeEnv.NEXT_PUBLIC_SOKETI_PORT}`)} (public)`,
     );
 
-    return realtimeEnv;
+    return { ...realtimeEnv, soketiLanAccess };
   }
 
   // Pusher configuration
@@ -1227,23 +1275,34 @@ function startSoketi(config: EnvConfig): void {
   }
 
   const spinner = ora("Starting Soketi WebSocket server via Docker...").start();
-  let soketiArgs: string[] | undefined;
+  let soketiRun: ReturnType<typeof buildSoketiDockerRun> | undefined;
   try {
     // Same app ID, key, secret and port as written to .env
-    soketiArgs = buildSoketiDockerRunArgs(config);
+    soketiRun = buildSoketiDockerRun(config, {
+      lanAccess: config.soketiLanAccess === true,
+    });
 
     // Stop existing container if running
     execSync("docker stop soketi 2>/dev/null || true", { stdio: "pipe" });
     execSync("docker rm soketi 2>/dev/null || true", { stdio: "pipe" });
 
-    execFileSync("docker", soketiArgs, { stdio: "pipe" });
+    // The secret reaches the container through the environment, never argv.
+    execFileSync("docker", soketiRun.args, {
+      stdio: "pipe",
+      env: { ...process.env, ...soketiRun.env },
+    });
     spinner.succeed("Soketi started via Docker");
   } catch (error) {
     spinner.fail("Failed to start Soketi");
-    console.error(chalk.red((error as Error).message));
-    if (soketiArgs) {
+    // Node puts the command and stderr in the message: redact the secret.
+    console.error(
+      chalk.red(describeCommandError(error, [config.SOKETI_APP_SECRET])),
+    );
+    if (soketiRun) {
       console.log(chalk.dim("  You can start it manually later with:"));
-      console.log(chalk.dim(`  docker ${soketiArgs.join(" ")}`));
+      for (const line of formatSoketiManualCommand(soketiRun)) {
+        console.log(chalk.dim(`  ${line}`));
+      }
     } else {
       console.log(
         chalk.dim(
@@ -1569,12 +1628,13 @@ async function main() {
   // Backup existing .env if it exists
   if (fs.existsSync(envPath)) {
     const backupPath = `${envPath}.backup.${Date.now()}`;
-    fs.copyFileSync(envPath, backupPath);
+    copyToPrivateFile(envPath, backupPath);
     spinner.info(`Backed up existing .env to ${path.basename(backupPath)}`);
     spinner.start("Saving configuration...");
   }
 
-  fs.writeFileSync(envPath, envContent);
+  // .env holds secrets: owner read and write only, also for an existing file.
+  writePrivateFile(envPath, envContent);
   spinner.succeed("Configuration saved to .env");
 
   // Post-setup tasks

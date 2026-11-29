@@ -12,8 +12,18 @@ import {
 import { toCspHost } from "../src/lib/realtime/csp";
 
 export const SOKETI_LOCAL_HOST = "127.0.0.1";
+/** Host address for publishing the container port on every interface. */
+export const SOKETI_ALL_INTERFACES = "0.0.0.0";
 export const SOKETI_CONTAINER_PORT = 6001;
-export const SOKETI_IMAGE = "quay.io/soketi/soketi:latest";
+/**
+ * Soketi 1.6.1 (the latest release), pinned by its multi-arch index digest.
+ * Resolve a new digest with `docker buildx imagetools inspect <tag>` before
+ * changing the tag. Never use a mutable tag such as `latest`.
+ */
+export const SOKETI_IMAGE =
+  "quay.io/soketi/soketi:1.6.1-16-debian@sha256:713223456cf16459833f9cccef5711055e9c546bf88d910bbd817601563ef762";
+/** Soketi reads the app secret from this container variable. */
+export const SOKETI_SECRET_ENV = "SOKETI_DEFAULT_APP_SECRET";
 export const DEFAULT_TLS_PUBLIC_PORT = "443";
 
 export const REALTIME_ENV_KEYS = [
@@ -90,6 +100,22 @@ export function validateHost(value: string): string | true {
   return validateEnvValue(host);
 }
 
+/** The local Soketi port cannot be the app port. Compares port numbers. */
+export function validateSoketiPort(
+  localPort: string,
+  appPort?: string,
+): string | true {
+  const valid = validatePort(localPort);
+  if (valid !== true) return valid;
+  if (
+    appPort !== undefined &&
+    parseRealtimePort(localPort) === parseRealtimePort(appPort)
+  ) {
+    return "Must be different from the app port";
+  }
+  return true;
+}
+
 /** The TLS proxy and the Docker port binding cannot share a host port. */
 export function validateTlsPublicPort(
   publicPort: string,
@@ -131,13 +157,11 @@ export function buildRealtimeEnv(answers: RealtimeAnswers): RealtimeEnv {
     env = { NEXT_PUBLIC_REALTIME_DRIVER: "disabled" };
   } else if (answers.driver === "soketi") {
     check("Public host", validateHost(answers.publicHost));
+    check(
+      "Soketi port",
+      validateSoketiPort(answers.localPort, answers.appPort),
+    );
     const localPort = port("Soketi port", answers.localPort);
-    if (
-      answers.appPort !== undefined &&
-      parseRealtimePort(answers.appPort) === Number(localPort)
-    ) {
-      throw new Error("Soketi port: must be different from the app port");
-    }
     let publicPort = localPort;
     if (answers.publicUseTLS) {
       const rawPublicPort = answers.publicPort ?? DEFAULT_TLS_PUBLIC_PORT;
@@ -238,11 +262,47 @@ ${lines(["PUSHER_APP_ID", "PUSHER_SECRET"])}
   return section;
 }
 
+export interface SoketiDockerRunOptions {
+  /**
+   * Publish the plain ws:// port on every network interface so other
+   * machines can connect without a TLS proxy. Ignored with TLS, where only
+   * the local proxy needs the port. Defaults to false (loopback only).
+   */
+  lanAccess?: boolean;
+}
+
+export interface SoketiDockerRun {
+  /** Arguments for `docker`. They never contain the app secret. */
+  args: string[];
+  /**
+   * Extra environment for the `docker` process. `-e NAME` without a value
+   * makes Docker copy it into the container, which keeps the secret out of
+   * the command line, the process list and error messages.
+   */
+  env: Record<string, string>;
+}
+
+/** Host address the Soketi container port is published on. */
+export function soketiPublishHost(
+  config: RealtimeEnv,
+  options: SoketiDockerRunOptions = {},
+): string {
+  // Behind a TLS proxy only the proxy and the app server need the container.
+  // Without TLS, stay on loopback unless direct LAN access was chosen.
+  const useTLS = parseRealtimeTLS(config.NEXT_PUBLIC_SOKETI_USE_TLS) === true;
+  return !useTLS && options.lanAccess === true
+    ? SOKETI_ALL_INTERFACES
+    : SOKETI_LOCAL_HOST;
+}
+
 /**
- * Arguments for `docker run` that start Soketi with the same app ID, key,
+ * The `docker run` invocation that starts Soketi with the same app ID, key,
  * secret and local port that the wizard writes to .env.
  */
-export function buildSoketiDockerRunArgs(config: RealtimeEnv): string[] {
+export function buildSoketiDockerRun(
+  config: RealtimeEnv,
+  options: SoketiDockerRunOptions = {},
+): SoketiDockerRun {
   const env = pickRealtimeEnv(config);
   const appKey = env.NEXT_PUBLIC_SOKETI_APP_KEY;
   const appSecret = env.SOKETI_APP_SECRET;
@@ -250,31 +310,86 @@ export function buildSoketiDockerRunArgs(config: RealtimeEnv): string[] {
     throw new Error("Soketi is not configured");
   }
   const localPort = port("SOKETI_PORT", env.SOKETI_PORT ?? "");
-  // Behind a TLS proxy only the proxy and the app server need the container,
-  // so keep it off public interfaces. Without TLS browsers connect directly.
-  const bindHost =
-    parseRealtimeTLS(env.NEXT_PUBLIC_SOKETI_USE_TLS) === true
-      ? `${SOKETI_LOCAL_HOST}:`
-      : "";
+  const bindHost = soketiPublishHost(env, options);
 
+  return {
+    args: [
+      "run",
+      "-d",
+      "--name",
+      "soketi",
+      "--restart",
+      "unless-stopped",
+      "-p",
+      `${bindHost}:${localPort}:${SOKETI_CONTAINER_PORT}`,
+      // Listen on all container interfaces so the published port reaches it.
+      "-e",
+      "SOKETI_HOST=0.0.0.0",
+      "-e",
+      `SOKETI_DEFAULT_APP_ID=${env.SOKETI_APP_ID || "auktiva"}`,
+      "-e",
+      `SOKETI_DEFAULT_APP_KEY=${appKey}`,
+      "-e",
+      SOKETI_SECRET_ENV,
+      // Required for pusher:signin, which the app uses to bind connections
+      // to users so it can terminate them when a member leaves.
+      "-e",
+      "SOKETI_DEFAULT_APP_USER_AUTHENTICATION=true",
+      "-e",
+      "SOKETI_DEFAULT_APP_ENABLE_CLIENT_MESSAGES=false",
+      SOKETI_IMAGE,
+    ],
+    env: { [SOKETI_SECRET_ENV]: appSecret },
+  };
+}
+
+const REDACTED = "[redacted]";
+
+/** Replace every occurrence of each secret in text. */
+export function redactSecrets(
+  text: string,
+  secrets: readonly (string | undefined)[],
+): string {
+  let result = text;
+  // Longest first, so a secret containing another is replaced whole.
+  const values = secrets
+    .filter((secret): secret is string => !!secret)
+    .sort((a, b) => b.length - a.length);
+  for (const secret of values) {
+    result = result.split(secret).join(REDACTED);
+  }
+  return result;
+}
+
+/**
+ * A printable error for a failed child process. Node puts the full command
+ * and its stderr into the message, so both pass through the redaction.
+ */
+export function describeCommandError(
+  error: unknown,
+  secrets: readonly (string | undefined)[],
+): string {
+  const message = error instanceof Error ? error.message : String(error);
+  const stderr =
+    error && typeof error === "object" && "stderr" in error
+      ? String((error as { stderr: unknown }).stderr ?? "").trim()
+      : "";
+  const text =
+    stderr && !message.includes(stderr)
+      ? `${message}
+${stderr}`
+      : message;
+  return redactSecrets(text, secrets);
+}
+
+/**
+ * The manual start command to print after a failure. The secret stays an
+ * environment reference, so the printed text never contains it.
+ */
+export function formatSoketiManualCommand(run: SoketiDockerRun): string[] {
+  const secrets = Object.values(run.env);
   return [
-    "run",
-    "-d",
-    "--name",
-    "soketi",
-    "--restart",
-    "unless-stopped",
-    "-p",
-    `${bindHost}${localPort}:${SOKETI_CONTAINER_PORT}`,
-    "-e",
-    `SOKETI_DEFAULT_APP_ID=${env.SOKETI_APP_ID || "auktiva"}`,
-    "-e",
-    `SOKETI_DEFAULT_APP_KEY=${appKey}`,
-    "-e",
-    `SOKETI_DEFAULT_APP_SECRET=${appSecret}`,
-    // Required to accept connections from outside the container.
-    "-e",
-    "SOKETI_DEFAULT_APP_HOST=0.0.0.0",
-    SOKETI_IMAGE,
+    `export ${SOKETI_SECRET_ENV}="<SOKETI_APP_SECRET from .env>"`,
+    redactSecrets(`docker ${run.args.join(" ")}`, secrets),
   ];
 }
