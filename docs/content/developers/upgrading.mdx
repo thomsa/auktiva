@@ -19,8 +19,8 @@ auctions, so their pages, item lists, bids and results, and the dashboard of
 anyone who bid on them, fail with a server error. Releases after v1.24.0
 include the migration
 `20261129120000_migrate_item_choice_bidder_visibility`, which changes these
-auctions to **Anonymous**. That keeps bidder names hidden from members, as
-before. The item owner still sees who bid. The migration changes no other
+auctions to **Anonymous**, so bidder names stay hidden from members. The
+item owner still sees who bid. The migration changes no other
 column and does nothing on a second run.
 
 To see whether your database has such auctions, run this read-only query
@@ -33,9 +33,10 @@ SELECT COUNT(*) FROM "auctions" WHERE "bidderVisibility" = 'ITEM_CHOICE';
 
 The migration runs with the others:
 
-- **Vercel and Turso:** the build in this repository's `vercel.json` runs
-  `npm run db:migrate:turso` before `next build`. Without that build command,
-  run `npm run db:migrate:turso` yourself.
+- **Vercel and Turso:** the build command in this repository's `vercel.json`
+  runs `npx tsx scripts/migrate-turso.ts` (the script behind
+  `npm run db:migrate:turso`) before `next build`. Without that build
+  command, run `npm run db:migrate:turso` yourself.
 - **Self-hosted SQLite:** `scripts/update.sh` (the Deployment Admin updater
   from v1.23.1 on) runs `npx prisma migrate deploy`. For a manual upgrade, see
   [Step 7](#step-7-run-database-migrations). The updater of v1.23.0 and
@@ -893,6 +894,12 @@ count as differences.
   data step (like the two in v1.23.0) only ran if you ran it yourself. Check the
   release notes of each version you pushed the schema to. For v1.23.0, see [the
   self-hosted runbook](#runbook-self-hosted) and `backfill.sql`.
+  `20261129120000_migrate_item_choice_bidder_visibility` is another data step:
+  if you pushed the schema with `prisma db push`, run its file before you
+  baseline, with `npx prisma db execute --file
+  prisma/migrations/20261129120000_migrate_item_choice_bidder_visibility/migration.sql`.
+  It is safe to run more than once. See [Legacy ITEM_CHOICE
+  auctions](#legacy-item_choice-auctions).
 </Callout>
 
 ### Baseline a Turso database
