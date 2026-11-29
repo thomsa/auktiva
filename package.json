@@ -22,8 +22,8 @@
   "scripts": {
     "dev": "next dev",
     "dev:realtime": "concurrently \"npm run soketi:docker\" \"next dev\"",
-    "soketi:dev": "SOKETI_DEBUG=true SOKETI_DEFAULT_APP_ID=auktiva SOKETI_DEFAULT_APP_KEY=dev-key SOKETI_DEFAULT_APP_SECRET=dev-secret soketi start",
-    "soketi:docker": "docker run --rm -p 6001:6001 -e SOKETI_DEBUG=true -e SOKETI_DEFAULT_APP_ID=auktiva -e SOKETI_DEFAULT_APP_KEY=dev-key -e SOKETI_DEFAULT_APP_SECRET=dev-secret -e SOKETI_DEFAULT_APP_HOST=0.0.0.0 quay.io/soketi/soketi:latest",
+    "soketi:dev": "SOKETI_DEBUG=true SOKETI_DEFAULT_APP_ID=auktiva SOKETI_DEFAULT_APP_KEY=dev-key SOKETI_DEFAULT_APP_SECRET=dev-secret SOKETI_DEFAULT_APP_USER_AUTHENTICATION=true soketi start",
+    "soketi:docker": "docker run --rm -p 127.0.0.1:6001:6001 -e SOKETI_DEBUG=true -e SOKETI_DEFAULT_APP_ID=auktiva -e SOKETI_DEFAULT_APP_KEY=dev-key -e SOKETI_DEFAULT_APP_SECRET=dev-secret -e SOKETI_DEFAULT_APP_USER_AUTHENTICATION=true -e SOKETI_DEFAULT_APP_ENABLE_CLIENT_MESSAGES=false quay.io/soketi/soketi:1.6.1-16-debian@sha256:713223456cf16459833f9cccef5711055e9c546bf88d910bbd817601563ef762",
     "realtime:local": "tsx scripts/realtime/local.ts",
     "realtime:smoke": "tsx scripts/realtime/smoke.ts",
     "build": "prisma generate && next build",
