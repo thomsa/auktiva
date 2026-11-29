@@ -187,9 +187,13 @@ function getPusherClient(): PusherJS | null {
   return connectionFailed ? null : pusherInstance;
 }
 
+/**
+ * Listen for connection and subscription changes. Only a channel subscription
+ * opens the connection, so signed-out visitors, who have no private channels,
+ * hold no socket the realtime server would close for not signing in.
+ */
 function subscribeToRealtime(listener: () => void): () => void {
   realtimeListeners.add(listener);
-  getPusherClient();
   return () => {
     realtimeListeners.delete(listener);
   };
@@ -254,7 +258,7 @@ export function useChannel(channelName: ChannelName | null): Channel | null {
       if (!channelName) return () => {};
 
       const unsubscribe = subscribeToRealtime(listener);
-      const pusher = pusherInstance;
+      const pusher = getPusherClient();
       if (pusher && !connectionFailed && !pusher.channel(channelName)) {
         // Every channel is private, so a subscriber is signed in to the app.
         // pusher-js signs in once and again after each reconnect.
