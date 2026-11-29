@@ -252,7 +252,7 @@
     "accessLost": {
       "title": "Már nincs hozzáférésed ehhez az aukcióhoz",
       "message": "Már nem vagy tagja a(z) \"{name}\" aukciónak, ezért a tételei, licitjei és hozzászólásai itt már nem jelennek meg.",
-      "thisAuction": "ennek az aukciónak",
+      "messageUnnamed": "Már nem vagy tagja ennek az aukciónak, ezért a tételei, licitjei és hozzászólásai itt már nem jelennek meg.",
       "button": "Ugrás az aukcióidhoz"
     },
     "public": {

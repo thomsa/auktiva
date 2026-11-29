@@ -45,9 +45,9 @@ export function AuctionAccessLost({ auctionName }: AuctionAccessLostProps) {
             {t("accessLost.title")}
           </h2>
           <p className="text-base-content/70 text-sm">
-            {t("accessLost.message", {
-              name: auctionName || t("accessLost.thisAuction"),
-            })}
+            {auctionName
+              ? t("accessLost.message", { name: auctionName })
+              : t("accessLost.messageUnnamed")}
           </p>
           <div className="card-actions mt-4 w-full">
             <Link href="/dashboard" className="btn btn-primary w-full">

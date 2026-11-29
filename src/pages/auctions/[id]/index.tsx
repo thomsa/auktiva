@@ -144,6 +144,24 @@ export default function AuctionDetailPage({
   );
 
   const auction = data?.auction;
+
+  // The last name the page knew for this auction. Members get no name from
+  // the server, and SWR drops `data` once access is lost and its key becomes
+  // null, so the access-lost card reads the name from here. It is tagged with
+  // the auction id so a client-side move to another auction never shows the
+  // previous one's name.
+  const [knownAuction, setKnownAuction] = useState<{
+    id: string;
+    name: string | null;
+  }>({ id: auctionId, name: auctionName });
+  if (
+    knownAuction.id !== auctionId ||
+    (auction?.name && auction.name !== knownAuction.name)
+  ) {
+    setKnownAuction({ id: auctionId, name: auction?.name ?? auctionName });
+  }
+  const knownAuctionName =
+    knownAuction.id === auctionId ? knownAuction.name : auctionName;
   const items = useMemo(() => data?.items ?? [], [data?.items]);
 
   const sortedItems = useMemo(
@@ -229,7 +247,7 @@ export default function AuctionDetailPage({
   if (accessLost) {
     return (
       <PageLayout user={user}>
-        <AuctionAccessLost auctionName={auction?.name ?? auctionName} />
+        <AuctionAccessLost auctionName={knownAuctionName} />
       </PageLayout>
     );
   }

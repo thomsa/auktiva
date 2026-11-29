@@ -252,7 +252,7 @@
     "accessLost": {
       "title": "Ya no tienes acceso a esta subasta",
       "message": "Ya no eres miembro de \"{name}\", así que sus artículos, pujas y conversaciones ya no se muestran aquí.",
-      "thisAuction": "esta subasta",
+      "messageUnnamed": "Ya no eres miembro de esta subasta, así que sus artículos, pujas y conversaciones ya no se muestran aquí.",
       "button": "Ir a tus subastas"
     },
     "public": {

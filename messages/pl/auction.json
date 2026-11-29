@@ -252,7 +252,7 @@
     "accessLost": {
       "title": "Nie masz już dostępu do tej aukcji",
       "message": "Nie jesteś już członkiem aukcji \"{name}\", więc jej przedmioty, oferty i dyskusje nie są tu już wyświetlane.",
-      "thisAuction": "tej aukcji",
+      "messageUnnamed": "Nie jesteś już członkiem tej aukcji, więc jej przedmioty, oferty i dyskusje nie są tu już wyświetlane.",
       "button": "Przejdź do swoich aukcji"
     },
     "public": {
