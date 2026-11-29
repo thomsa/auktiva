@@ -50,7 +50,7 @@ export function AuctionAccessLost({ auctionName }: AuctionAccessLostProps) {
               : t("accessLost.messageUnnamed")}
           </p>
           <div className="card-actions mt-4 w-full">
-            <Link href="/dashboard" className="btn btn-primary w-full">
+            <Link href="/dashboard" className="btn btn-primary btn-lg w-full">
               <span
                 className="icon-[tabler--layout-dashboard] size-5"
                 aria-hidden="true"
