@@ -168,7 +168,6 @@ export default function ItemDetailPage({
 }: ItemDetailProps) {
   const t = useTranslations("item");
   const tCommon = useTranslations("common");
-  const tStatus = useTranslations("status");
   const tTime = useTranslations("time");
   const tErrors = useTranslations("errors");
   const tAuction = useTranslations("auction");
@@ -514,9 +513,7 @@ export default function ItemDetailPage({
                   <span className="icon-[tabler--eye-off] size-6"></span>
                   <div className="flex-1">
                     <h3 className="font-bold">{tEdit("statusDraft")}</h3>
-                    <p className="text-sm opacity-80">
-                      {tEdit("draftDescription")}
-                    </p>
+                    <p className="text-sm">{tEdit("draftDescription")}</p>
                   </div>
                   <Link
                     href={`/auctions/${auction.id}/items/${item.id}/edit`}
@@ -786,12 +783,7 @@ export default function ItemDetailPage({
                           <span className="text-sm font-medium text-base-content/60 uppercase tracking-wide">
                             {t("bid.currentBid")}
                           </span>
-                          {!isEnded && (
-                            <span className="badge badge-sm badge-success gap-1 animate-pulse">
-                              <span className="w-1.5 h-1.5 rounded-full bg-white"></span>
-                              {tStatus("live")}
-                            </span>
-                          )}
+                          {!isEnded && <StatusBadge status="active" />}
                         </div>
                         <div className="text-4xl font-extrabold text-pen tabular-nums lining-nums tracking-tight mb-2">
                           {item.currency.symbol}
@@ -799,13 +791,16 @@ export default function ItemDetailPage({
                         </div>
                         <div className="flex items-center gap-2 text-xs text-base-content/50">
                           <span className="icon-[tabler--arrow-up] size-3"></span>
-                          {t("bid.startingBid")}: {item.currency.symbol}
-                          {item.startingBid.toFixed(2)}
+                          {t("bid.startingBid")}:{" "}
+                          <span className="text-pen tabular-nums lining-nums">
+                            {item.currency.symbol}
+                            {item.startingBid.toFixed(2)}
+                          </span>
                         </div>
                       </div>
 
                       {isHighestBidder && (
-                        <div className="alert alert-success shadow-sm mb-4 border-none bg-success/10 text-success-content">
+                        <div className="alert alert-success shadow-sm mb-4 border-none bg-success/10">
                           <span className="icon-[tabler--trophy] size-5 text-success"></span>
                           <span className="font-semibold text-success">
                             {t("bid.highestBidder")}
@@ -876,8 +871,11 @@ export default function ItemDetailPage({
                                 {t("bid.yourBid")}
                               </span>
                               <span className="label-text-alt text-base-content/60">
-                                {t("bid.minBid")}: {item.currency.symbol}
-                                {minBid.toFixed(2)}
+                                {t("bid.minBid")}:{" "}
+                                <span className="text-pen tabular-nums lining-nums">
+                                  {item.currency.symbol}
+                                  {minBid.toFixed(2)}
+                                </span>
                               </span>
                             </label>
 
@@ -1007,7 +1005,7 @@ export default function ItemDetailPage({
                                 <div className="font-bold">Winner Contact</div>
                                 <a
                                   href={`mailto:${winnerEmail}`}
-                                  className="text-sm text-info-content underline underline-offset-2 hover:opacity-80 transition-opacity"
+                                  className="text-sm underline underline-offset-2 hover:opacity-80 transition-opacity"
                                 >
                                   {winnerEmail}
                                 </a>

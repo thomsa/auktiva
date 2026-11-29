@@ -155,7 +155,7 @@ export default function LoginPage({
                   <div className="flex flex-col gap-2">
                     <span>{t("emailNotVerified")}</span>
                     {resendStatus === "sent" ? (
-                      <span className="text-sm opacity-80">
+                      <span className="text-sm">
                         {t("verificationEmailSent")}
                       </span>
                     ) : (

@@ -35,6 +35,9 @@
      outline badges and buttons, gradient wordmarks). In light it is the
      action colour itself. */
   --season-action-text: #a51d36;
+  /* On a white surface the action ink is the light cranberry in both
+     themes: 7.42:1 on white. */
+  --action-on-white: #a51d36;
 
   /* Decoration palette */
   --season-pine: #1f5b43;
@@ -106,14 +109,16 @@
    stamps and the marker are not touched. */
 
 :root[data-season="christmas"]
-  :is(
-    .text-primary,
-    .text-primary\/80,
-    .link-primary,
-    .hover\:text-primary:hover,
-    .hover\:text-primary\/80:hover,
-    .group:hover .group-hover\:text-primary
-  ) {
+  :is(.text-primary, .text-primary\/80, .link-primary) {
+  color: var(--season-action-text);
+}
+
+:root[data-season="christmas"]
+  :is(.hover\:text-primary:hover, .hover\:text-primary\/80:hover) {
+  color: var(--season-action-text);
+}
+
+:root[data-season="christmas"] .group:hover .group-hover\:text-primary {
   color: var(--season-action-text);
 }
 
@@ -125,6 +130,12 @@
 :root[data-season="christmas"]
   .btn-primary:is(.btn-outline, .btn-dash, .btn-soft, .btn-ghost, .btn-link) {
   --btn-color: var(--season-action-text);
+}
+
+/* A white button on a coloured band keeps the light cranberry (see
+   --action-on-white in theme.css), not the dark-season text cranberry. */
+:root[data-season="christmas"] .bg-white.text-primary {
+  color: var(--action-on-white);
 }
 
 /* Gradient text (wordmarks, hero headings, avatar initials): a stop on the

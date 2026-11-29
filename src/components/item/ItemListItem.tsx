@@ -52,8 +52,6 @@ export function ItemListItem({
   return (
     <div
       className={`flex items-center gap-4 p-3 bg-base-100/50 hover:bg-base-100 border rounded-xl transition-all duration-200 group ${
-        ended ? "opacity-75" : ""
-      } ${
         isOwnItem
           ? "border-secondary/30 hover:border-secondary/50 bg-secondary/5"
           : "border-base-content/5 hover:border-primary/20"
@@ -70,13 +68,13 @@ export function ItemListItem({
               src={item.thumbnailUrl}
               alt={item.name}
               className={`w-14 h-14 object-cover rounded-lg shadow-sm ${
-                ended ? "grayscale" : ""
+                ended ? "grayscale opacity-75" : ""
               }`}
             />
           ) : (
             <div
               className={`w-14 h-14 bg-base-200 rounded-lg flex items-center justify-center ${
-                ended ? "grayscale" : ""
+                ended ? "grayscale opacity-75" : ""
               }`}
             >
               <span className="icon-[tabler--photo] size-6 text-base-content/20"></span>

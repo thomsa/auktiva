@@ -208,6 +208,7 @@ The palette is paper and inks: a cool white-and-blue paper ground, a navy writin
 - **Ballpoint Blue** (pen): the bid ink. Every bid amount and price, focus outlines, the caret, text selection and the current tab. It is also the default value of the action colour (daisyUI `primary`), which fills primary buttons.
 - **Ballpoint Blue, pressed** (pen-hover): the darker blue of pressed bid ink. daisyUI `accent` takes this value. Primary buttons do not use it on hover: their fill moves 16% toward the ink (`#1d3ba9` in light), so the hover follows a seasonal primary too.
 - **Blue Wash** (pen-wash): the tint behind ghost and menu hovers, the Live stamp and info alerts.
+- **Action on white** (`--action-on-white`): the label of a white button on a coloured band (the landing closing call). It is the light action ink in every theme, `#1f3fbf` (8.33:1 on white), or `#a51d36` (7.42:1) in season, because the dark theme's light action colour would vanish on white.
 
 ### Secondary
 
@@ -215,8 +216,8 @@ The palette is paper and inks: a cool white-and-blue paper ground, a navy writin
 
 ### Tertiary (status stamp pads)
 
-- **Winning Green** (win, daisyUI `success`, on win-wash): Winning, Won and Highest stamps, a winning current bid, and success alerts.
-- **Outbid Amber** (outbid, daisyUI `warning`, on outbid-wash): Outbid and Draft stamps, an outbid current bid, and warnings.
+- **Winning Green** (win, daisyUI `success`, on win-wash): Winning and Won stamps and success alerts. A winning current bid stays in the pen; the stamp beside it carries the standing. The Highest marker on the bid ladder arrives with the ladder in a later change.
+- **Outbid Amber** (outbid, daisyUI `warning`, on outbid-wash): Outbid and Draft stamps and warnings. An outbid current bid stays in the pen.
 - **Closed Navy** (closed): the Ended stamp.
 - **Danger Red** (danger, daisyUI `error`): destructive buttons, invalid fields and field errors.
 
@@ -227,7 +228,7 @@ The palette is paper and inks: a cool white-and-blue paper ground, a navy writin
 - **Bond White** (sheet, `base-100`): every container, the top bar and the tab bar.
 - **Ink Navy** (ink, `base-content`): body text and headings. daisyUI `secondary` and `neutral` also take the ink, so legacy uses of those roles read as navy rather than spreading a second accent.
 - **Ink 78 / 66 / 12** (ink-2, ink-3, ink-4): secondary text, tertiary text and labels, and quiet borders. They are the ink at reduced alpha, never a new grey.
-- **Legacy muted text:** pages not yet redesigned mute text with `text-base-content/50` and `/60`. Both read as ink-3 (66%) in `theme.css`, as do daisyUI's `label` and `fieldset-label`, so they meet 4.5:1 on the sheet, the desk and the deep desk in both themes and in season (lowest: 4.79 on the light season's deep desk). `/40` and lighter are left for decorative icons and placeholders.
+- **Legacy muted text:** pages not yet redesigned mute text with `text-base-content/50` and `/60`. `/40` joins them: all three read as ink-3 (66%) in `theme.css`, as do daisyUI's `label`, `fieldset-label` and table header and footer text, so they meet 4.5:1 on the sheet, the desk and the deep desk in both themes and in season (lowest: 4.79 on the light season's deep desk). `/30` and lighter are left for placeholders and decoration. Ended rows and cards fade their picture only (grayscale and 60–75% opacity on the image); their text stays at full strength and the Ended stamp or marker carries the state. Status washes built from utilities (`bg-warning/10`, `bg-success/10`, `bg-error/5` and so on) mix with the sheet rather than with transparent, so their text contrast does not depend on the surface below.
 - **Hairline** (hair): container borders and chrome dividers.
 - **Ruled Line** (rule): the pale blue line under ladder, ledger and tally rows.
 
@@ -353,7 +354,7 @@ Rubber stamps, not pills: `StatusBadge` (`src/components/common/StatusBadge.tsx`
 
 - **Live dot:** a 7px dot in `currentColor` pulsing on a 2s loop (`animate-pulse`). Under reduced motion it holds still at full strength.
 - **Icon-only marker** (`iconOnly`): a 20px square stamp with the 11px icon (the Live dot for `active`) and the same colours and border, for the corner of a thumbnail or a sidebar row. The label stays as visually hidden text and a `title`, so it is still announced and shown on hover, and long labels in German, Spanish, Hungarian or Polish never spill over a name. Where a row already shows Won or Lost, it needs no Ended corner marker.
-- **Faded rows:** a row that fades because its item ended fades its picture and text, never its stamp or marker, so stamps keep their 4.5:1.
+- **Faded rows:** a row or card that fades because its item or auction ended fades its picture only, never its text, stamp or marker, so everything readable keeps 4.5:1.
 - **Label override:** a status stamp takes an optional `label` for wording that speaks about an auction rather than an item (`auction.card.ended`, `auction.overview.status.live`), so grammatical gender and the auction's own words (German "Läuft", Spanish "Finalizada") are kept.
 - **Ended is never red:** every ended or closed indicator uses the `ended` stamp, its icon-only marker or `text-closed`; danger red stays for destructive actions and errors.
 - **Variants** (`variant` with a `label` from the caller's existing translation key): `draft` (outbid amber, dashed, eye-off icon), `mine` (Your listing, marker red on the sheet) and `role` (ink-2 on the sheet). No icon on `mine` and `role`.

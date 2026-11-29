@@ -404,9 +404,7 @@ function ListingCard({
   return (
     <Link
       href={`/auctions/${item.auctionId}/items/${item.id}`}
-      className={`card bg-base-100 border border-secondary/20 hover:border-secondary/40 hover:shadow-lg transition-all ${
-        ended ? "opacity-70" : ""
-      }`}
+      className="card bg-base-100 border border-secondary/20 hover:border-secondary/40 hover:shadow-lg transition-all"
     >
       <div className="card-body p-4">
         <div className="flex gap-4">
@@ -417,13 +415,13 @@ function ListingCard({
                 src={item.thumbnailUrl}
                 alt={item.name}
                 className={`w-16 h-16 object-cover rounded-lg shadow-sm ${
-                  ended ? "grayscale" : ""
+                  ended ? "grayscale opacity-70" : ""
                 }`}
               />
             ) : (
               <div
                 className={`w-16 h-16 bg-base-200 rounded-lg flex items-center justify-center ${
-                  ended ? "grayscale" : ""
+                  ended ? "grayscale opacity-70" : ""
                 }`}
               >
                 <span className="icon-[tabler--photo] size-6 text-base-content/30"></span>

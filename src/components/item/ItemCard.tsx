@@ -52,8 +52,6 @@ export function ItemCard({
   return (
     <div
       className={`card bg-base-100/50 backdrop-blur-sm border hover:shadow-lg transition-all duration-300 relative group overflow-hidden ${
-        ended ? "opacity-75" : ""
-      } ${
         isOwnItem
           ? "border-secondary/30 hover:border-secondary/50 hover:shadow-secondary/5"
           : "border-base-content/5 hover:border-primary/20 hover:shadow-primary/5"
@@ -70,7 +68,7 @@ export function ItemCard({
               src={item.thumbnailUrl}
               alt={item.name}
               className={`w-full h-full object-cover transition-transform duration-500 group-hover:scale-105 ${
-                ended ? "grayscale" : ""
+                ended ? "grayscale opacity-75" : ""
               }`}
             />
             {item.isPublished === false && isOwnItem ? (
@@ -110,11 +108,7 @@ export function ItemCard({
             )}
           </figure>
         ) : (
-          <figure
-            className={`h-48 bg-base-200/50 flex items-center justify-center relative ${
-              ended ? "grayscale" : ""
-            }`}
-          >
+          <figure className="h-48 bg-base-200/50 flex items-center justify-center relative">
             <span className="icon-[tabler--photo] size-12 text-base-content/10 group-hover:scale-110 transition-transform duration-300"></span>
             {item.isPublished === false && isOwnItem ? (
               <div className="absolute top-3 left-3">
@@ -170,7 +164,7 @@ export function ItemCard({
               </div>
             )}
             {bidStatus === "lost" && (
-              <div className="badge badge-ghost badge-sm gap-1 shadow-sm font-bold shrink-0 opacity-70">
+              <div className="badge badge-ghost badge-sm gap-1 shadow-sm font-bold shrink-0">
                 <span className="icon-[tabler--x] size-3"></span>
                 {t("status.lost")}
               </div>

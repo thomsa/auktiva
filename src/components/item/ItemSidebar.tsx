@@ -100,9 +100,7 @@ export function ItemSidebar({
                           </div>
                         )}
                       </div>
-                      <div
-                        className={`flex-1 min-w-0 ${ended ? "opacity-60" : ""}`}
-                      >
+                      <div className="flex-1 min-w-0">
                         <div className="font-medium truncate">{item.name}</div>
                         <div className="text-sm font-semibold text-pen tabular-nums lining-nums">
                           {item.currency.symbol}

@@ -46,9 +46,7 @@ export function AuctionCard({ auction }: AuctionCardProps) {
   return (
     <Link
       href={href}
-      className={`card bg-base-100/50 backdrop-blur-sm border border-base-content/5 shadow-lg hover:shadow-xl hover:-translate-y-1 transition-all duration-300 group ${
-        ended ? "opacity-70" : ""
-      }`}
+      className="card bg-base-100/50 backdrop-blur-sm border border-base-content/5 shadow-lg hover:shadow-xl hover:-translate-y-1 transition-all duration-300 group"
     >
       <figure className="h-48 bg-base-200/50 relative overflow-hidden">
         {auction.thumbnailUrl ? (
@@ -57,13 +55,13 @@ export function AuctionCard({ auction }: AuctionCardProps) {
             src={auction.thumbnailUrl}
             alt={auction.name}
             className={`w-full h-full object-cover transition-transform duration-500 group-hover:scale-105 ${
-              ended ? "grayscale" : ""
+              ended ? "grayscale opacity-70" : ""
             }`}
           />
         ) : (
           <div
             className={`w-full h-full flex items-center justify-center bg-base-200/50 ${
-              ended ? "grayscale" : ""
+              ended ? "grayscale opacity-70" : ""
             }`}
           >
             <span className="icon-[tabler--gavel] size-12 text-base-content/10 group-hover:scale-110 transition-transform duration-300"></span>

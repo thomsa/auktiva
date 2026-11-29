@@ -129,12 +129,13 @@ the app's supported browsers already handle in today's CSS.
 Amounts use `text-pen` (via `PriceDisplay` and the stamp-adjacent helpers);
 buttons use daisyUI `btn-primary`. Outside the season `--color-primary`
 equals `--pen`. The season overrides only `--color-primary`,
-`--color-primary-content` and the desk/rule/sheet tints (D7), never `--pen`.
+`--color-primary-content`, the action-text tone `--season-action-text` and
+the desk/rule/sheet tints (D7), never `--pen`.
 
 ### D4. Component-level look through daisyUI 5 component variables
 
-Buttons, inputs, badges, alerts and menus keep their daisyUI classes. A
-single block in `theme.css` (see the implementation note) tunes them through daisyUI 5's
+Buttons, inputs, badges, alerts and menus keep their daisyUI classes.
+`theme.css` (see the implementation note) tunes them through daisyUI 5's
 own variables and small overrides: default `.btn` on the sheet with an
 `ink-4` border (hover: desk fill, 30% ink border), `btn-ghost` hover in pen
 wash, no button shadow or noise, 40px default height, 1px press nudge,
@@ -146,7 +147,11 @@ _Implementation note:_ daisyUI 5 emits its components inside Tailwind's
 `@layer components` block cannot override them. The tuning therefore sits in
 `@layer utilities { @layer daisyui { l1 { l2 { l3 } } } }`, each rule in the
 sub-layer daisyUI uses for that selector. Size modifiers and Tailwind
-utilities on an element still win.
+utilities on an element still win. Two small blocks follow it: a final
+`@layer utilities` block that lifts the legacy muted text steps
+(`text-base-content/50` and `/60`) to the ink-3 contrast and keeps every focus
+outline in pen, and an `@layer components` block that adds the alert icon to
+field error text.
 
 `src/components/ui/button.tsx`, `AlertMessage.tsx`, `EmptyState.tsx` and
 `toast.tsx` get only the class changes these defaults do not cover.

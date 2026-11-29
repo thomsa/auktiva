@@ -130,22 +130,16 @@ function BidItemCard({ item, userId }: { item: BidItem; userId: string }) {
           </div>
         )}
       </div>
-      {/* An ended row fades its picture and text, never its stamp */}
+      {/* An ended row fades its picture only; text and stamps stay legible */}
       <div className="flex-1 min-w-0">
-        <div
-          className={`font-medium text-sm truncate ${ended ? "opacity-60" : ""}`}
-        >
-          {item.name}
-        </div>
-        <div
-          className={`text-xs text-base-content/60 truncate ${ended ? "opacity-60" : ""}`}
-        >
+        <div className={`font-medium text-sm truncate`}>{item.name}</div>
+        <div className={`text-xs text-base-content/60 truncate`}>
           {item.auctionName}
         </div>
         <div className="flex items-center gap-2 mt-1">
           <StatusBadge status={status} size="xs" />
           <span
-            className={`text-xs font-semibold text-pen tabular-nums lining-nums ${ended ? "opacity-60" : ""}`}
+            className={`text-xs font-semibold text-pen tabular-nums lining-nums`}
           >
             {item.currencySymbol}
             {(item.currentBid || 0).toFixed(0)}
@@ -202,16 +196,10 @@ function UserItemCard({ item }: { item: UserItem }) {
           </div>
         ) : null}
       </div>
-      {/* An ended row fades its picture and text, never its stamps */}
+      {/* An ended row fades its picture only; text and stamps stay legible */}
       <div className="flex-1 min-w-0">
-        <div
-          className={`font-medium text-sm truncate ${ended ? "opacity-60" : ""}`}
-        >
-          {item.name}
-        </div>
-        <div
-          className={`text-xs text-base-content/60 truncate ${ended ? "opacity-60" : ""}`}
-        >
+        <div className={`font-medium text-sm truncate`}>{item.name}</div>
+        <div className={`text-xs text-base-content/60 truncate`}>
           {item.auctionName}
         </div>
         <div className="flex items-center gap-2 mt-1">
@@ -227,7 +215,7 @@ function UserItemCard({ item }: { item: UserItem }) {
             </span>
           )}
           <span
-            className={`text-xs font-semibold text-pen tabular-nums lining-nums ${ended ? "opacity-60" : ""}`}
+            className={`text-xs font-semibold text-pen tabular-nums lining-nums`}
           >
             {item.currencySymbol}
             {(item.currentBid || item.startingBid).toFixed(0)}

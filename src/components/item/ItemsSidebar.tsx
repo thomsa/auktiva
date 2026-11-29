@@ -167,8 +167,8 @@ function SidebarItemCard({
             isOutbid={isOutbid}
           />
         </div>
-        {/* An ended row fades its picture and text, never its marker */}
-        <div className={`flex-1 min-w-0 ${isEnded ? "opacity-60" : ""}`}>
+        {/* An ended row fades its picture only; text and marker stay legible */}
+        <div className="flex-1 min-w-0">
           <div
             className={`font-medium truncate text-sm ${
               isActive ? "text-primary" : ""

@@ -109,6 +109,10 @@
     --lift-hover:
       0 14px 28px -16px rgb(20 33 61 / 0.35), 0 2px 6px rgb(20 33 61 / 0.06);
     --ease: cubic-bezier(0.16, 1, 0.3, 1);
+    /* The action colour as text on a white surface (a white button on a
+       coloured band), in every theme: the light action ink. The season
+       sets its own in christmas.css. */
+    --action-on-white: #1f3fbf;
   }
 
   [data-theme="dark"] {
@@ -524,6 +528,15 @@
             );
           }
 
+          /* Table header and footer text at ink-3 too (daisyUI: 60%) */
+          .table :where(thead, tfoot) {
+            color: color-mix(
+              in oklab,
+              var(--color-base-content) 66%,
+              transparent
+            );
+          }
+
           /* Alerts */
           .alert {
             gap: 10px;
@@ -579,12 +592,15 @@
  */
 
 @layer utilities {
-  /* Pages not yet redesigned mute text with base-content at 50% or 60%.
-     With the bid-sheet ink those steps fall below 4.5:1 (light 60% is 4.32
-     on the sheet), so both read as ink-3 (66%): 5.23 on the sheet, 5.04 on
-     the desk and 4.86 on the deep desk in light (season desks 5.00 and
-     4.79), 6.79 or more in dark. 40% and below stay as they are; they are
-     used for decorative icons and placeholders. */
+  /* Pages not yet redesigned mute text with base-content at 40%, 50% or
+     60%. With the bid-sheet ink those steps fall below 4.5:1 (light 60% is
+     4.32 on the sheet, 40% is 2.42), so all three read as ink-3 (66%): 5.23
+     on the sheet, 5.04 on the desk and 4.86 on the deep desk in light
+     (season desks 5.00 and 4.79), 6.79 or more in dark. The few decorative
+     icons at 40% (photo placeholders, external-link marks) darken with
+     them and stay quieter than the ink. 30% and lighter are left for
+     placeholders and decoration. */
+  .text-base-content\/40,
   .text-base-content\/50,
   .text-base-content\/60 {
     color: color-mix(in oklab, var(--color-base-content) 66%, transparent);
@@ -595,6 +611,71 @@
      currentColor. Fields keep their own border and ring instead. */
   :focus-visible:not(.input, .select, .textarea, .input *, .select *) {
     outline-color: var(--pen);
+  }
+
+  /* ...and appears at once: Tailwind's transition-colors would otherwise
+     fade the outline in from the text colour. */
+  .transition-colors:focus-visible {
+    transition-property:
+      color, background-color, border-color, text-decoration-color, fill, stroke;
+  }
+
+  /* A white button on a coloured band (the landing closing call) keeps the
+     light action ink as its label in every theme: 8.33:1 on white. */
+  .bg-white.text-primary {
+    color: var(--action-on-white);
+  }
+
+  /* Status washes behind status text (warning, success, error and info
+     boxes built from Tailwind utilities) mix with the sheet instead of with
+     transparent, so the text contrast no longer depends on the surface
+     under them, such as the season's green desk. */
+  .bg-warning\/5 {
+    background-color: color-mix(
+      in oklab,
+      var(--color-warning) 5%,
+      var(--color-base-100)
+    );
+  }
+
+  .bg-warning\/10 {
+    background-color: color-mix(
+      in oklab,
+      var(--color-warning) 10%,
+      var(--color-base-100)
+    );
+  }
+
+  .bg-success\/10 {
+    background-color: color-mix(
+      in oklab,
+      var(--color-success) 10%,
+      var(--color-base-100)
+    );
+  }
+
+  .bg-error\/5 {
+    background-color: color-mix(
+      in oklab,
+      var(--color-error) 5%,
+      var(--color-base-100)
+    );
+  }
+
+  .bg-error\/10 {
+    background-color: color-mix(
+      in oklab,
+      var(--color-error) 10%,
+      var(--color-base-100)
+    );
+  }
+
+  .bg-info\/10 {
+    background-color: color-mix(
+      in oklab,
+      var(--color-info) 10%,
+      var(--color-base-100)
+    );
   }
 }
 

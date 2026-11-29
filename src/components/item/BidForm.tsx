@@ -141,14 +141,17 @@ export function BidForm({
               </span>
             )}
           </div>
-          <div className="text-3xl font-bold text-pen">
+          <div className="text-3xl font-bold text-pen tabular-nums lining-nums">
             {item.currency.symbol}
             {(item.currentBid || item.startingBid).toFixed(2)}
           </div>
           {item.currentBid && (
             <div className="text-sm text-base-content/60 mt-1">
-              {t("startingBid")}: {item.currency.symbol}
-              {item.startingBid.toFixed(2)}
+              {t("startingBid")}:{" "}
+              <span className="text-pen tabular-nums lining-nums">
+                {item.currency.symbol}
+                {item.startingBid.toFixed(2)}
+              </span>
             </div>
           )}
         </div>
@@ -179,8 +182,11 @@ export function BidForm({
               <label className="label">
                 <span className="label-text">{t("yourBid")}</span>
                 <span className="label-text-alt">
-                  {t("minBid")}: {item.currency.symbol}
-                  {minBid.toFixed(2)}
+                  {t("minBid")}:{" "}
+                  <span className="text-pen tabular-nums lining-nums">
+                    {item.currency.symbol}
+                    {minBid.toFixed(2)}
+                  </span>
                 </span>
               </label>
               <div className="input">
@@ -254,7 +260,7 @@ export function BidForm({
           </div>
           <div className="flex justify-between">
             <span className="text-base-content/60">{t("minIncrement")}</span>
-            <span>
+            <span className="text-pen tabular-nums lining-nums">
               {item.currency.symbol}
               {item.minBidIncrement.toFixed(2)}
             </span>

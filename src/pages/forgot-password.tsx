@@ -96,13 +96,11 @@ export default function ForgotPasswordPage() {
 
             {success ? (
               <div className="space-y-6">
-                <div className="alert alert-success shadow-lg border-none bg-success/10 text-success-content">
+                <div className="alert alert-success shadow-lg border-none bg-success/10">
                   <span className="icon-[tabler--mail-check] size-6"></span>
                   <div>
                     <h3 className="font-bold">{t("successTitle")}</h3>
-                    <div className="text-sm opacity-90 mt-1">
-                      {t("successMessage")}
-                    </div>
+                    <div className="text-sm mt-1">{t("successMessage")}</div>
                   </div>
                 </div>
 

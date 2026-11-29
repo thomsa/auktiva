@@ -1053,8 +1053,18 @@ function EditableCell({
       }`}
       onClick={() => !disabled && onStartEdit()}
     >
-      {prefix && <span className="text-base-content/60">{prefix}</span>}
-      {value}
+      {type === "number" ? (
+        // Amounts (starting bid, minimum increment) are bid ink
+        <span className="text-pen tabular-nums lining-nums">
+          {prefix}
+          {value}
+        </span>
+      ) : (
+        <>
+          {prefix && <span className="text-base-content/60">{prefix}</span>}
+          {value}
+        </>
+      )}
     </div>
   );
 }
