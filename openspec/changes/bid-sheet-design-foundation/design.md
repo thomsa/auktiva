@@ -423,9 +423,14 @@ tokenised TV link (change 4).
    cursor and controls hide after 3.5s idle. Bidder names always use the
    member view, never the item owner's view. Depends on change 2.
 5. **`landing-dashboard-redesign`.** Landing sections in the bid-sheet look,
-   with the hero bid sheet as a paper ticket; copy rewritten per `PRODUCT.md`
-   (no "free forever" or "no limits", `landing.json` `freeForever` and the
-   hero description; "450+ auctions" is the only figure); the
+   with the hero's live example as a paper ticket. "Bid sheet" is the
+   design's internal name only: user-facing copy never says "bid sheet"
+   (owner decision, 2026-11-29). The hero keeps its current headline,
+   "Free Auction Platform / Simple and Social" (`landing.json` `hero.title` and
+   `hero.titleHighlight`, all locales unchanged). Copy changes are limited to
+   what `PRODUCT.md` requires: no "free forever" or "no limits" (`freeForever`
+   and the "100% free … No fees, no limits" hero description); "450+ auctions"
+   is the only figure. The
    `ImpactVisualization` with the invented $124,500 replaced by a winners-list
    section; "Four simple steps" fixed to match the five rendered steps;
    landing navbar and footer; the dashboard header tally, my-bids rows and
