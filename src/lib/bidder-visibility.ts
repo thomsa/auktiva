@@ -37,3 +37,23 @@ export function redactHighestBidderId(
   if (displayedBids[0]?.user?.id === highestBidderId) return highestBidderId;
   return null;
 }
+
+/**
+ * Redact `highestBidderId` in list contexts (auction item lists, the item
+ * page sidebar, the dashboard), which do not load the top bid. The id is kept
+ * when it is the viewer's own, when the viewer created the item (the owner
+ * sees every bidder), or in a VISIBLE auction. Every other case is `null`,
+ * PER_BID included, because a list cannot tell whether the top bid was
+ * placed anonymously.
+ */
+export function redactListedHighestBidderId(
+  highestBidderId: string | null,
+  viewerId: string,
+  context: { isItemOwner: boolean; bidderVisibility: string },
+): string | null {
+  if (!highestBidderId) return null;
+  if (highestBidderId === viewerId) return highestBidderId;
+  if (context.isItemOwner) return highestBidderId;
+  if (context.bidderVisibility === "VISIBLE") return highestBidderId;
+  return null;
+}

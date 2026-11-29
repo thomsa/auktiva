@@ -66,7 +66,10 @@ export type UpdateItemBody = z.infer<typeof updateItemSchema>;
  * GET /api/auctions/[id]/items - List auction items
  */
 export const listItems: ApiHandler = async (_req, res, ctx) => {
-  const items = await itemService.getAuctionItems(ctx.params.id);
+  const items = await itemService.getAuctionItems(
+    ctx.params.id,
+    ctx.session!.user.id,
+  );
   res.status(200).json(items);
 };
 
@@ -123,7 +126,9 @@ export const getItem: ApiHandler = async (_req, res, ctx) => {
   const auctionId = ctx.params.id;
   const itemId = ctx.params.itemId;
 
-  const item = await itemService.getItemForDetailPage(itemId);
+  // An item from another auction must not be read through this auction's
+  // membership and visibility rules.
+  const item = await itemService.getItemForDetailPage(itemId, auctionId);
 
   if (!item) {
     throw new NotFoundError("Item not found");

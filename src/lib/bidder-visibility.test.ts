@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   isBidderIdentityHidden,
   redactHighestBidderId,
+  redactListedHighestBidderId,
 } from "./bidder-visibility";
 
 test("isBidderIdentityHidden follows the auction mode and per-bid flag", () => {
@@ -57,4 +58,60 @@ test("no highest bidder or no bids gives null", () => {
   assert.equal(redactHighestBidderId(null, "viewer", []), null);
   assert.equal(redactHighestBidderId(null, "viewer", [named("user_a")]), null);
   assert.equal(redactHighestBidderId("user_a", "viewer", []), null);
+});
+
+const member = { isItemOwner: false };
+
+test("a listed item keeps the viewer's own highest bid in every mode", () => {
+  for (const bidderVisibility of ["VISIBLE", "ANONYMOUS", "PER_BID"]) {
+    assert.equal(
+      redactListedHighestBidderId("me", "me", { ...member, bidderVisibility }),
+      "me",
+    );
+  }
+});
+
+test("the item owner keeps the listed highest bidder in every mode", () => {
+  for (const bidderVisibility of ["VISIBLE", "ANONYMOUS", "PER_BID"]) {
+    assert.equal(
+      redactListedHighestBidderId("user_a", "owner", {
+        isItemOwner: true,
+        bidderVisibility,
+      }),
+      "user_a",
+    );
+  }
+});
+
+test("a VISIBLE auction keeps the listed highest bidder for members", () => {
+  assert.equal(
+    redactListedHighestBidderId("user_a", "viewer", {
+      ...member,
+      bidderVisibility: "VISIBLE",
+    }),
+    "user_a",
+  );
+});
+
+test("ANONYMOUS and PER_BID lists hide another member's highest bid", () => {
+  // PER_BID too: a list does not load the top bid's anonymity flag.
+  for (const bidderVisibility of ["ANONYMOUS", "PER_BID", "UNKNOWN"]) {
+    assert.equal(
+      redactListedHighestBidderId("user_a", "viewer", {
+        ...member,
+        bidderVisibility,
+      }),
+      null,
+    );
+  }
+});
+
+test("a listed item without a highest bidder stays null", () => {
+  assert.equal(
+    redactListedHighestBidderId(null, "viewer", {
+      isItemOwner: true,
+      bidderVisibility: "VISIBLE",
+    }),
+    null,
+  );
 });

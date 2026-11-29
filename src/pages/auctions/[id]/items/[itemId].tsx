@@ -211,7 +211,8 @@ export default function ItemDetailPage({
   // When realtime is disconnected: falls back to polling
   const swrConfig = useRealtimeSWRConfig(baseRefreshInterval, itemChannel);
 
-  // Live bids whose currency profile this page could not resolve yet.
+  // Live bids that still need the item API: a currency profile this page
+  // could not resolve yet, or a hidden bidder this viewer may know more about.
   const [bidRevalidation] = useState(createBidRevalidationTracker);
 
   // Fetch latest item data with SWR
@@ -254,8 +255,9 @@ export default function ItemDetailPage({
         },
         {
           // SWR asks after applying the update above. While a bid still lacks
-          // its currency profile, every bid mutation refetches, because SWR
-          // drops a refetch that a newer mutation overlaps.
+          // its currency profile or hides its bidder, every bid mutation
+          // refetches, because SWR drops a refetch that a newer mutation
+          // overlaps.
           revalidate: bidRevalidation.shouldRevalidate,
         },
       );

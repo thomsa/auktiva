@@ -3,6 +3,7 @@ import { queueOutbidEmail } from "@/lib/email/service";
 import * as notificationService from "./notification.service";
 import { publish, Events, Channels } from "@/lib/realtime";
 import { buildBidNewEvent } from "@/lib/realtime/bid-event";
+import { redactListedHighestBidderId } from "@/lib/bidder-visibility";
 import type { BidOutbidEvent } from "@/lib/realtime/events";
 import type { Bid } from "@/generated/prisma/client";
 
@@ -222,7 +223,14 @@ export async function getUserBidItems(userId: string): Promise<UserBidItem[]> {
       auctionItem: {
         include: {
           currency: { select: { code: true, symbol: true } },
-          auction: { select: { id: true, name: true, endDate: true } },
+          auction: {
+            select: {
+              id: true,
+              name: true,
+              endDate: true,
+              bidderVisibility: true,
+            },
+          },
           images: {
             select: { url: true },
             orderBy: { order: "asc" },
@@ -255,7 +263,10 @@ export async function getUserBidItems(userId: string): Promise<UserBidItem[]> {
     thumbnailUrl: item.images[0]?.url ? getPublicUrl(item.images[0].url) : null,
     currentBid: item.currentBid,
     startingBid: item.startingBid,
-    highestBidderId: item.highestBidderId,
+    highestBidderId: redactListedHighestBidderId(item.highestBidderId, userId, {
+      isItemOwner: item.creatorId === userId,
+      bidderVisibility: item.auction.bidderVisibility,
+    }),
     endDate: item.endDate?.toISOString() || null,
     createdAt: item.createdAt.toISOString(),
     currencySymbol: item.currency.symbol,
