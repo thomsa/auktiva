@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import {
@@ -201,7 +202,7 @@ export function LotEditLink({
   return (
     <Link
       href={href}
-      className={`btn btn-sm btn-square z-[3] border-base-content/15 bg-base-100 text-base-content shadow-sm pointer-coarse:size-11 ${className}`}
+      className={`btn btn-sm btn-square z-[3] border-base-content/15 bg-base-100 text-base-content shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pen pointer-coarse:size-11 ${className}`}
       aria-label={label}
       title={label}
     >
@@ -224,10 +225,12 @@ function LotPhoto({
   item,
   ended,
   stamp,
+  children,
 }: {
   item: LotItem;
   ended: boolean;
   stamp: LotStampKind | null;
+  children?: ReactNode;
 }) {
   return (
     <figure className="relative -mx-[18px] mt-3.5 aspect-[16/10] overflow-hidden bg-base-200">
@@ -255,6 +258,7 @@ function LotPhoto({
           className="pointer-events-none absolute left-3 top-3 z-[2]"
         />
       )}
+      {children}
     </figure>
   );
 }
@@ -284,30 +288,27 @@ export function ItemCard({
         glowKey={glowKey}
         className="flex flex-col px-[18px] pt-[18px]"
       >
-        <div
-          className={`mt-1 flex min-h-12 items-center gap-2.5 ${
-            lot.canEdit ? "pe-10 pointer-coarse:pe-12" : ""
-          }`}
-        >
+        <div className="mt-1 flex min-h-12 flex-wrap items-center gap-x-2.5 gap-y-1">
           {lot.isDraft ? (
             <DraftStamp />
           ) : (
             <LotMarker number={item.lotNumber} index={index} />
           )}
-          <h3 className="line-clamp-2 min-w-0 text-base font-extrabold leading-[1.22] tracking-[-0.01em] wrap-anywhere">
+          <h3 className="line-clamp-2 min-w-0 flex-1 basis-32 text-base font-extrabold leading-[1.22] tracking-[-0.01em] wrap-break-word">
             <Link href={lot.itemHref} className={lotTitleLinkClass}>
               {item.name}
             </Link>
           </h3>
         </div>
-        {lot.canEdit && (
-          <LotEditLink
-            href={lot.editHref}
-            itemName={item.name}
-            className="absolute right-3.5 top-3.5 opacity-0 transition-opacity duration-200 group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100"
-          />
-        )}
-        <LotPhoto item={item} ended={lot.ended} stamp={lot.stamp} />
+        <LotPhoto item={item} ended={lot.ended} stamp={lot.stamp}>
+          {lot.canEdit && (
+            <LotEditLink
+              href={lot.editHref}
+              itemName={item.name}
+              className="absolute right-3 top-3 opacity-0 transition-opacity duration-200 group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100"
+            />
+          )}
+        </LotPhoto>
         <p className="mt-3 line-clamp-2 min-h-[2.4375rem] grow text-[0.8125rem] leading-[1.5] text-ink-3">
           {item.description ? stripHtmlTags(item.description) : null}
         </p>

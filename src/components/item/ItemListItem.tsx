@@ -133,7 +133,7 @@ export function ItemListItem({
           ) : (
             <LotMarker number={item.lotNumber} index={index} />
           )}
-          <h3 className="line-clamp-2 min-w-0 flex-1 basis-24 text-[0.9375rem] font-extrabold leading-[1.25] tracking-[-0.01em] wrap-anywhere">
+          <h3 className="line-clamp-2 min-w-0 flex-1 basis-24 text-[0.9375rem] font-extrabold leading-[1.25] tracking-[-0.01em] wrap-break-word">
             <Link href={lot.itemHref} className={lotTitleLinkClass}>
               {item.name}
             </Link>
