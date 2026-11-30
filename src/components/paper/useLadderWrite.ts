@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { usePrefersReducedMotion } from "@/components/seasonal/useSeason";
 import type { LadderBid } from "@/lib/ladder-bid";
 
-export const LADDER_STRIKE_MS = 380;
+export const LADDER_STRIKE_MS = 420;
 export const LADDER_WRITE_MS = 500;
 
 interface SeenLines {
