@@ -356,7 +356,7 @@
       "totalNote": "A jelenlegi legmagasabb licitek összege. Az elszámolás az aukció után, offline történik.",
       "bids": "{count, plural, one {# licit} other {# licit}}",
       "lotsWithBids": "{withBids, plural, one {{total} tételből # kapott licitet} other {{total} tételből # kapott licitet}}",
-      "closesIn": "A licitálás {time} múlva zárul",
+      "closesIn": "A licitálás <b>{time}</b> múlva zárul",
       "closed": "A licitálás lezárult",
       "latest": "Legutóbbi licit: {name}, {amount}, {lot}. tétel",
       "latestItem": "Legutóbbi licit: {name}, {amount}, {item}",

@@ -71,7 +71,7 @@ function TicketFooter({
 
   return (
     <div className="tv-ticket-foot">
-      <span>{t("ticketBids", { count: bidCount })}</span>
+      {bidCount > 0 && <span>{t("ticketBids", { count: bidCount })}</span>}
       {lastBidAt && tick !== null && (
         <time dateTime={lastBidAt}>
           {formatRelativeTime(notAfterNow(lastBidAt))}

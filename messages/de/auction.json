@@ -356,7 +356,7 @@
       "totalNote": "Summe der aktuellen Höchstgebote. Wird nach der Auktion offline abgerechnet.",
       "bids": "{count, plural, one {# Gebot} other {# Gebote}}",
       "lotsWithBids": "{withBids, plural, one {# von {total} Losen hat Gebote} other {# von {total} Losen haben Gebote}}",
-      "closesIn": "Bieten endet in {time}",
+      "closesIn": "Bieten endet in <b>{time}</b>",
       "closed": "Bieten beendet",
       "latest": "Zuletzt: {name} bietet {amount} auf Los {lot}",
       "latestItem": "Zuletzt: {name} bietet {amount} auf {item}",
