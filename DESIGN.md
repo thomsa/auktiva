@@ -53,6 +53,14 @@ colors:
   season-dark-rule: "#24443a"
   season-dark-hair: "rgb(233 238 249 / 0.09)"
   season-dark-action-text: "#f06b82"
+  season-fir: "#2f7a59"
+  paper: "#f9f6ef"
+  paper-deep: "#f1ece2"
+  paper-edge: "rgb(232 225 210 / 0.55)"
+  paper-pen: "#1d3bb5"
+  paper-marker: "#c41f36"
+  paper-win: "#0a6b3b"
+  paper-outbid: "#a14d06"
 typography:
   display:
     fontFamily: "Libre Franklin, ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif"
@@ -106,6 +114,7 @@ typography:
     lineHeight: 1
     letterSpacing: "0.08em"
 rounded:
+  paper: "3px"
   stamp: "4px"
   sheet: "6px"
   control: "6px"
@@ -174,6 +183,11 @@ components:
     backgroundColor: "{colors.outbid-wash}"
     textColor: "{colors.outbid}"
     rounded: "{rounded.control}"
+  paper-ticket:
+    # The same paper and dark ink in light, dark and season.
+    backgroundColor: "{colors.paper}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.paper}"
 ---
 
 # Design System: Auktiva
@@ -186,7 +200,7 @@ Auktiva borrows the paper bid sheet that sits beside each lot at a charity fair.
 
 The system is dense but calm. There is one container (the sheet), one typeface (Libre Franklin) and one ink for bids (pen blue). Hierarchy comes from weight (400 to 900) and from rules: a 2px ink rule heads a ledger, and 1px pale-blue lines separate its rows. It rejects the category default of photo cards with a price pill on a grey grid.
 
-The palette, type, focus and motion rules ship as one foundation in `src/styles/theme.css`, on Tailwind 4 and daisyUI 5. daisyUI's `light` and `dark` themes are customised in place, so the `data-theme` attribute and the Light, Dark and System preference (`auktiva-theme`) work as before. Pages that have not been redesigned yet pick the palette up through daisyUI's tokens. The bid ladder, paper tickets, the lot marker and the TV view arrive in later changes.
+The palette, type, focus and motion rules ship as one foundation in `src/styles/theme.css`, on Tailwind 4 and daisyUI 5. daisyUI's `light` and `dark` themes are customised in place, so the `data-theme` attribute and the Light, Dark and System preference (`auktiva-theme`) work as before. Pages that have not been redesigned yet pick the palette up through daisyUI's tokens. On the auction page each lot is a paper ticket with a lot marker and a bid ladder, updated live (see Paper ticket, Lot marker, Bid ladder and Live lots). The item page ticket and the TV view arrive in later changes.
 
 A seasonal layer dresses the hall for the Christmas fair from 20 November to 6 January. It adds decoration and recolours the action colour, and it never touches what a bid, a deadline or a status means.
 
@@ -216,8 +230,8 @@ The palette is paper and inks: a cool white-and-blue paper ground, a navy writin
 
 ### Tertiary (status stamp pads)
 
-- **Winning Green** (win, daisyUI `success`, on win-wash): Winning and Won stamps and success alerts. A winning current bid stays in the pen; the stamp beside it carries the standing. The Highest marker on the bid ladder arrives with the ladder in a later change.
-- **Outbid Amber** (outbid, daisyUI `warning`, on outbid-wash): Outbid and Draft stamps and warnings. An outbid current bid stays in the pen.
+- **Winning Green** (win, daisyUI `success`, on win-wash): Winning and Won stamps and success alerts. A winning current bid stays in the pen; the stamp beside it carries the standing. The one exception is the bid ladder's current row, which turns green when the viewer leads (see Bid ladder).
+- **Outbid Amber** (outbid, daisyUI `warning`, on outbid-wash): Outbid and Draft stamps and warnings. An outbid current bid stays in the pen, except on the bid ladder's current row, which turns amber when the viewer is outbid.
 - **Closed Navy** (closed): the Ended stamp.
 - **Danger Red** (danger, daisyUI `error`): destructive buttons, invalid fields and field errors.
 
@@ -266,7 +280,7 @@ Redeclaring `--pen` or `--color-base-content` on an element re-themes every one 
 
 **The Danger Is Destructive Rule.** Danger red marks destructive actions only (Close auction, End bidding, Delete), plus invalid fields and their error text. It is never an accent and never a status.
 
-**The Season Never Rewrites the Sheet Rule.** Under `data-season="christmas"` only the action colour (`--color-primary` and its content colour), the desk, the deep desk and the ruled line change, plus the sheet and hairline in dark mode. The action colour becomes cranberry (`season-action`). `--pen`, `--marker`, `--closed`, `--color-success`, `--color-warning` and `--color-error` keep their base values all year, so prices, closing times and stamps read the same in December.
+**The Season Never Rewrites the Sheet Rule.** Under `data-season="christmas"` only the action colour (`--color-primary` and its content colour), the desk, the deep desk and the ruled line change, plus the sheet and hairline in dark mode. The action colour becomes cranberry (`season-action`). `--pen`, `--marker`, `--closed`, `--color-success`, `--color-warning` and `--color-error` keep their base values all year, so prices, closing times and stamps read the same in December. On paper, only the action colour changes (see Paper ticket); the paper and its inks stay as they are.
 
 ## Typography
 
@@ -319,7 +333,7 @@ Depth is paper on a desk: nearly flat. daisyUI's depth and noise are off (`--dep
 
 Corners are gently cut paper. daisyUI's shape tokens carry them: `--radius-box` and `--radius-field` are 6px (sheets, cards, alerts, buttons and fields), and `--radius-selector` is 4px (checkboxes, toggles, badges and stamps). Large buttons, popovers and the toast round to 8px, and dialogs to 10px. Avatars and the notification count are round. Borders are 1px (`--border`).
 
-The hand-drawn forms are the red marker ring around the brand gavel (an open, slightly overshooting circle with a round cap), and, arriving with the bid ladder and paper tickets, the struck bid line, the tilted lot numeral and the perforated tear-off edge.
+The hand-drawn forms are the red marker ring around the brand gavel and the lot number (an open, slightly overshooting circle with a round cap), the struck bid line on the ladder, the tilted lot numeral, and the ticket's notches and perforated tear-off edge. Paper tickets round to 3px, a touch sharper than the sheet.
 
 ## Components
 
@@ -436,4 +450,100 @@ The Christmas layer dresses the hall for the Christmas fair. It is active from 2
   - **Brand sprig** (`BrandSprig`): a 26 by 17px holly sprig on the top right of the brand mark's ring.
   - **Gift scene** (`GiftScene`): two wrapped gifts, a fir sprig and a blank gift tag, at most 280px wide, below the auction page's sidebar cards from 1024px; hidden on narrower screens.
   - **Paper snow** (`PaperSnow`): 16 outline snowflakes drifting down the landing hero only; not rendered under reduced motion.
-- **Never:** a seasonal greeting, a wash over the sheets, recoloured prices or stamps, or a decoration that sits on content. Lot tickets and ribbon edges arrive with the lot marker in a later change.
+  - **Tickets:** the ribbon top edge on card tickets (see Paper ticket) and the kraft gift tag in place of the lot marker's ring (see Lot marker).
+- **Paper:** on paper the action colour is the light cranberry in both themes (see Paper ticket). The paper, its pen, marker and stamp colours never change in season.
+- **Never:** a seasonal greeting, a wash over the sheets or the paper, recoloured prices or stamps, or a decoration that sits on content.
+
+## Paper ticket
+
+`Ticket`, `Ticket.Tear` and `TicketShadow` (`src/components/paper/`), styled by `src/styles/paper.css`, which `globals.css` imports after `theme.css`. A lot is a cream paper ticket on the desk: side notches at the tear line, a perforated bottom edge and a soft shadow that follows the cuts.
+
+- **Paper:** `#f9f6ef` (`--paper`) in light, dark and season. The paper texture (`--paper-texture`, one data-URI SVG of four `feTurbulence` layers, tiled at 320px) lies over a radial edge tint (`--paper-edge`, `rgb(232 225 210 / 0.55)`, from 60% out to the corners) and the paper fill, with a 3px radius. The texture is decoded once and shared by every ticket, and it is plain CSS, so server and client render the same paper. Only `.paper` declares the background.
+- **Dark ink scope:** `.paper` redeclares the theme tokens with `color-scheme: light`, so every utility inside it (`text-pen`, `text-ink-3`, stamps, buttons, alerts) reads dark ink on paper in both themes. Text selection on paper is pen with white text.
+
+| Token on `.paper`                                              | Value                           |
+| -------------------------------------------------------------- | ------------------------------- |
+| `--color-base-100`, `--color-base-200`, `--color-base-300`     | `#f9f6ef`, `#f1ece2`, `#ece7dc` |
+| `--color-base-content`, `--color-secondary`, `--color-neutral` | `#14213d`                       |
+| `--pen`, `--pen-hover`, `--pen-wash`                           | `#1d3bb5`, `#19339e`, `#e9eefc` |
+| `--color-info`, `--color-accent`                               | `#1d3bb5`, `#19339e`            |
+| `--marker`                                                     | `#c41f36`                       |
+| `--rule`, `--hair`                                             | `#c9dcf0`, ink at 12%           |
+| `--color-success`, `--win-wash`                                | `#0a6b3b`, `#e4f4ea`            |
+| `--color-warning`, `--outbid-wash`                             | `#a14d06`, `#fdf0dd`            |
+| `--closed`, `--color-error`                                    | `#14213d`, `#b3192e`            |
+| `--color-primary`, `--action-on-white`                         | `#1f3fbf`; `#a51d36` in season  |
+| Every `-content` colour                                        | `#ffffff`                       |
+| `--lift`, `--lift-hover`                                       | the light values                |
+
+- **Card cut** (`cut="card"`, `.ticket--card`): a CSS mask. A row of holes 3.4px in radius every 11px runs along the bottom edge (`--ticket-perforation`). With `data-notched`, the mask adds side notches, circles of 9px radius on the left and right edges at `--tear-y`, composited with `intersect` (and the `-webkit-` form). The top edge (`.ticket--card::before`) is a dotted hairline 7px down and 10px in from each side, 1.2px dots every 9px in `--hair`; in season it becomes the ribbon.
+- **Notch position** (`tearFromBottom`): a length sets `--tear-y: calc(100% - (length))`. On lot cards it is in rem: the stub below the tear has a fixed height, because the ladder always renders its header and three rows (`--ladder-height`, 8.625rem) above a one-line footer. The notches meet the tear at first paint with no measurement, and scale with the reader's text size. `"measure"` places them instead by measuring the centre of the child `.tear` with a `ResizeObserver`, for stubs whose height varies; until the first measurement the ticket has no notches rather than misplaced ones. Without `tearFromBottom` there are none.
+- **Tear** (`Ticket.Tear`, `.tear`): the dotted perforation across the ticket between the notches: 4px high, 1.1px dots every 8px in ink at 28%, with `14px -9px 2px` margins so it runs into the notches. It is `aria-hidden`.
+- **Flat cut** (`cut="flat"`, `.ticket--flat`): the paper, texture and dark ink without the mask, perforations, top edge, tear or shadow, for rows that sit flush in a list.
+- **Shadow** (`TicketShadow`, `.ticket-shadow`): a wrapper on each ticket with two `drop-shadow` filters, so the shadow follows the notches and perforations: `0 1px 1px rgb(20 33 61 / 0.14)` and `0 8px 14px rgb(20 33 61 / 0.07)`. Dark (and the System preference before a `data-theme` is set): `0 1px 1px rgb(0 0 0 / 0.5)` and `0 10px 18px rgb(0 0 0 / 0.35)`. It wraps each card rather than the grid, so a bid writing on one card repaints only that card's filter, and the ticket fills its height. With a hovering pointer the wrapper lifts by `translateY(-3px) rotate(-0.25deg)` over 0.25s on the shared ease. `deferPaint` adds `.ticket-shadow--defer` (`content-visibility: auto`, `contain-intrinsic-size: auto 32rem`) for cards below the fold on large auctions.
+- **New-bid glow** (`glowKey`, `.ticket-glow`): when `glowKey` changes, the ticket mounts an `aria-hidden` overlay with no pointer events that fills it beneath its content (`z-index: -1` inside the ticket's isolated stack). It is an inset box-shadow of pen at 10% whose opacity fades from 1 to 0 over 1.4s on the shared ease, and it unmounts when the fade ends. It animates only opacity and never sets a background, so the paper and its texture show through it. `src/styles/paper.test.ts` fails if a highlight rule or its keyframes declares `background`, `background-color` or `background-image`, if a ticket gets a background other than through `.paper`, or if a theme or season rule recolours the paper.
+- **Reduced motion:** no hover lift, no shadow transition and no glow (it is not mounted, and `.ticket-glow` is hidden).
+- **Season:** card tickets take the ribbon top edge: 4px at the very top, full width, top corners rounded 3px, a repeating -45deg stripe of cranberry (`--season-cranberry`, `#a51d36`) 7px, paper 5px, fir (`--season-fir`, `#2f7a59`) 7px and paper 5px, at 90% opacity. On paper, `--color-primary`, `--season-action-text` and `--action-on-white` take the light cranberry `#a51d36` with white labels in both themes, so a button or action-coloured link on paper is cranberry even in dark season. The ribbon variables are local to the decoration, so `christmas-tokens.test.ts` still holds.
+
+### Named Rules
+
+**The Paper Stays Paper Rule.** The paper is `#f9f6ef` with dark ink in every theme and season. Dark mode changes the desk and the shadow around a ticket, never the paper or its ink. A highlight lies over the paper, never in place of it.
+
+**The Extend, Don't Fork Rule.** The item page ticket, the TV view and later surfaces add their own classes in their own files (for example `item-ticket.css`, `tv.css`) on these hooks, and raise a gap rather than edit `paper.css` or fork a component in `src/components/paper/`:
+
+| Hook                                         | Kind      | Purpose                                    |
+| -------------------------------------------- | --------- | ------------------------------------------ |
+| `.paper`                                     | class     | Paper background and the dark ink scope    |
+| `.ticket`, `.ticket--card`, `.ticket--flat`  | class     | The ticket, its cut                        |
+| `[data-notched]`                             | attribute | Side notches on a card ticket              |
+| `.tear`                                      | class     | The tear line the notches meet             |
+| `.ticket-shadow`, `.ticket-shadow--defer`    | class     | Shadow wrapper and deferred paint          |
+| `.ticket-glow`                               | class     | The new-bid overlay                        |
+| `--paper`, `--paper-edge`, `--paper-texture` | property  | Paper fill, edge tint and texture          |
+| `--tear-y`                                   | property  | Notch position from the top                |
+| `--ladder-height`                            | property  | Height of the ladder (8.625rem)            |
+| `--ticket-perforation`                       | property  | The bottom-edge perforation mask layer     |
+| `--season-cranberry`, `--season-fir`         | property  | Ribbon colours, on `.paper` in season only |
+
+## Lot marker
+
+`LotMarker` (`src/components/paper/LotMarker.tsx`) takes `number`, `size` (`md` or `lg`), an optional `label` and the card's `index`. It is the lot number circled in red marker, one of the Red Marker Rule's uses.
+
+- **Number:** `formatLotNumber` pads it to two digits ("07", "100"). 900 weight, -0.02em, tabular lining figures, rotated -6deg, in `--marker`. A lot without a number (a draft) renders no marker; its card shows the Draft stamp.
+- **Ring:** the hand-drawn open ring of the brand mark, an SVG path with a 2.6 stroke and a round cap in `currentColor`.
+- **Sizes:** `md` (default) 48 by 44px with a 17px number; `lg` 64 by 58px with a 22px number.
+- **Accessible name:** visually hidden text, "Lot 07" (`common.lot.label`). The ring, the tag and the visible number are `aria-hidden`.
+- **Christmas tag:** in season a kraft gift tag replaces the ring. It is a `#e8cd9b` card with paper fibres, tilted -5deg, with a printed double frame in `#9b2a33`, the label (`common.lot.tagLabel`, "LOT" in English and translated in every locale; `label` overrides it, for example "STEP" on the TV view), the number in 21px 900 `#4e1810`, a punch hole with a reinforcing ring and twine running off to the left. Its right end is cut three ways in turn, by `index % 3`: pinked (a zigzag), deckled (torn, through the `xk-deckle` displacement filter) and a perforated stub that repeats the number, turned 90deg. A soft brown drop shadow lifts the tag on card tickets; flat rows drop it.
+- **Tag sizes:** 84 by 54px (`md`) and 108 by 70px (`lg`), starting 6px further left than the ring.
+- **No shift at first paint:** CSS under `data-season="christmas"` reserves the tag box and hides the ring before hydration, so the number shows alone in the reserved box. The tag SVG mounts after hydration (`useSeason()` is `null` on the server) without moving layout, and `.lot--tagged` then hides the plain number in favour of the tag's own. Outside the season no tag, filter or ribbon markup exists.
+- **Shared filters:** `PaperDefs`, mounted once in `_app.tsx`, holds the `xk-fibre` and `xk-deckle` filters in one hidden SVG (`.paper-defs`) for every tag on the page, and renders nothing outside the season.
+- **Hooks:** `.lot`, `.lot--md`, `.lot--lg`, `.lot--tagged`, `.lot-ring`, `.lot-number`, and `.lot-tag` with its `.tag-*` parts.
+
+## Bid ladder
+
+`BidLadder`, `LadderHeader`, `LadderRow` and `useLadderWrite` (`src/components/paper/`). The last three bids on a lot, written down a ruled stub in pen, oldest first.
+
+- **Header** (`LadderHeader`, `.ladder-head`): "Bidder" and "Bid (EUR)" with the auction's currency code, 11px 800 uppercase with 0.09em tracking, in ink at 70%, 2rem tall over a 2px ink rule.
+- **Rows** (`LadderRow`, `.ladder-row`): exactly three, oldest at the top and the current bid at the bottom. Each is at least 2rem tall (the current and "Be the first" rows 2.625rem) over a 1px `--rule`, 14px, with the name on the left in ink at 80% (cut with an ellipsis) and the amount on the right, 600 in pen. The ladder is therefore always 8.625rem (`--ladder-height`), which keeps the ticket's notches in place.
+- **Older rows** (`.ladder-row--old`): the amount in pen at 78% and the name in ink at 70%, struck through by a 1.5px line of pen at 60%, rotated -0.9deg.
+- **Current row** (`.ladder-row--current`): the amount 22px 900 in pen with -0.02em tracking, and the name 600 in ink.
+- **Viewer standing:** with a stake, the current amount turns success green when the viewer leads (`standing="leading"`, `.is-win`) and warning amber when they are outbid (`standing="outbid"`, `.is-outbid`). Without a `standing`, it is green when the current bid is the viewer's own. The stamp on the photo still carries the word, so colour is never the only signal.
+- **Fewer than three bids:** the ladder pads from the top with a "Starting bid {amount}" row (ink at 70%, across the row), a blank ruled row (hidden from assistive technology) and an italic "Be the first" row with a dash (pen at 78%), as many as it needs, so every ticket keeps its height. A lot without bids shows all three.
+- **Names:** the bidder's name, "Anonymous" when the identity is hidden, and "You" or "You (anonymous)" on the viewer's own bids.
+- **Amounts:** `formatAuctionBidDisplay` (`src/lib/currency-display.ts`), so denominations and profile precision match the rest of the app, in tabular lining figures.
+- **Semantics:** a `role="table"` with rows, column headers and cells. It is not a live region; announcements come from the auction toolbar (see Live lots).
+- **Motion** (`useLadderWrite(lines)`, keyed by bid id): when a new bid becomes current, the previous current row is struck (`.is-striking`: the strike line scales from 0 to 1 from the left, 0.42s), then the new row is written in from the left (`.is-writing`: `clip-path` from `inset(0 100% 0 0)` to `inset(0)`, 0.5s), both on the shared ease. The hook holds each phase for `LADDER_STRIKE_MS` (380ms) and `LADDER_WRITE_MS` (500ms). The first bid on a lot is only written. Under reduced motion the ladder shows the result directly.
+- **Hooks:** `.ladder`, `.ladder-head`, `.ladder-row` with `--old`, `--current`, `--empty` and `--first`, `.is-win`, `.is-outbid`, `.is-striking`, `.is-writing`, `.ladder-who`, `.ladder-who--span` and `.ladder-amount`. `LadderHeader`, `LadderRow` and `useLadderWrite` are exported so the item page can compose a full bid history from the same lines.
+
+## Live lots
+
+The auction page shows every lot as a ticket and keeps them current as bids arrive, so the room's state reads at a glance.
+
+- **Grid tickets** (`ItemCard`): each lot is a `Ticket cut="card"` inside `TicketShadow`, notched with `tearFromBottom`. From the top: the lot marker (or the Draft stamp for a draft) beside a two-line 16px 800 title whose link covers the card as one click target, with a pen focus ring; a 16:10 photo, greyscale once ended, with the status stamp 12px from its corner (the first that applies of Draft, Won, Ended, Winning, Outbid, then Your listing in red marker); a two-line description; the tear; the ladder; and a footer with the bid count and the closing time in red marker. The edit control appears on hover and on focus within. The grid is one column, two from 768px and three from 1280px, with 20px gaps.
+- **List rows** (`ItemListItem`): `cut="flat"` rows that keep the paper, texture and dark ink but drop the notches, perforations, ribbon and shadow, in one ruled column with hairline separators. Each row holds a 72px square photo, the marker and title, the footer facts, the current bid row only, and the edit control. Below 640px the facts wrap under the title.
+- **A live bid:** the page subscribes to the auction's channel, and each `bid:new` merges into the page's data in place without a refetch (`applyBidNewEventToAuctionItems` in `src/lib/realtime/auction-bid-merge.ts`). The lot takes the new current bid, one more bid in its count, the time of the bid, an extended closing time after a late bid, and a new ladder line (keeping three). The ladder then strikes and writes, and the ticket glows. A repeated event, or one below the bid already shown, changes nothing.
+- **Standing:** the viewer's own bid makes them lead; another named bidder over their stake marks them outbid. When a hidden bidder bids on a lot where the viewer has a stake, the standing cannot be known from the event, so the page refetches once, coalesced after 1 second. `bid:outbid` on the viewer's own channel marks the lot outbid at once.
+- **Refresh** (`resolveAuctionPageRefresh` in `src/lib/realtime/fallback.ts`): while live, a 30-second safety refresh without focus revalidation, because item edits and admin actions publish nothing to the auction channel. While realtime is disabled, connecting or disconnected, the page polls every 5 seconds and revalidates on focus. A hidden tab does not poll.
+- **Organiser tally** (owners and admins, in the auction header): four cells on a 2px ink top rule, Status in pen, Time left in red marker, Bids, and Items with bids ("3 of 12"), with 11px uppercase labels over 26px 900 tabular figures; 2 by 2 under 640px. It updates with each live bid.
+- **Live indicator** (`LiveBidsIndicator`, a status line in the items toolbar): a green dot and "Live bids" when connected, a grey dot and "Connecting…" while connecting, and "Live bids paused · updating every few seconds" when realtime is on but not connected. Without realtime configured there is no indicator, and the page polls quietly.
+- **Your bids** (`YourBidsTally`, in the items toolbar): "Your bids: 2 winning · 1 outbid", winning in success green and outbid in warning amber, each with its word, over running lots the viewer has bid on. It is hidden when they have no such bid, and its changes are announced politely at most once every 2 seconds.

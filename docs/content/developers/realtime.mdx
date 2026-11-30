@@ -97,6 +97,8 @@ Pusher Channels is a managed WebSocket service. The free tier includes:
 - 100 concurrent connections
 - Unlimited channels
 
+Pusher counts every delivered message. Each bid reaches every open page of its item and every open page or TV view of its auction, so a busy auction with many viewers uses the daily quota faster than the bid count suggests.
+
 #### Setup
 
 1. Create a free account at [pusher.com](https://pusher.com)
@@ -135,7 +137,7 @@ All events are sent on private channels that require authentication. Auction and
 
 | Event                | Channel                              | Description                                                       |
 | -------------------- | ------------------------------------ | ----------------------------------------------------------------- |
-| `bid:new`            | `private-item-{itemId}-{channelKey}` | New bid placed                                                    |
+| `bid:new`            | `private-item-{itemId}-{channelKey}` | New bid placed, also sent to the auction channel                  |
 | `item:updated`       | `private-item-{itemId}-{channelKey}` | Item changed, for example reopened (`changes: { endDate: null }`) |
 | `discussion:new`     | `private-item-{itemId}-{channelKey}` | New comment posted                                                |
 | `discussion:deleted` | `private-item-{itemId}-{channelKey}` | Comment deleted                                                   |
@@ -163,9 +165,14 @@ New items are announced (e-mail, in-app notification and realtime `item:created`
 
 On Vercel, realtime publishes run through `waitUntil` from `@vercel/functions` and finish after the response is sent. Self-hosted Node, Docker and PM2 installs need no change.
 
-| Event          | Channel                                    | Description                              |
-| -------------- | ------------------------------------------ | ---------------------------------------- |
-| `item:created` | `private-auction-{auctionId}-{channelKey}` | An item was published for the first time |
+| Event          | Channel                                    | Description                                         |
+| -------------- | ------------------------------------------ | --------------------------------------------------- |
+| `item:created` | `private-auction-{auctionId}-{channelKey}` | An item was published for the first time            |
+| `bid:new`      | `private-auction-{auctionId}-{channelKey}` | New bid on any item, for open auction pages and TVs |
+
+Auktiva sends `bid:new` to the item channel and the auction channel in one trigger request, with the same payload on both. Pusher and Sockudo accept several channels in one trigger, so a bid still costs the same number of API requests as before. The payload is safe for every member: when the auction or the item hides bidders, it carries no bidder id or name. A bid only exists on a published item, so the auction channel never carries a draft's bid.
+
+Delivered messages are counted per subscriber, so they grow with open auction pages. Each bid is delivered once to every open page of its item and once to every open page or TV view of its auction. Ten members watching an auction add ten messages per bid. On Pusher Channels this counts against the plan's daily message quota.
 
 ## Security
 
@@ -269,14 +276,16 @@ The bundled Sockudo server limits WebSocket connects and signed HTTP API request
 
 Size `REALTIME_API_REQUESTS_PER_MINUTE` to at least twice the busiest minute:
 
-| Action                                       | API requests                                                                                     |
-| -------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| A bid                                        | About 4: `bid:new`, `bid:outbid` and the outbid notification (2)                                 |
-| An item published in an auction of N members | 2 × (N − 1) + 1: a notification (2) for every member except its creator, and one `item:created`  |
-| A member removed, or leaving                 | 1 terminate, 1 per 100 remaining members, 1 per active item they bid on, 2 more per changed lead |
-| An account deleted                           | 1 terminate, plus 1 per 100 remaining members for every auction the user belonged to             |
+| Action                                       | API requests                                                                                                |
+| -------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| A bid                                        | About 4: `bid:new` (item and auction channels in one request), `bid:outbid` and the outbid notification (2) |
+| An item published in an auction of N members | 2 × (N − 1) + 1: a notification (2) for every member except its creator, and one `item:created`             |
+| A member removed, or leaving                 | 1 terminate, 1 per 100 remaining members, 1 per active item they bid on, 2 more per changed lead            |
+| An account deleted                           | 1 terminate, plus 1 per 100 remaining members for every auction the user belonged to                        |
 
 Bulk-publishing 50 items to an auction with 20 members is 50 × 39 = 1,950 requests. The bundle's default of 60,000 a minute covers 100 items published at once to an auction with 150 members (29,900 requests) twice over.
+
+The limit counts requests, not deliveries. Sending `bid:new` to the auction channel as well adds no request, but every open auction page or TV view receives one more message per bid (see [Auction Events](#auction-events)).
 
 ### Content Security Policy
 
