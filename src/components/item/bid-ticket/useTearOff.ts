@@ -1,0 +1,228 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
+import { animate, useReducedMotion } from "framer-motion";
+import { createTornLine, ticketClipPath, type TornLine } from "./tear-geometry";
+
+type Animation = ReturnType<typeof animate>;
+
+export interface TornPieceRect {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+  padX: number;
+}
+
+export interface TornPiece {
+  key: number;
+  line: TornLine;
+  rect: TornPieceRect;
+}
+
+export interface TearOffRun {
+  write: () => Promise<void>;
+  restoreFocus: boolean;
+}
+
+export interface TearOff {
+  bindShell: (element: HTMLDivElement | null) => void;
+  bindStub: (element: HTMLDivElement | null) => void;
+  stub: HTMLDivElement | null;
+  bindField: (element: HTMLInputElement | null) => void;
+  bindPiece: (element: HTMLDivElement | null) => void;
+  focusField: () => void;
+  torn: TornPiece | null;
+  isRunning: boolean;
+  run: (bid: TearOffRun) => Promise<void>;
+}
+
+interface TearParts {
+  shell: HTMLDivElement;
+  ticket: HTMLElement;
+  stub: HTMLDivElement;
+}
+
+const TEAR_LIFT_PX = 4;
+const TIP_EASE = [0.3, 0.7, 0.4, 1] as const;
+const FALL_EASE = [0.55, 0, 0.9, 0.4] as const;
+const REGROW_EASE = [0.16, 1, 0.3, 1] as const;
+
+function nextFrame(): Promise<void> {
+  return new Promise((resolve) => requestAnimationFrame(() => resolve()));
+}
+
+function pieceRect(ticket: HTMLElement, stub: HTMLElement): TornPieceRect {
+  const ticketBox = ticket.getBoundingClientRect();
+  const stubBox = stub.getBoundingClientRect();
+  const top = stubBox.top - TEAR_LIFT_PX;
+  return {
+    left: ticketBox.left,
+    top,
+    width: ticketBox.width,
+    height: ticketBox.bottom - top,
+    padX: stubBox.left - ticketBox.left,
+  };
+}
+
+function clearInlineMotion(parts: TearParts) {
+  parts.ticket.style.clipPath = "";
+  parts.stub.style.visibility = "";
+  parts.stub.style.opacity = "";
+  parts.stub.style.transform = "";
+  parts.shell.style.transform = "";
+}
+
+function tearAwayAnimations(parts: TearParts, piece: HTMLDivElement | null) {
+  const give = animate(
+    parts.shell,
+    { y: [0, 4, 0] },
+    { duration: 0.42, ease: "easeOut" },
+  );
+  if (!piece) return [give];
+  const fall = animate([
+    [piece, { rotate: [0, 7], y: [0, 6] }, { duration: 0.22, ease: TIP_EASE }],
+    [
+      piece,
+      { y: 280, x: -60, rotate: 26, opacity: 0 },
+      { duration: 0.75, ease: FALL_EASE },
+    ],
+  ]);
+  return [give, fall];
+}
+
+function regrowAnimations(parts: TearParts, closedClip: string) {
+  return [
+    animate(
+      parts.stub,
+      { opacity: [0, 1], y: [-14, 0] },
+      { type: "spring", stiffness: 360, damping: 28 },
+    ),
+    animate(
+      parts.ticket,
+      { clipPath: [closedClip, "inset(0px 0px 0px 0px)"] },
+      { duration: 0.45, ease: REGROW_EASE },
+    ),
+  ];
+}
+
+function closedClipFor(parts: TearParts): string {
+  const height = parts.ticket.getBoundingClientRect().height;
+  const hidden = height - (parts.stub.offsetTop - TEAR_LIFT_PX);
+  return `inset(0px 0px ${hidden}px 0px)`;
+}
+
+export function useTearOff(resetKey: string): TearOff {
+  const reducedMotion = useReducedMotion();
+  const [shell, setShell] = useState<HTMLDivElement | null>(null);
+  const [stub, setStub] = useState<HTMLDivElement | null>(null);
+  const fieldElement = useRef<HTMLInputElement | null>(null);
+  const pieceElement = useRef<HTMLDivElement | null>(null);
+  const [torn, setTorn] = useState<TornPiece | null>(null);
+  const [isRunning, setIsRunning] = useState(false);
+  const tokenRef = useRef(0);
+  const runningRef = useRef(false);
+  const animationsRef = useRef<Animation[]>([]);
+  const partsRef = useRef<TearParts | null>(null);
+
+  const playAll = useCallback(async (animations: Animation[]) => {
+    animationsRef.current.push(...animations);
+    await Promise.all(animations);
+  }, []);
+
+  const finishRun = useCallback(() => {
+    animationsRef.current = [];
+    partsRef.current = null;
+    runningRef.current = false;
+    setIsRunning(false);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      tokenRef.current += 1;
+      animationsRef.current.forEach((animation) => animation.stop());
+      if (partsRef.current) clearInlineMotion(partsRef.current);
+      finishRun();
+      setTorn(null);
+    };
+  }, [resetKey, finishRun]);
+
+  const readParts = useCallback((): TearParts | null => {
+    const ticket = shell?.querySelector<HTMLElement>(".ticket");
+    return shell && ticket && stub ? { shell, ticket, stub } : null;
+  }, [shell, stub]);
+
+  const tearAway = useCallback(
+    async (parts: TearParts, isCurrent: () => boolean) => {
+      const line = createTornLine();
+      const rect = pieceRect(parts.ticket, parts.stub);
+      const cutY = rect.top - parts.ticket.getBoundingClientRect().top;
+      parts.ticket.style.clipPath = ticketClipPath(line, cutY, 0);
+      flushSync(() => setTorn({ key: tokenRef.current, line, rect }));
+      parts.stub.style.visibility = "hidden";
+      await playAll(tearAwayAnimations(parts, pieceElement.current));
+      if (isCurrent()) setTorn(null);
+    },
+    [playAll],
+  );
+
+  const regrow = useCallback(
+    async (parts: TearParts) => {
+      await nextFrame();
+      parts.stub.style.visibility = "";
+      const closedClip = closedClipFor(parts);
+      parts.ticket.style.clipPath = closedClip;
+      await playAll(regrowAnimations(parts, closedClip));
+      parts.ticket.style.clipPath = "";
+    },
+    [playAll],
+  );
+
+  const bindField = useCallback((element: HTMLInputElement | null) => {
+    fieldElement.current = element;
+  }, []);
+
+  const bindPiece = useCallback((element: HTMLDivElement | null) => {
+    pieceElement.current = element;
+  }, []);
+
+  const focusField = useCallback(() => {
+    fieldElement.current?.focus({ preventScroll: true });
+  }, []);
+
+  const run = useCallback(
+    async ({ write, restoreFocus }: TearOffRun) => {
+      if (runningRef.current) return;
+      runningRef.current = true;
+      setIsRunning(true);
+      const token = ++tokenRef.current;
+      const isCurrent = () => token === tokenRef.current;
+      const parts = reducedMotion ? null : readParts();
+      partsRef.current = parts;
+      try {
+        if (parts) await tearAway(parts, isCurrent);
+        if (!isCurrent()) return;
+        try {
+          await write();
+        } finally {
+          if (parts && isCurrent()) await regrow(parts);
+        }
+        if (isCurrent() && restoreFocus) focusField();
+      } finally {
+        if (isCurrent()) finishRun();
+      }
+    },
+    [finishRun, focusField, readParts, reducedMotion, regrow, tearAway],
+  );
+
+  return {
+    bindShell: setShell,
+    bindStub: setStub,
+    stub,
+    bindField,
+    bindPiece,
+    focusField,
+    torn,
+    isRunning,
+    run,
+  };
+}

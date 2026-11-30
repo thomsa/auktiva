@@ -1,0 +1,202 @@
+@layer components {
+  .item-bid-ticket {
+    --bid-ticket-pad: 1.5rem;
+    display: grid;
+    gap: 1rem;
+  }
+
+  .item-bid-ticket .ticket-shadow:hover {
+    transform: none;
+  }
+
+  .bid-ticket {
+    display: grid;
+    gap: 1rem;
+    padding: var(--bid-ticket-pad) var(--bid-ticket-pad) 0;
+  }
+
+  .bid-ticket > .tear {
+    margin: 0.25rem calc(9px - var(--bid-ticket-pad)) -0.5rem;
+  }
+
+  .bid-panel-sheet {
+    display: grid;
+    gap: 1rem;
+    padding: 1.5rem;
+  }
+
+  .bid-panel-title {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    font-size: 1.0625rem;
+    font-weight: 800;
+    line-height: 1.22;
+    letter-spacing: -0.01em;
+  }
+
+  .bid-panel-label {
+    font-size: 0.75rem;
+    font-weight: 800;
+    line-height: 1rem;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: color-mix(in oklab, var(--color-base-content) 66%, transparent);
+  }
+
+  .bid-panel-amount {
+    font-size: 2.125rem;
+    font-weight: 900;
+    line-height: 1.05;
+    letter-spacing: -0.03em;
+    color: var(--pen);
+    font-variant-numeric: tabular-nums lining-nums;
+    overflow-wrap: anywhere;
+  }
+
+  .bid-deadline {
+    display: grid;
+    gap: 0.375rem;
+    padding-block: 0.875rem;
+    border-block: 1px solid var(--rule);
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+  }
+
+  .bid-deadline-date {
+    color: color-mix(in oklab, var(--color-base-content) 78%, transparent);
+  }
+
+  .bid-details {
+    display: grid;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+  }
+
+  .bid-details > div {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.25rem 0.75rem;
+    padding-block: 0.625rem;
+    border-bottom: 1px solid var(--rule);
+  }
+
+  .bid-details > div:last-child {
+    border-bottom: 0;
+  }
+
+  .bid-details dt {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: color-mix(in oklab, var(--color-base-content) 66%, transparent);
+  }
+
+  .bid-details dd {
+    font-weight: 700;
+    text-align: right;
+    font-variant-numeric: tabular-nums lining-nums;
+  }
+
+  .bid-details--below {
+    padding-inline: 1rem;
+    border: 1px solid var(--hair);
+    border-radius: var(--radius-box);
+    background-color: var(--color-base-100);
+    box-shadow: var(--lift);
+  }
+
+  .bid-stub {
+    display: grid;
+    gap: 0.75rem;
+    padding: 0.75rem 0 1.5rem;
+  }
+
+  .bid-amount {
+    -moz-appearance: textfield;
+    appearance: textfield;
+  }
+
+  .bid-amount::-webkit-inner-spin-button,
+  .bid-amount::-webkit-outer-spin-button {
+    margin: 0;
+    -webkit-appearance: none;
+  }
+
+  .bid-stub-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.25rem 0.75rem;
+    font-size: 0.6875rem;
+    font-weight: 800;
+    line-height: 1rem;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: color-mix(in oklab, var(--color-base-content) 66%, transparent);
+  }
+
+  .bid-stub-serial {
+    font-weight: 900;
+    letter-spacing: 0.06em;
+    color: var(--marker);
+    font-variant-numeric: tabular-nums lining-nums;
+  }
+
+  .torn-stub {
+    position: fixed;
+    z-index: 45;
+    pointer-events: none;
+    transform-origin: 100% 0%;
+    will-change: transform, opacity;
+    filter: drop-shadow(0 2px 2px rgb(20 33 61 / 0.2))
+      drop-shadow(0 12px 18px rgb(20 33 61 / 0.18));
+  }
+
+  .torn-stub-paper {
+    --torn-perforation: radial-gradient(
+        circle 3.4px at 50% 100%,
+        #0000 96%,
+        #000
+      )
+      0 0 / 11px 100% repeat-x;
+    height: 100%;
+    padding-top: 4px;
+    -webkit-mask: var(--torn-perforation);
+    mask: var(--torn-perforation);
+  }
+
+  @media (max-width: 1279px) {
+    .bid-details--inside {
+      display: none;
+    }
+  }
+
+  @media (min-width: 1280px) {
+    .bid-details--below {
+      display: none;
+    }
+  }
+
+  @media (max-width: 767px) {
+    .item-bid-ticket {
+      --bid-ticket-pad: 1.25rem;
+    }
+
+    .bid-ticket,
+    .bid-panel-sheet {
+      gap: 0.875rem;
+    }
+
+    .bid-deadline {
+      padding-block: 0;
+      border-block: 0;
+    }
+
+    .bid-deadline-date:not(.is-only) {
+      display: none;
+    }
+  }
+}
