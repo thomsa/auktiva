@@ -7,6 +7,7 @@ import {
   SITE_DESCRIPTION,
   SITE_DESCRIPTION_SHORT,
 } from "../components/common/seo";
+import { HOW_IT_WORKS_STEP_KEYS } from "../components/landing/how-it-works-steps";
 
 type MessageTree = { [key: string]: string | MessageTree };
 
@@ -36,8 +37,6 @@ const LOCALIZED_FORBIDDEN_PHRASES: Record<string, string[]> = {
   hu: ["100%", "nincsenek korlátok"],
   pl: ["100%", "bez limitów"],
 };
-
-const STEP_KEYS = ["step1", "step2", "step3", "step4", "step5"];
 
 function readLanding(locale: string): MessageTree {
   const file = path.join(MESSAGES_DIR, locale, "landing.json");
@@ -103,14 +102,23 @@ for (const locale of locales) {
     assert.deepEqual(keysContaining(entries, phrases), []);
   });
 
-  test(`${locale} how it works has exactly five steps`, () => {
+  test(`${locale} how it works has every rendered step`, () => {
     const howItWorks = section(readLanding(locale), "howItWorks");
     const stepKeys = Object.keys(howItWorks).filter((key) =>
       /^step\d+$/.test(key),
     );
-    assert.deepEqual(stepKeys, STEP_KEYS);
+    assert.deepEqual(stepKeys, [...HOW_IT_WORKS_STEP_KEYS]);
+    for (const key of HOW_IT_WORKS_STEP_KEYS) {
+      const step = section(howItWorks, key);
+      assert.equal(typeof step.title, "string");
+      assert.equal(typeof step.description, "string");
+    }
   });
 }
+
+test("how it works renders exactly five steps", () => {
+  assert.equal(HOW_IT_WORKS_STEP_KEYS.length, 5);
+});
 
 test("en how it works description says five steps", () => {
   const description = String(

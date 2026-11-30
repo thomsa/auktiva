@@ -221,7 +221,7 @@ export function Navbar() {
             type="button"
             className="btn btn-ghost btn-circle size-11 text-ink-2 lg:hidden"
             aria-expanded={menu.open}
-            aria-controls={MENU_ID}
+            aria-controls={menu.open ? MENU_ID : undefined}
             aria-label={
               menu.open ? tLanding("closeMenu") : tLanding("openMenu")
             }

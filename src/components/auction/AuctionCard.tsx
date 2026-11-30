@@ -40,6 +40,7 @@ export function AuctionCard({ auction }: AuctionCardProps) {
   const t = useTranslations("auction.card");
   const { formatShortDate } = useFormatters();
   const roleLabel = useRoleLabel(auction.role);
+  const isLeft = auction.role.toLowerCase() === "left";
   const ended = isAuctionEnded(auction.endDate);
   const href = ended
     ? `/auctions/${auction.id}/results`
@@ -64,8 +65,20 @@ export function AuctionCard({ auction }: AuctionCardProps) {
         )}
         <StatusBadge
           variant="role"
-          label={roleLabel}
-          className="dash-card-stamp dash-card-stamp--role"
+          label={
+            isLeft ? (
+              <>
+                <span
+                  aria-hidden="true"
+                  className="icon-[tabler--logout] size-[13px] shrink-0"
+                ></span>
+                {roleLabel}
+              </>
+            ) : (
+              roleLabel
+            )
+          }
+          className={`dash-card-stamp dash-card-stamp--role ${isLeft ? "dash-card-stamp--left" : ""}`}
         />
         {ended && (
           <StatusBadge

@@ -26,13 +26,12 @@ function sortByAmountDescending(currencyTotals: readonly CurrencyTotal[]) {
 
 export function buildDashboardTally({
   bidStats,
-  bidItems,
 }: DashboardTallyInput): DashboardTally {
   if (!bidStats) {
     return {
       totalBids: 0,
       currencyTotals: [],
-      itemsBidOn: bidItems.length,
+      itemsBidOn: 0,
       currentlyWinning: 0,
     };
   }

@@ -24,17 +24,17 @@ test("a member without bids gets an empty tally", () => {
   );
 });
 
-test("a missing bidStats falls back to an empty tally over the bid items", () => {
+test("a missing bidStats falls back to an empty tally, like the base dashboard", () => {
   assert.deepEqual(
     buildDashboardTally({ bidStats: undefined, bidItems: [] }),
     EMPTY_STATS,
   );
-  assert.equal(
+  assert.deepEqual(
     buildDashboardTally({
-      bidStats: undefined,
+      bidStats: null,
       bidItems: [bidItem("a"), bidItem("b")],
-    }).itemsBidOn,
-    2,
+    }),
+    EMPTY_STATS,
   );
 });
 

@@ -1,7 +1,6 @@
 import { useTranslations } from "next-intl";
 import { LotMarker } from "@/components/paper";
-
-const STEP_KEYS = ["step1", "step2", "step3", "step4", "step5"] as const;
+import { HOW_IT_WORKS_STEP_KEYS } from "./how-it-works-steps";
 
 export function HowItWorks() {
   const t = useTranslations("landing.howItWorks");
@@ -23,7 +22,7 @@ export function HowItWorks() {
 
         <div className="landing-sheet step-sheet">
           <ol className="step-list">
-            {STEP_KEYS.map((key, index) => (
+            {HOW_IT_WORKS_STEP_KEYS.map((key, index) => (
               <li key={key} className="step-row">
                 <span className="step-marker" aria-hidden="true">
                   <LotMarker

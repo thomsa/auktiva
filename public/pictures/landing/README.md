@@ -1,11 +1,10 @@
 # Landing photographs
 
-Stand-in photographs for the landing page hero ticket and the use-case
-sheets, from Wikimedia Commons. They are the 960px WebP variants made for
-the bid-sheet prototype (`prototypes/bid-sheet/assets/img/`). The `/credits`
-page lists them from `src/components/landing/landing-photos.ts`. Replace
-them with real auction photographs when the owner supplies them, and update
-that file and this list together.
+Stand-in photographs from Wikimedia Commons for the landing page hero and
+use-case sections, as 960px WebP copies of the source files listed below.
+The `/credits` page lists them from `src/components/landing/landing-photos.ts`.
+Replace them with real auction photographs when they are available, and
+update that file and this list together.
 
 | File                        | Subject      | Title                                                                                                                                                                  | Author          | Licence                                                        |
 | --------------------------- | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- | -------------------------------------------------------------- |

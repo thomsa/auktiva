@@ -344,6 +344,10 @@
     line-height: 2.25rem;
   }
 
+  .hero-ticket .ladder-row.is-striking .ladder-amount {
+    line-height: 2.25rem;
+  }
+
   .hero-ticket-foot {
     display: flex;
     gap: 12px;
