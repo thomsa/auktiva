@@ -144,4 +144,9 @@ Runs on the combined result, with its own port and SQLite database.
   from fe56b71.
 - Lighthouse was not installed, so CLS and LCP were measured with
   PerformanceObserver over CDP, three cold runs each: at 1280, CLS 0.003 to
-  0.004 and LCP 179 to 852 ms; at 375, CLS 0 and LCP 151 to 291 ms.
+  0.004 and LCP 179 to 852 ms; at 375, CLS 0 and LCP 151 to 291 ms on cold
+  loads with the ticket below the fold. With the ticket in view, each sample
+  bid still shifts the ladder rows by about 0.006 at 375 and 0.0015 at 1280.
+- No check failed on either gate, so no baseline run on 0366f56 was needed.
+- The hidden-tab pause (`visibilitychange`) was confirmed by code review only;
+  the browser runs covered the off-screen pause.
