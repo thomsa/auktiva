@@ -1,6 +1,6 @@
 import { type FormEvent, useState, useCallback, useId, useRef } from "react";
 import Link from "next/link";
-import { getMessages, Locale, useFormatters } from "@/i18n";
+import { getMessages, Locale } from "@/i18n";
 import { Navbar } from "@/components/layout/navbar";
 import { MobileBottomNav } from "@/components/layout/mobile-bottom-nav";
 import { SeasonGarland } from "@/components/seasonal";
@@ -8,6 +8,7 @@ import { StatusBadge } from "@/components/common/StatusBadge";
 import { LotMarker } from "@/components/paper";
 import { ItemsSidebar, SidebarItem } from "@/components/item/ItemsSidebar";
 import { DiscussionSection } from "@/components/item/DiscussionSection";
+import { ItemBidHistory, ItemGallery } from "@/components/item";
 import {
   ItemBidPanel,
   ItemBidTicket,
@@ -50,7 +51,6 @@ import * as itemService from "@/lib/services/item.service";
 import * as userService from "@/lib/services/user.service";
 import {
   formatAuctionAmount,
-  formatAuctionBidDisplay,
   type CurrencyDisplayProfile,
 } from "@/lib/currency-display";
 import { getMinimumNextBid } from "@/lib/bid-minimum";
@@ -288,10 +288,8 @@ export default function ItemDetailPage({
   const tErrors = useTranslations("errors");
   const tAuction = useTranslations("auction");
   const tEdit = useTranslations("item.edit");
-  const { formatDate } = useFormatters();
   const { showToast } = useToast();
   const bidPanelTitleId = useId();
-  const [selectedImageIndex, setSelectedImageIndex] = useState(0);
   const [stubValues, setStubValues] = useState(EMPTY_STUB_VALUES);
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
@@ -352,7 +350,6 @@ export default function ItemDetailPage({
   const [stateItemId, setStateItemId] = useState(initialItem.id);
   if (stateItemId !== initialItem.id) {
     setStateItemId(initialItem.id);
-    setSelectedImageIndex(0);
     setStubValues(EMPTY_STUB_VALUES);
     setError(null);
     setIsLoading(false);
@@ -756,90 +753,11 @@ export default function ItemDetailPage({
                     </div>
                   </div>
 
-                  {/* Image Gallery */}
-                  {images.length > 0 ? (
-                    <div>
-                      {/* Main Image with Navigation */}
-                      <div className="relative aspect-video bg-base-200/50 rounded-2xl overflow-hidden mb-4 border border-base-content/5 shadow-inner group">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={images[selectedImageIndex]?.publicUrl}
-                          alt={t("gallery.imageAlt", {
-                            title: item.name,
-                            current: selectedImageIndex + 1,
-                            total: images.length,
-                          })}
-                          className="w-full h-full object-contain"
-                        />
-                        {/* Navigation Buttons */}
-                        {images.length > 1 && (
-                          <>
-                            <button
-                              onClick={() =>
-                                setSelectedImageIndex((prev) =>
-                                  prev === 0 ? images.length - 1 : prev - 1,
-                                )
-                              }
-                              className="absolute left-4 top-1/2 -translate-y-1/2 btn btn-circle btn-sm bg-base-100/80 backdrop-blur border-none hover:bg-base-100 opacity-0 group-hover:opacity-100 transition-opacity shadow-lg"
-                              aria-label={t("gallery.previousImage")}
-                            >
-                              <span className="icon-[tabler--chevron-left] size-5"></span>
-                            </button>
-                            <button
-                              onClick={() =>
-                                setSelectedImageIndex((prev) =>
-                                  prev === images.length - 1 ? 0 : prev + 1,
-                                )
-                              }
-                              className="absolute right-4 top-1/2 -translate-y-1/2 btn btn-circle btn-sm bg-base-100/80 backdrop-blur border-none hover:bg-base-100 opacity-0 group-hover:opacity-100 transition-opacity shadow-lg"
-                              aria-label={t("gallery.nextImage")}
-                            >
-                              <span className="icon-[tabler--chevron-right] size-5"></span>
-                            </button>
-                            {/* Image Counter */}
-                            <div className="absolute bottom-4 right-4 bg-black/60 backdrop-blur-md text-white text-xs px-3 py-1.5 rounded-full font-medium">
-                              {t("gallery.counter", {
-                                current: selectedImageIndex + 1,
-                                total: images.length,
-                              })}
-                            </div>
-                          </>
-                        )}
-                      </div>
-                      {/* Thumbnails */}
-                      {images.length > 1 && (
-                        <div className="flex gap-3 overflow-x-auto pb-2 scrollbar-thin scrollbar-thumb-base-300 scrollbar-track-transparent">
-                          {images.map((img, index) => (
-                            <button
-                              key={img.id}
-                              onClick={() => setSelectedImageIndex(index)}
-                              className={`shrink-0 w-20 h-20 rounded-xl overflow-hidden border-2 transition-all ${
-                                index === selectedImageIndex
-                                  ? "border-primary ring-2 ring-primary/20"
-                                  : "border-transparent opacity-70 hover:opacity-100 hover:border-base-300"
-                              }`}
-                            >
-                              {/* eslint-disable-next-line @next/next/no-img-element */}
-                              <img
-                                src={img.publicUrl}
-                                alt={t("gallery.thumbnail", {
-                                  index: index + 1,
-                                })}
-                                className="w-full h-full object-cover"
-                              />
-                            </button>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  ) : (
-                    <div className="aspect-video bg-base-200/50 rounded-2xl flex items-center justify-center border border-base-content/5">
-                      <div className="text-center text-base-content/30">
-                        <span className="icon-[tabler--photo-off] size-16 mb-2"></span>
-                        <p>{t("gallery.noImages")}</p>
-                      </div>
-                    </div>
-                  )}
+                  <ItemGallery
+                    key={item.id}
+                    images={images}
+                    itemName={item.name}
+                  />
                 </section>
 
                 <aside className="item-bid-aside min-w-0 xl:col-start-2 xl:row-[1/-1] xl:self-start">
@@ -881,90 +799,12 @@ export default function ItemDetailPage({
                     </div>
                   )}
 
-                  {/* Bid History */}
-                  <div>
-                    <div className="flex items-center justify-between mb-6">
-                      <h2 className="font-bold text-lg flex items-center gap-2">
-                        <span className="icon-[tabler--history] size-5 text-secondary"></span>
-                        {t("history.title")}
-                        <span className="badge badge-sm badge-ghost">
-                          {bids.length}
-                        </span>
-                      </h2>
-                    </div>
-
-                    {bids.length === 0 ? (
-                      <div className="text-center py-12 bg-base-200/30 rounded-xl border border-base-content/5 border-dashed">
-                        <div className="bg-base-200 w-12 h-12 rounded-full flex items-center justify-center mx-auto mb-3">
-                          <span className="icon-[tabler--gavel] size-6 text-base-content/30"></span>
-                        </div>
-                        <p className="text-base-content/60 font-medium">
-                          {t("history.noBids")}
-                        </p>
-                      </div>
-                    ) : (
-                      <div className="space-y-3">
-                        {bids.map((bid, index) => (
-                          <div
-                            key={bid.id}
-                            className={`flex justify-between items-center p-4 rounded-xl border transition-all ${
-                              index === 0
-                                ? "bg-primary/5 border-primary/20 shadow-sm"
-                                : "bg-base-100 border-base-content/5 hover:bg-base-200/50"
-                            }`}
-                          >
-                            <div className="flex items-center gap-3">
-                              <div
-                                className={`w-8 h-8 rounded-full flex items-center justify-center ${
-                                  index === 0
-                                    ? "bg-primary text-primary-content"
-                                    : "bg-base-300 text-base-content/60"
-                                }`}
-                              >
-                                {index === 0 ? (
-                                  <span className="icon-[tabler--trophy] size-4"></span>
-                                ) : (
-                                  <span className="icon-[tabler--user] size-4"></span>
-                                )}
-                              </div>
-                              <div>
-                                <div className="flex items-center gap-2">
-                                  <span
-                                    className={`font-semibold ${
-                                      index === 0 ? "text-primary" : ""
-                                    }`}
-                                  >
-                                    {bid.user
-                                      ? bid.user.name || t("history.anonymous")
-                                      : t("history.anonymous")}
-                                  </span>
-                                  {index === 0 && (
-                                    <span className="badge badge-primary badge-xs">
-                                      {t("history.highest")}
-                                    </span>
-                                  )}
-                                </div>
-                                <div className="text-xs text-base-content/50">
-                                  {formatDate(bid.createdAt)}
-                                </div>
-                              </div>
-                            </div>
-                            <div className="text-right">
-                              <div className="font-bold text-pen tabular-nums lining-nums text-lg">
-                                {formatAuctionBidDisplay({
-                                  amount: bid.amount,
-                                  enteredRepresentation:
-                                    bid.enteredRepresentation,
-                                  profile: bid.currencyProfile,
-                                  fallbackSymbol: item.currency.symbol,
-                                })}
-                              </div>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
+                  <ItemBidHistory
+                    bids={bids}
+                    viewerId={user.id}
+                    currencyCode={item.currency.code}
+                    fallbackSymbol={item.currency.symbol}
+                  />
 
                   <div className="divider opacity-50"></div>
 

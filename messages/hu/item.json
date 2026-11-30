@@ -165,14 +165,6 @@
       "you": "Te",
       "highest": "Legmagasabb"
     },
-    "discussion": {
-      "errors": {
-        "loadFailed": "Nem sikerült betölteni a beszélgetéseket",
-        "createFailed": "Nem sikerült elküldeni a beszélgetést",
-        "updateFailed": "Nem sikerült frissíteni a beszélgetést",
-        "deleteFailed": "Nem sikerült törölni a beszélgetést"
-      }
-    },
     "status": {
       "active": "Aktív",
       "ended": "Lezárult",

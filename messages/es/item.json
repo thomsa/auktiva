@@ -165,14 +165,6 @@
       "you": "Tú",
       "highest": "Más alto"
     },
-    "discussion": {
-      "errors": {
-        "loadFailed": "Error al cargar las discusiones",
-        "createFailed": "Error al publicar discusión",
-        "updateFailed": "Error al actualizar discusión",
-        "deleteFailed": "Error al eliminar discusión"
-      }
-    },
     "status": {
       "active": "Activo",
       "ended": "Finalizado",

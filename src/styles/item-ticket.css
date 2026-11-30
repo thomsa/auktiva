@@ -1,3 +1,5 @@
+@import "./item-history.css";
+
 @layer components {
   .item-bid-ticket {
     --bid-ticket-pad: 1.5rem;

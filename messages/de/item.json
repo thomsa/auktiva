@@ -165,14 +165,6 @@
       "you": "Du",
       "highest": "Höchstes"
     },
-    "discussion": {
-      "errors": {
-        "loadFailed": "Laden der Diskussionen fehlgeschlagen",
-        "createFailed": "Posten der Diskussion fehlgeschlagen",
-        "updateFailed": "Aktualisieren der Diskussion fehlgeschlagen",
-        "deleteFailed": "Löschen der Diskussion fehlgeschlagen"
-      }
-    },
     "status": {
       "active": "Aktiv",
       "ended": "Beendet",

@@ -165,14 +165,6 @@
       "you": "You",
       "highest": "Highest"
     },
-    "discussion": {
-      "errors": {
-        "loadFailed": "Failed to load discussions",
-        "createFailed": "Failed to post discussion",
-        "updateFailed": "Failed to update discussion",
-        "deleteFailed": "Failed to delete discussion"
-      }
-    },
     "status": {
       "active": "Active",
       "ended": "Ended",

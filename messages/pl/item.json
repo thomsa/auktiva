@@ -165,14 +165,6 @@
       "you": "Ty",
       "highest": "Najwyższa"
     },
-    "discussion": {
-      "errors": {
-        "loadFailed": "Nie udało się wczytać dyskusji",
-        "createFailed": "Nie udało się opublikować dyskusji",
-        "updateFailed": "Nie udało się zaktualizować dyskusji",
-        "deleteFailed": "Nie udało się usunąć dyskusji"
-      }
-    },
     "status": {
       "active": "Aktywna",
       "ended": "Zakończona",
