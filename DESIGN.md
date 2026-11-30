@@ -200,7 +200,7 @@ Auktiva borrows the paper bid sheet that sits beside each lot at a charity fair.
 
 The system is dense but calm. There is one container (the sheet), one typeface (Libre Franklin) and one ink for bids (pen blue). Hierarchy comes from weight (400 to 900) and from rules: a 2px ink rule heads a ledger, and 1px pale-blue lines separate its rows. It rejects the category default of photo cards with a price pill on a grey grid.
 
-The palette, type, focus and motion rules ship as one foundation in `src/styles/theme.css`, on Tailwind 4 and daisyUI 5. daisyUI's `light` and `dark` themes are customised in place, so the `data-theme` attribute and the Light, Dark and System preference (`auktiva-theme`) work as before. Pages that have not been redesigned yet pick the palette up through daisyUI's tokens. On the auction page each lot is a paper ticket with a lot marker and a bid ladder, updated live (see Paper ticket, Lot marker, Bid ladder and Live lots). The item page ticket and the TV view arrive in later changes.
+The palette, type, focus and motion rules ship as one foundation in `src/styles/theme.css`, on Tailwind 4 and daisyUI 5. daisyUI's `light` and `dark` themes are customised in place, so the `data-theme` attribute and the Light, Dark and System preference (`auktiva-theme`) work as before. Pages that have not been redesigned yet pick the palette up through daisyUI's tokens. On the auction page each lot is a paper ticket with a lot marker and a bid ladder, updated live (see Paper ticket, Lot marker, Bid ladder and Live lots).
 
 A seasonal layer dresses the hall for the Christmas fair from 20 November to 6 January. It adds decoration and recolours the action colour, and it never touches what a bid, a deadline or a status means.
 
