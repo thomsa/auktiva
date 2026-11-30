@@ -26,14 +26,14 @@ interface DiscussionItemProps {
 
 const MAX_DEPTH = 5; // Maximum nesting depth
 
-const REPLY_INDENT_CLASSES = [
-  "",
-  "ml-2 border-l-2 border-base-300 pl-3 sm:ml-6 sm:pl-4",
-  "sm:ml-6 sm:border-l-2 sm:border-base-300 sm:pl-4",
-];
+const NEAR_REPLY_INDENT =
+  "ml-[6px] border-l-2 border-base-300 pl-[10px] sm:ml-6 sm:pl-4";
+const DEEP_REPLY_INDENT = "border-l-2 border-base-300 pl-[6px] sm:ml-6 sm:pl-4";
+const NEAR_REPLY_DEPTH = 2;
 
 function replyIndentClass(depth: number): string {
-  return REPLY_INDENT_CLASSES[depth] ?? "";
+  if (depth === 0) return "";
+  return depth <= NEAR_REPLY_DEPTH ? NEAR_REPLY_INDENT : DEEP_REPLY_INDENT;
 }
 
 export function DiscussionItem({
@@ -106,7 +106,7 @@ export function DiscussionItem({
             {t("edit")}
           </button>
         )}
-        <div className="flex items-start gap-3">
+        <div className="flex flex-wrap items-start gap-3">
           {/* Avatar */}
           <UserAvatar
             name={discussion.user.name}
@@ -114,7 +114,7 @@ export function DiscussionItem({
           />
 
           {/* Content */}
-          <div className="flex-1 min-w-0">
+          <div className="min-w-0 flex-1 basis-40">
             <div className="flex items-center gap-2 flex-wrap">
               <span className="font-medium text-sm">
                 {discussion.user.name || t("anonymous")}
@@ -129,7 +129,7 @@ export function DiscussionItem({
               </span>
               {discussion.isEdited && (
                 <span
-                  className="text-xs text-base-content/50 italic tooltip tooltip-bottom cursor-help"
+                  className="text-xs text-base-content/50 italic tooltip tooltip-bottom cursor-help [&:not(:hover)]:before:hidden [&:not(:hover)]:after:hidden"
                   data-tip={`${t("editedAt")} ${formatDate(discussion.updatedAt)}`}
                 >
                   ({t("edited")})
@@ -181,7 +181,7 @@ export function DiscussionItem({
                       {t("delete")}
                     </button>
                   ) : (
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <span className="text-sm text-base-content/70">
                         {t("confirmDelete")}
                       </span>

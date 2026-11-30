@@ -39,9 +39,14 @@ export interface TearOff {
   torn: TornPiece | null;
   isRunning: boolean;
   holdKey: number | null;
-  hold: () => void;
-  release: () => void;
+  hold: () => number | null;
+  release: (key?: number | null) => void;
   run: (bid: TearOffRun) => Promise<void>;
+}
+
+interface RunScope {
+  isCurrent: () => boolean;
+  signal: CancelSignal;
 }
 
 interface TearParts {
@@ -142,20 +147,23 @@ export function useTearOff(resetKey: string): TearOff {
   const [isRunning, setIsRunning] = useState(false);
   const [holdKey, setHoldKey] = useState<number | null>(null);
   const tokenRef = useRef(0);
+  const holdCounterRef = useRef(0);
   const runningRef = useRef(false);
   const animationsRef = useRef<Animation[]>([]);
   const partsRef = useRef<TearParts | null>(null);
   const cancelRef = useRef<CancelSignal | null>(null);
   const unfollowRef = useRef<(() => void) | null>(null);
 
-  const playAll = useCallback(async (animations: Animation[]) => {
-    animationsRef.current.push(...animations);
-    const signal = cancelRef.current ?? createCancelSignal();
-    await settleUnlessCancelled(
-      animations.map((animation) => animation.then(() => {})),
-      signal,
-    );
-  }, []);
+  const playAll = useCallback(
+    async (animations: Animation[], scope: RunScope) => {
+      animationsRef.current.push(...animations);
+      await settleUnlessCancelled(
+        animations.map((animation) => animation.then(() => {})),
+        scope.signal,
+      );
+    },
+    [],
+  );
 
   const finishRun = useCallback(() => {
     animationsRef.current = [];
@@ -170,7 +178,11 @@ export function useTearOff(resetKey: string): TearOff {
       animationsRef.current.forEach((animation) => animation.stop());
       cancelRef.current?.cancel();
       unfollowRef.current?.();
-      if (partsRef.current) clearInlineMotion(partsRef.current);
+      const parts = partsRef.current;
+      if (parts) {
+        clearInlineMotion(parts);
+        requestAnimationFrame(() => clearInlineMotion(parts));
+      }
       finishRun();
       setTorn(null);
       setHoldKey(null);
@@ -183,35 +195,44 @@ export function useTearOff(resetKey: string): TearOff {
   }, [shell, stub]);
 
   const tearAway = useCallback(
-    async (parts: TearParts, isCurrent: () => boolean) => {
+    async (parts: TearParts, scope: RunScope) => {
       const line = createTornLine();
       const rect = pieceRect(parts.ticket, parts.stub);
       const cutY = rect.top - parts.ticket.getBoundingClientRect().top;
       parts.ticket.style.clipPath = ticketClipPath(line, cutY, 0);
       flushSync(() => setTorn({ key: tokenRef.current, line, rect }));
       parts.stub.style.visibility = "hidden";
-      await playAll(tearAwayAnimations(parts, pieceElement.current));
-      if (isCurrent()) setTorn(null);
+      await playAll(tearAwayAnimations(parts, pieceElement.current), scope);
+      if (scope.isCurrent()) setTorn(null);
       return line;
     },
     [playAll],
   );
 
   const regrow = useCallback(
-    async (parts: TearParts, line: TornLine) => {
+    async (parts: TearParts, line: TornLine, scope: RunScope) => {
       await nextFrame();
+      if (!scope.isCurrent()) return;
       parts.stub.style.visibility = "";
-      await playAll(regrowAnimations(parts, line));
-      parts.ticket.style.clipPath = "";
+      await playAll(regrowAnimations(parts, line), scope);
+      if (scope.isCurrent()) parts.ticket.style.clipPath = "";
     },
     [playAll],
   );
 
   const hold = useCallback(() => {
-    if (!reducedMotion) setHoldKey((key) => (key ?? 0) + 1);
+    if (reducedMotion) return null;
+    const key = ++holdCounterRef.current;
+    setHoldKey(key);
+    return key;
   }, [reducedMotion]);
 
-  const release = useCallback(() => setHoldKey(null), []);
+  const release = useCallback((key?: number | null) => {
+    if (key === null) return;
+    setHoldKey((current) =>
+      key === undefined || current === key ? null : current,
+    );
+  }, []);
 
   const bindField = useCallback((element: HTMLInputElement | null) => {
     fieldElement.current = element;
@@ -231,22 +252,23 @@ export function useTearOff(resetKey: string): TearOff {
       runningRef.current = true;
       setIsRunning(true);
       const token = ++tokenRef.current;
-      cancelRef.current = createCancelSignal();
       const isCurrent = () => token === tokenRef.current;
+      const scope: RunScope = { isCurrent, signal: createCancelSignal() };
+      cancelRef.current = scope.signal;
       const parts = reducedMotion ? null : readParts();
       partsRef.current = parts;
       try {
-        const line = parts ? await tearAway(parts, isCurrent) : null;
+        const line = parts ? await tearAway(parts, scope) : null;
         if (!isCurrent()) return;
-        unfollowRef.current =
-          parts && line ? followTornEdge(parts, line) : null;
+        const unfollow = parts && line ? followTornEdge(parts, line) : null;
+        unfollowRef.current = unfollow;
         release();
         try {
           await write();
         } finally {
-          unfollowRef.current?.();
-          unfollowRef.current = null;
-          if (parts && line && isCurrent()) await regrow(parts, line);
+          unfollow?.();
+          if (unfollowRef.current === unfollow) unfollowRef.current = null;
+          if (parts && line && isCurrent()) await regrow(parts, line, scope);
         }
         if (isCurrent() && restoreFocus) focusField();
       } finally {

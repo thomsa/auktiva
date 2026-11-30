@@ -547,7 +547,6 @@ export default function ItemDetailPage({
   };
 
   const submitBid = async (): Promise<BidSubmitResult> => {
-    setIsLoading(true);
     try {
       const res = await fetch(
         `/api/auctions/${auction.id}/items/${item.id}/bids`,
@@ -562,8 +561,6 @@ export default function ItemDetailPage({
       return { accepted: false, error: bidErrorMessage(result) };
     } catch {
       return { accepted: false, error: tErrors("generic") };
-    } finally {
-      setIsLoading(false);
     }
   };
 
@@ -585,10 +582,12 @@ export default function ItemDetailPage({
     setError(validationError);
     if (validationError) return;
     submittingItemRef.current = itemId;
-    tearOff.hold();
+    const holdKey = tearOff.hold();
+    setIsLoading(true);
     try {
       const result = await submitBid();
       if (activeItemRef.current !== itemId) return;
+      setIsLoading(false);
       if (!result.accepted) {
         setError(result.error);
         return;
@@ -596,7 +595,7 @@ export default function ItemDetailPage({
       showToast(t("bid.bidPlaced"), "success");
       await tearOff.run({ write: writeAcceptedBid, restoreFocus });
     } finally {
-      tearOff.release();
+      tearOff.release(holdKey);
       if (submittingItemRef.current === itemId) {
         submittingItemRef.current = null;
       }
@@ -606,7 +605,6 @@ export default function ItemDetailPage({
   const bidStub: BidStubProps = {
     serial: formatBidSerial(bids.length),
     lotNumber,
-    minimum: minBid,
     minimumInput: formatMinimumInput(
       minBid,
       selectedCurrencyProfile?.fractionMode === "INTEGER_ONLY"
