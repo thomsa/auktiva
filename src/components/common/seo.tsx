@@ -69,10 +69,10 @@ export const SITE_KEYWORDS = [
 ].join(", ");
 
 export const SITE_DESCRIPTION =
-  "Auktiva is a 100% free, open-source auction platform for charity fundraisers, nonprofit events, schools, churches, and personal use. Perfect for yearly decluttering, garage sales, or clearing out storage with friends and family. Create unlimited auctions with real-time bidding, member management, and multi-currency support. No fees, no limits, no credit card required.";
+  "Auktiva is a free, open-source auction platform for charity fundraisers, nonprofit events, schools, churches, and personal use. Perfect for yearly decluttering, garage sales, or clearing out storage with friends and family. Create auctions with real-time bidding, member management, and multi-currency support. No credit card required.";
 
 export const SITE_DESCRIPTION_SHORT =
-  "Free open-source auction platform for charity fundraisers, decluttering sales, and private auctions with friends. Host unlimited auctions with real-time bidding - completely free, no fees ever.";
+  "Free open-source auction platform for charity fundraisers, decluttering sales, and private auctions with friends. Host auctions with real-time bidding.";
 
 interface SEOProps {
   title?: string;

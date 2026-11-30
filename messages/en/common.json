@@ -134,7 +134,19 @@
     "description": "A free, open-source auction platform designed for fundraisers, charities, and communities. Built with modern tech for modern events.",
     "reportIssue": "Report Issue",
     "github": "GitHub",
-    "changelog": "Changelog"
+    "changelog": "Changelog",
+    "photoCredits": "Photo credits"
+  },
+  "credits": {
+    "title": "Photo credits",
+    "intro": "The photos on the home page are stand-ins from Wikimedia Commons, used under their licences.",
+    "photo": "Photo",
+    "author": "Author",
+    "licence": "Licence",
+    "source": "Source",
+    "viewOnCommons": "View on Wikimedia Commons",
+    "back": "Back to home",
+    "metaDescription": "Authors and licences of the photos used on the Auktiva home page."
   },
   "member": {
     "noName": "No name",

@@ -1,10 +1,15 @@
 {
   "landing": {
+    "nav": {
+      "openMenu": "Menü megnyitása",
+      "closeMenu": "Menü bezárása",
+      "mainNavigation": "Fő navigáció"
+    },
     "hero": {
       "badge": "{version} már elérhető",
       "title": "Aukciózz",
       "titleHighlight": "egyszerűen, közösségben",
-      "description": "100% ingyenes, nyílt forráskódú aukciós platform jótékonysági eseményekhez és személyes használatra. Tökéletes éves lomtalanításhoz, garázsvásárhoz vagy barátoknak való eladáshoz. Nincsenek díjak, nincsenek korlátok.",
+      "description": "Nyílt forráskódú aukciós platform jótékonysági eseményekhez és személyes használatra. Tökéletes éves lomtalanításhoz, garázsvásárhoz vagy barátoknak való eladáshoz.",
       "startAuction": "Aukció indítása",
       "viewOnGithub": "Megtekintés GitHubon",
       "demoAlt": "Interaktív demó",
@@ -13,7 +18,17 @@
       "demoHint": "Kattints, hogy megnézd hogyan működik az Auktiva",
       "demoTitle": "Auktiva Demó",
       "videoNotSupported": "A böngésződ nem támogatja a videó elemet.",
-      "close": "Bezárás"
+      "close": "Bezárás",
+      "example": {
+        "itemName": "Kézzel varrt patchwork takaró",
+        "auctionLabel": "Példaaukció",
+        "ariaLabel": "Példa aukciós tétel",
+        "pause": "Példa szüneteltetése",
+        "play": "Példa lejátszása",
+        "bidCount": "{count, plural, one {# licit} other {# licit}}",
+        "closes": "Zárul: {time}",
+        "photoAlt": "Kiterített patchwork takaró szélforgó mintás blokkokkal"
+      }
     },
     "features": {
       "sectionTitle": "Minden egy helyen a",
@@ -50,25 +65,30 @@
       "sectionDescription": "Akár adománygyűjtésről, akár garázskiürítésről van szó, az Auktiva egyszerűvé teszi.",
       "charity": {
         "title": "Jótékonysági aukciók",
-        "description": "Szervezz csendes aukciókat nonprofit szervezeteknek, iskoláknak, egyházaknak és közösségi eseményekhez."
+        "description": "Szervezz csendes aukciókat nonprofit szervezeteknek, iskoláknak, egyházaknak és közösségi eseményekhez.",
+        "photoAlt": "Mézesüvegek díjszalaggal egy vásáron"
       },
       "declutter": {
         "title": "Éves lomtalanítás",
-        "description": "Szabadulj meg a felesleges dolgoktól otthonodból vagy tárolódból, és hagyd, hogy barátaid licitáljanak rájuk."
+        "description": "Szabadulj meg a felesleges dolgoktól otthonodból vagy tárolódból, és hagyd, hogy barátaid licitáljanak rájuk.",
+        "photoAlt": "Fából készült gyerek futóbicikli"
       },
       "family": {
         "title": "Barátok és család",
-        "description": "Privát aukciók családi összejövetelekhez, szomszédsági vásárokhoz vagy baráti köröknek."
+        "description": "Privát aukciók családi összejövetelekhez, szomszédsági vásárokhoz vagy baráti köröknek.",
+        "photoAlt": "Kézzel kötött csipke közelről"
       },
       "office": {
         "title": "Irodai kiárusítás",
-        "description": "Cégek árverezhetik régi berendezéseiket, bútoraikat vagy promóciós tárgyaikat alkalmazottaiknak."
+        "description": "Cégek árverezhetik régi berendezéseiket, bútoraikat vagy promóciós tárgyaikat alkalmazottaiknak.",
+        "photoAlt": "Régi fényképezőgép-objektív fehér asztalon"
       }
     },
     "howItWorks": {
       "sectionTitle": "A beállítástól a",
       "sectionTitleHighlight": "sikeres aukcióig",
-      "sectionDescription": "Négy egyszerű lépés az aukció lebonyolításához. Koncentrálj arra, ami fontos, mi kezeljük a licitálást.",
+      "sectionDescription": "Öt egyszerű lépés az aukció lebonyolításához. Koncentrálj arra, ami fontos, mi kezeljük a licitálást.",
+      "stepLabel": "LÉPÉS",
       "step1": {
         "title": "Aukció létrehozása",
         "description": "Állítsd be az eseményt percek alatt testreszabható részletekkel és arculattal."
@@ -91,23 +111,37 @@
       },
       "newBid": "Új licit!"
     },
-    "impact": {
-      "sectionTitle": "Az elért eredmény,",
-      "sectionTitleHighlight": "összegyűjtve",
-      "sectionDescription": "Minden hozzájárulás számít. Nézd meg, hogyan állnak össze az egyéni adományok valódi segítséggé.",
-      "totalValue": "Teljes érték",
-      "itemsCollected": "Összegyűjtött tételek",
-      "exampleAuctionName": "Karácsonyi jótékonysági aukció",
-      "moreItems": "+{count}"
+    "winners": {
+      "heading": "Nyerteslista, amit bárki ellenőrizhet",
+      "lead": "Minden tétel, a nyertese és a nyerő licit, időbélyeggel. Exportáld CSV vagy JSON formátumban, és számoljatok el személyesen, az iskolai irodában, a plébániateremben vagy egy kávé mellett.",
+      "caption": "Példa",
+      "columns": {
+        "lot": "Tétel",
+        "item": "Megnevezés",
+        "winner": "Nyertes",
+        "winningBid": "Nyerő licit"
+      },
+      "noBids": "Nincs licit",
+      "noWinner": "–",
+      "exportNote": "Az eredmények CSV vagy JSON formátumban exportálhatók",
+      "items": {
+        "quilt": "Kézzel varrt patchwork takaró",
+        "violin": "Egész hegedű tokkal",
+        "balanceBike": "Fa futóbicikli",
+        "laceShawl": "Kézzel kötött csipkesál",
+        "christmasCake": "Házi karácsonyi sütemény",
+        "cameraLens": "Régi fényképezőgép-objektív"
+      }
     },
     "cta": {
       "title": "Készen állsz az aukció indítására?",
       "description": "Legyen szó jótékonysági aukcióról vagy éves lomtalanításról, az Auktiva teljesen ingyenes. Nyílt forráskódú, díjmentes, és közösségeknek készült.",
       "getStarted": "Kezdés",
-      "freeForever": "Ingyenes és mindig az is marad",
       "selfHostTitle": "Saját szerveren futtatnád?",
       "selfHostDescription": "Futtasd az Auktivát saját szervereden teljes adatkontrollal. Indítás egyetlen paranccsal.",
-      "seeDocumentation": "Lásd a <link>fejlesztői dokumentációt</link> további részletekért."
+      "seeDocumentation": "Lásd a <link>fejlesztői dokumentációt</link> további részletekért.",
+      "copyCommand": "Telepítési parancs másolása",
+      "copied": "Másolva"
     }
   }
 }

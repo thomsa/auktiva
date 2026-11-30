@@ -1,10 +1,15 @@
 {
   "landing": {
+    "nav": {
+      "openMenu": "Open menu",
+      "closeMenu": "Close menu",
+      "mainNavigation": "Main navigation"
+    },
     "hero": {
       "badge": "{version} is now live",
       "title": "Free Auction Platform",
       "titleHighlight": "Simple and Social",
-      "description": "100% free, open-source auction platform for charity events, fundraisers, and personal use. Perfect for yearly decluttering, garage sales, or selling items to friends. No fees, no limits.",
+      "description": "Open-source auction platform for charity events, fundraisers, and personal use. Perfect for yearly decluttering, garage sales, or selling items to friends.",
       "startAuction": "Start Free Auction",
       "viewOnGithub": "View on GitHub",
       "demoAlt": "Interactive Demo Preview",
@@ -13,7 +18,17 @@
       "demoHint": "Click to watch how Auktiva works",
       "demoTitle": "Auktiva Demo",
       "videoNotSupported": "Your browser does not support the video tag.",
-      "close": "Close"
+      "close": "Close",
+      "example": {
+        "itemName": "Hand-stitched patchwork quilt",
+        "auctionLabel": "Example auction",
+        "ariaLabel": "Example auction item",
+        "pause": "Pause example",
+        "play": "Play example",
+        "bidCount": "{count, plural, one {# bid} other {# bids}}",
+        "closes": "Closes {time}",
+        "photoAlt": "A patchwork quilt with pinwheel blocks spread flat"
+      }
     },
     "features": {
       "sectionTitle": "Everything you need for a",
@@ -50,25 +65,30 @@
       "sectionDescription": "Whether you're raising funds for a cause or clearing out your garage, Auktiva makes it simple.",
       "charity": {
         "title": "Charity Fundraisers",
-        "description": "Host silent auctions for nonprofits, schools, churches, and community events."
+        "description": "Host silent auctions for nonprofits, schools, churches, and community events.",
+        "photoAlt": "Jars of honey with a prize ribbon at a fair"
       },
       "declutter": {
         "title": "Yearly Decluttering",
-        "description": "Clear out unused items from your home or storage and let friends bid on them."
+        "description": "Clear out unused items from your home or storage and let friends bid on them.",
+        "photoAlt": "A wooden children's balance bike"
       },
       "family": {
         "title": "Friends & Family",
-        "description": "Private auctions for family gatherings, neighborhood sales, or friend groups."
+        "description": "Private auctions for family gatherings, neighborhood sales, or friend groups.",
+        "photoAlt": "Close-up of hand-knitted lace"
       },
       "office": {
         "title": "Office Clearouts",
-        "description": "Companies can auction old equipment, furniture, or promotional items to employees."
+        "description": "Companies can auction old equipment, furniture, or promotional items to employees.",
+        "photoAlt": "A vintage camera lens on a white table"
       }
     },
     "howItWorks": {
       "sectionTitle": "From setup to",
       "sectionTitleHighlight": "successful auction",
-      "sectionDescription": "Four simple steps to run your auction. Focus on what matters, we'll handle the bidding.",
+      "sectionDescription": "Five simple steps to run your auction. Focus on what matters, we'll handle the bidding.",
+      "stepLabel": "STEP",
       "step1": {
         "title": "Create Auction",
         "description": "Set up your event in minutes with customizable details and branding."
@@ -91,23 +111,37 @@
       },
       "newBid": "New Bid!"
     },
-    "impact": {
-      "sectionTitle": "Your Impact,",
-      "sectionTitleHighlight": "Collected",
-      "sectionDescription": "Every contribution counts. Watch how individual donations come together to fill the jar of opportunity.",
-      "totalValue": "Total Value",
-      "itemsCollected": "Items Collected",
-      "exampleAuctionName": "Christmas Fundraiser for Charity",
-      "moreItems": "+{count}"
+    "winners": {
+      "heading": "A winners list everyone can check",
+      "lead": "Every lot, its winner and the winning bid, timestamped. Export it as CSV or JSON and settle up offline, at the school office, the church hall or over coffee.",
+      "caption": "Example",
+      "columns": {
+        "lot": "Lot",
+        "item": "Item",
+        "winner": "Winner",
+        "winningBid": "Winning bid"
+      },
+      "noBids": "No bids",
+      "noWinner": "–",
+      "exportNote": "Results export as CSV or JSON",
+      "items": {
+        "quilt": "Hand-stitched patchwork quilt",
+        "violin": "Full-size violin with case",
+        "balanceBike": "Wooden balance bike",
+        "laceShawl": "Hand-knitted lace shawl",
+        "christmasCake": "Homemade Christmas cake",
+        "cameraLens": "Vintage camera lens"
+      }
     },
     "cta": {
       "title": "Ready to start your auction?",
       "description": "Whether it's a charity fundraiser or a yearly declutter sale, Auktiva is completely free. Open source, no fees, and built for communities.",
       "getStarted": "Start Free Auction",
-      "freeForever": "100% free forever - no fees, no limits",
       "selfHostTitle": "Prefer to self-host?",
       "selfHostDescription": "Run this open-source auction platform on your own server with full control. One command to get started.",
-      "seeDocumentation": "See the <link>developer documentation</link> for more details."
+      "seeDocumentation": "See the <link>developer documentation</link> for more details.",
+      "copyCommand": "Copy install command",
+      "copied": "Copied"
     }
   }
 }

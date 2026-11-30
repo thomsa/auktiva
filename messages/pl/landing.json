@@ -1,10 +1,15 @@
 {
   "landing": {
+    "nav": {
+      "openMenu": "Otwórz menu",
+      "closeMenu": "Zamknij menu",
+      "mainNavigation": "Główna nawigacja"
+    },
     "hero": {
       "badge": "{version} jest już dostępna",
       "title": "Aukcje",
       "titleHighlight": "proste i społecznościowe",
-      "description": "100% darmowa platforma aukcyjna open-source do wydarzeń charytatywnych i użytku osobistego. Idealna do corocznego porządkowania, wyprzedaży garażowych lub sprzedaży rzeczy znajomym. Bez opłat, bez limitów.",
+      "description": "Platforma aukcyjna open-source do wydarzeń charytatywnych i użytku osobistego. Idealna do corocznego porządkowania, wyprzedaży garażowych lub sprzedaży rzeczy znajomym.",
       "startAuction": "Rozpocznij aukcję",
       "viewOnGithub": "Zobacz na GitHub",
       "demoAlt": "Podgląd interaktywnego demo",
@@ -13,7 +18,17 @@
       "demoHint": "Kliknij, aby zobaczyć jak działa Auktiva",
       "demoTitle": "Demo Auktiva",
       "videoNotSupported": "Twoja przeglądarka nie obsługuje tagu wideo.",
-      "close": "Zamknij"
+      "close": "Zamknij",
+      "example": {
+        "itemName": "Ręcznie szyta narzuta patchworkowa",
+        "auctionLabel": "Przykładowa aukcja",
+        "ariaLabel": "Przykładowy przedmiot aukcji",
+        "pause": "Wstrzymaj przykład",
+        "play": "Odtwórz przykład",
+        "bidCount": "{count, plural, one {# oferta} few {# oferty} many {# ofert} other {# oferty}}",
+        "closes": "Koniec {time}",
+        "photoAlt": "Rozłożona narzuta patchworkowa z blokami w kształcie wiatraczków"
+      }
     },
     "features": {
       "sectionTitle": "Wszystko, czego potrzebujesz do",
@@ -50,25 +65,30 @@
       "sectionDescription": "Czy to zbiórka funduszy, czy sprzątanie garażu, Auktiva to ułatwia.",
       "charity": {
         "title": "Aukcje charytatywne",
-        "description": "Organizuj ciche aukcje dla organizacji non-profit, szkół, kościołów i wydarzeń społecznościowych."
+        "description": "Organizuj ciche aukcje dla organizacji non-profit, szkół, kościołów i wydarzeń społecznościowych.",
+        "photoAlt": "Słoiki miodu z rozetą nagrody na jarmarku"
       },
       "declutter": {
         "title": "Coroczne porządki",
-        "description": "Pozbądź się nieużywanych rzeczy z domu lub magazynu i pozwól znajomym licytować."
+        "description": "Pozbądź się nieużywanych rzeczy z domu lub magazynu i pozwól znajomym licytować.",
+        "photoAlt": "Drewniany rowerek biegowy dla dzieci"
       },
       "family": {
         "title": "Znajomi i rodzina",
-        "description": "Prywatne aukcje na spotkania rodzinne, wyprzedaże sąsiedzkie lub grupy przyjaciół."
+        "description": "Prywatne aukcje na spotkania rodzinne, wyprzedaże sąsiedzkie lub grupy przyjaciół.",
+        "photoAlt": "Zbliżenie ręcznie dzierganej koronki"
       },
       "office": {
         "title": "Likwidacje biurowe",
-        "description": "Firmy mogą licytować stary sprzęt, meble lub artykuły promocyjne dla pracowników."
+        "description": "Firmy mogą licytować stary sprzęt, meble lub artykuły promocyjne dla pracowników.",
+        "photoAlt": "Stary obiektyw fotograficzny na białym stole"
       }
     },
     "howItWorks": {
       "sectionTitle": "Od konfiguracji do",
       "sectionTitleHighlight": "udanej aukcji",
-      "sectionDescription": "Cztery proste kroki do przeprowadzenia aukcji. Skup się na tym, co ważne, my zajmiemy się licytacją.",
+      "sectionDescription": "Pięć prostych kroków do przeprowadzenia aukcji. Skup się na tym, co ważne, my zajmiemy się licytacją.",
+      "stepLabel": "KROK",
       "step1": {
         "title": "Utwórz aukcję",
         "description": "Skonfiguruj wydarzenie w kilka minut, dostosuj szczegóły i branding."
@@ -91,23 +111,37 @@
       },
       "newBid": "Nowa oferta!"
     },
-    "impact": {
-      "sectionTitle": "Twój wpływ",
-      "sectionTitleHighlight": "w liczbach",
-      "sectionDescription": "Każdy wkład się liczy. Zobacz, jak indywidualne darowizny łączą się, aby wypełnić słoik możliwości.",
-      "totalValue": "Całkowita wartość",
-      "itemsCollected": "Zebrane przedmioty",
-      "exampleAuctionName": "Bożonarodzeniowa zbiórka charytatywna",
-      "moreItems": "+{count}"
+    "winners": {
+      "heading": "Lista zwycięzców, którą każdy może sprawdzić",
+      "lead": "Każdy los, jego zwycięzca i zwycięska oferta, ze znacznikiem czasu. Wyeksportuj ją jako CSV lub JSON i rozliczcie się offline, w sekretariacie szkoły, w sali parafialnej albo przy kawie.",
+      "caption": "Przykład",
+      "columns": {
+        "lot": "Los",
+        "item": "Przedmiot",
+        "winner": "Zwycięzca",
+        "winningBid": "Zwycięska oferta"
+      },
+      "noBids": "Brak ofert",
+      "noWinner": "–",
+      "exportNote": "Wyniki można wyeksportować jako CSV lub JSON",
+      "items": {
+        "quilt": "Ręcznie szyta narzuta patchworkowa",
+        "violin": "Pełnowymiarowe skrzypce z futerałem",
+        "balanceBike": "Drewniany rowerek biegowy",
+        "laceShawl": "Ręcznie dziergany koronkowy szal",
+        "christmasCake": "Domowe ciasto świąteczne",
+        "cameraLens": "Stary obiektyw fotograficzny"
+      }
     },
     "cta": {
       "title": "Gotowy, aby rozpocząć aukcję?",
       "description": "Czy to aukcja charytatywna, czy coroczna wyprzedaż porządkowa, Auktiva jest całkowicie darmowa. Open source, bez opłat, stworzona dla społeczności.",
       "getStarted": "Rozpocznij",
-      "freeForever": "Darmowe teraz i na zawsze",
       "selfHostTitle": "Wolisz hostować samodzielnie?",
       "selfHostDescription": "Uruchom Auktiva na własnym serwerze z pełną kontrolą nad danymi. Jedna komenda, aby zacząć.",
-      "seeDocumentation": "Zobacz <link>dokumentację deweloperską</link>, aby uzyskać więcej szczegółów."
+      "seeDocumentation": "Zobacz <link>dokumentację deweloperską</link>, aby uzyskać więcej szczegółów.",
+      "copyCommand": "Kopiuj polecenie instalacji",
+      "copied": "Skopiowano"
     }
   }
 }
