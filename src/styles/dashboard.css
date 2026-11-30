@@ -1,0 +1,299 @@
+@layer components {
+  .dash-tally {
+    display: grid;
+    grid-template-columns: 1fr 1.4fr 1fr 1fr;
+    margin: 0;
+    border-top: 2px solid var(--color-base-content);
+  }
+
+  .dash-tally > div {
+    display: grid;
+    align-content: start;
+    gap: 2px;
+    min-width: 0;
+    padding: 12px 18px 0;
+    border-right: 1px solid var(--rule);
+  }
+
+  .dash-tally > div:first-child {
+    padding-left: 0;
+  }
+
+  .dash-tally > div:last-child {
+    border-right: 0;
+  }
+
+  .dash-tally dt {
+    font-size: 11px;
+    font-weight: 800;
+    line-height: 1.3;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: color-mix(in oklab, var(--color-base-content) 66%, transparent);
+    overflow-wrap: anywhere;
+    hyphens: auto;
+  }
+
+  .dash-tally dd {
+    margin: 0;
+    font-size: 26px;
+    font-weight: 900;
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums lining-nums;
+  }
+
+  .dash-tally-amounts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 14px;
+    color: var(--pen);
+  }
+
+  .dash-tally-amounts > span {
+    white-space: nowrap;
+  }
+
+  .dash-tally-win {
+    color: var(--color-success);
+  }
+
+  @media (max-width: 639px) {
+    .dash-tally {
+      grid-template-columns: 1fr 1fr;
+    }
+
+    .dash-tally > div {
+      padding: 10px 12px 4px;
+    }
+
+    .dash-tally > div:nth-child(2) {
+      border-right: 0;
+    }
+
+    .dash-tally > div:nth-child(odd) {
+      padding-left: 0;
+    }
+
+    .dash-tally > div:nth-child(n + 3) {
+      border-top: 1px solid var(--rule);
+    }
+
+    .dash-tally dd {
+      font-size: 21px;
+    }
+  }
+
+  .dash-rows {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+    gap: 12px;
+  }
+
+  .dash-row {
+    display: grid;
+    grid-template-columns: 56px minmax(0, 1fr) auto;
+    gap: 14px;
+    align-items: center;
+    min-height: 80px;
+    padding: 12px 14px;
+    border: 1px solid var(--hair);
+    border-radius: var(--radius-box);
+    background-color: var(--color-base-100);
+    box-shadow: var(--lift);
+    transition:
+      transform 0.25s var(--ease, ease),
+      box-shadow 0.25s var(--ease, ease);
+  }
+
+  .dash-row-thumb {
+    display: grid;
+    place-items: center;
+    width: 56px;
+    height: 56px;
+    overflow: hidden;
+    border-radius: var(--radius-selector);
+    background-color: var(--color-base-200);
+    color: color-mix(in oklab, var(--color-base-content) 66%, transparent);
+  }
+
+  .dash-row-thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .dash-row--ended .dash-row-thumb > * {
+    filter: grayscale(1);
+    opacity: 0.6;
+  }
+
+  .dash-row-name,
+  .dash-row-auction {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .dash-row-name {
+    font-size: 15px;
+    font-weight: 800;
+    line-height: 1.25;
+  }
+
+  .dash-row-auction {
+    font-size: 13px;
+    color: color-mix(in oklab, var(--color-base-content) 66%, transparent);
+  }
+
+  .dash-row-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+    align-items: center;
+    margin-top: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    color: color-mix(in oklab, var(--color-base-content) 66%, transparent);
+    font-variant-numeric: tabular-nums lining-nums;
+  }
+
+  .dash-row-amount {
+    font-size: 20px;
+    font-weight: 900;
+    letter-spacing: -0.02em;
+    text-align: right;
+    white-space: nowrap;
+    color: var(--pen);
+    font-variant-numeric: tabular-nums lining-nums;
+  }
+
+  .dash-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+    gap: 20px;
+  }
+
+  .dash-card {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border: 1px solid var(--hair);
+    border-radius: var(--radius-box);
+    background-color: var(--color-base-100);
+    box-shadow: var(--lift);
+    transition:
+      transform 0.25s var(--ease, ease),
+      box-shadow 0.25s var(--ease, ease);
+  }
+
+  .dash-card-photo {
+    position: relative;
+    aspect-ratio: 16 / 9;
+    overflow: hidden;
+    background-color: var(--color-base-200);
+  }
+
+  .dash-card-photo > img,
+  .dash-card-fallback {
+    width: 100%;
+    height: 100%;
+    transition: transform 0.6s var(--ease, ease);
+  }
+
+  .dash-card-photo > img {
+    object-fit: cover;
+  }
+
+  .dash-card-fallback {
+    display: grid;
+    place-items: center;
+    color: color-mix(in oklab, var(--color-base-content) 22%, transparent);
+  }
+
+  .dash-card--ended .dash-card-photo > img,
+  .dash-card--ended .dash-card-fallback {
+    filter: grayscale(1);
+    opacity: 0.7;
+  }
+
+  .dash-card-stamp {
+    position: absolute;
+    top: 12px;
+  }
+
+  .dash-card-stamp--role {
+    left: 12px;
+  }
+
+  .dash-card-stamp--ended {
+    right: 12px;
+  }
+
+  .dash-card-body {
+    flex: 1;
+    padding: 18px 20px 0;
+  }
+
+  .dash-card-title {
+    font-size: 18px;
+    font-weight: 900;
+    line-height: 1.2;
+    letter-spacing: -0.015em;
+    overflow-wrap: anywhere;
+  }
+
+  .dash-card-description {
+    display: -webkit-box;
+    margin-top: 6px;
+    overflow: hidden;
+    font-size: 14px;
+    line-height: 1.45;
+    color: color-mix(in oklab, var(--color-base-content) 66%, transparent);
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+  }
+
+  .dash-card-foot {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 16px;
+    align-items: center;
+    margin-top: 14px;
+    padding: 14px 20px 16px;
+    border-top: 1px solid var(--rule);
+    font-size: 13px;
+    font-weight: 600;
+    color: color-mix(in oklab, var(--color-base-content) 66%, transparent);
+    font-variant-numeric: tabular-nums lining-nums;
+  }
+
+  .dash-card-foot > span {
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+  }
+
+  .dash-card-closing {
+    margin-left: auto;
+    color: var(--marker);
+  }
+
+  .dash-card-closing--ended {
+    color: var(--closed);
+  }
+
+  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    .dash-row:hover,
+    .dash-card:hover {
+      transform: translateY(-2px);
+      box-shadow: var(--lift-hover);
+    }
+
+    .dash-card:hover .dash-card-photo > img,
+    .dash-card:hover .dash-card-fallback {
+      transform: scale(1.03);
+    }
+  }
+}
