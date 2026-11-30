@@ -18,6 +18,14 @@ test("ends the session when its user is missing", async () => {
   );
 });
 
+test("keeps the session when the user lookup fails", async () => {
+  await assert.doesNotReject(
+    assertSessionUserExists("user-1", async () => {
+      throw new Error("SQLITE_BUSY");
+    }),
+  );
+});
+
 test("skips the lookup when the token has no user ID", async () => {
   let lookups = 0;
   await assert.doesNotReject(
