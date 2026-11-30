@@ -168,6 +168,10 @@
     mask: var(--torn-perforation);
   }
 
+  .bid-bar {
+    display: none;
+  }
+
   @media (max-width: 1279px) {
     .bid-details--inside {
       display: none;
@@ -177,6 +181,13 @@
   @media (min-width: 1280px) {
     .bid-details--below {
       display: none;
+    }
+  }
+
+  @media (min-width: 1280px) and (min-height: 50rem) {
+    .item-bid-aside {
+      position: sticky;
+      top: 1rem;
     }
   }
 
@@ -197,6 +208,38 @@
 
     .bid-deadline-date:not(.is-only) {
       display: none;
+    }
+
+    .bid-bar {
+      position: fixed;
+      right: 0;
+      bottom: calc(4rem + 1px + env(safe-area-inset-bottom));
+      left: 0;
+      z-index: 40;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.5rem 0.75rem;
+      padding: 0.625rem max(0.75rem, env(safe-area-inset-right)) 0.625rem
+        max(0.75rem, env(safe-area-inset-left));
+      border-top: 1px solid var(--hair);
+      background-color: var(--color-base-100);
+      box-shadow: var(--lift-hover);
+      transition:
+        transform 0.3s var(--ease),
+        opacity 0.3s var(--ease);
+    }
+
+    .bid-bar.is-away {
+      transform: translateY(120%);
+      opacity: 0;
+      pointer-events: none;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .bid-bar {
+      transition: none;
     }
   }
 }

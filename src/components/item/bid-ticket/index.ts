@@ -14,6 +14,7 @@ export {
   type BidStubDenomination,
 } from "./BidStub";
 export { type BidDeadlineProps } from "./BidDeadline";
+export { StickyBidBar, type StickyBidBarProps } from "./StickyBidBar";
 export { useTearOff, type TearOff, type TearOffRun } from "./useTearOff";
 export {
   createTornLine,

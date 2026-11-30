@@ -193,6 +193,7 @@ export interface ItemDetailPageData {
   canEdit: boolean;
   isItemOwner: boolean;
   winnerEmail: string | null;
+  lotNumber: number | null;
 }
 
 // ============================================================================
@@ -435,6 +436,7 @@ export async function getItemDetailPageData(
   const isHighestBidder = item.highestBidderId === viewerId;
   const canEdit = isItemOwner || (isViewerAdmin && item.isEditableByAdmin);
   const canBid = !isItemOwner && !isItemEnded;
+  const lotNumber = await getItemLotNumber(itemId);
 
   return {
     item: {
@@ -477,6 +479,7 @@ export async function getItemDetailPageData(
     canEdit,
     isItemOwner,
     winnerEmail,
+    lotNumber,
   };
 }
 
