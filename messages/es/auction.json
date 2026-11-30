@@ -347,6 +347,35 @@
       "label": "Tus pujas:",
       "winning": "{count, plural, one {# ganando} other {# ganando}}",
       "outbid": "{count, plural, one {# superada} other {# superadas}}"
+    },
+    "tv": {
+      "open": "Abrir vista de TV",
+      "newTab": "se abre en una pestaña nueva",
+      "pageTitle": "{name} · Vista de TV",
+      "totalBidsSoFar": "Total de pujas hasta ahora",
+      "totalNote": "Suma de las pujas más altas actuales. Se liquida fuera de línea después de la subasta.",
+      "bids": "{count, plural, one {# puja} other {# pujas}}",
+      "lotsWithBids": "{withBids, plural, one {# de {total} lotes tiene pujas} other {# de {total} lotes tienen pujas}}",
+      "closesIn": "La puja cierra en {time}",
+      "closed": "Puja cerrada",
+      "latest": "Última puja: {name} pujó {amount} por el lote {lot}",
+      "latestItem": "Última puja: {name} pujó {amount} por {item}",
+      "newBid": "Nueva puja",
+      "joinTitle": "Puja desde tu móvil",
+      "joinHint": "Abre el enlace de invitación de los organizadores o pide uno a alguien del equipo.",
+      "ticketBids": "{count, plural, one {# puja} other {# pujas}}",
+      "minutesAgo": "{count, plural, one {hace # min} other {hace # min}}",
+      "countdown": {
+        "days": "{days} d {hours} h {minutes} min",
+        "hours": "{hours} h {minutes} min",
+        "minutes": "{minutes} min {seconds} s"
+      },
+      "controls": "Controles de pantalla",
+      "fullScreen": "Pantalla completa",
+      "exitFullScreen": "Salir de pantalla completa",
+      "back": "Volver a la subasta",
+      "signedOut": "Sesión cerrada. Vuelve a iniciar sesión para mantener esta pantalla en directo",
+      "signIn": "Iniciar sesión de nuevo"
     }
   }
 }
