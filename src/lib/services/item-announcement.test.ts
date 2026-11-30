@@ -264,6 +264,33 @@ test("creating a published item announces it once to members other than the crea
   assert.ok(item.announcedAt);
 });
 
+test("the announcement links the item's first image by its public URL", async () => {
+  const id = await createItem(false, "Lamp");
+  await services.prisma.auctionItemImage.create({
+    data: { auctionItemId: id, url: `${id}/lamp.jpg`, order: 0 },
+  });
+  await publishUpdate(id, true);
+  await settle();
+
+  const expected = `/api/uploads/images/${id}/lamp.jpg`;
+  const notifications = await services.prisma.notification.findMany({
+    where: { itemId: id, type: "NEW_ITEM" },
+    select: { imageUrl: true },
+  });
+  assert.deepEqual(
+    notifications.map((n) => n.imageUrl),
+    MEMBERS.map(() => expected),
+  );
+  const created = events.find(
+    (e) =>
+      e.name === "item:created" && (e.data as { itemId: string }).itemId === id,
+  );
+  assert.equal(
+    (created?.data as { thumbnailUrl: string | null }).thumbnailUrl,
+    expected,
+  );
+});
+
 test("editing a draft sends nothing; publishing it announces it once", async () => {
   const id = await createItem(false);
   await services.items.updateItem(

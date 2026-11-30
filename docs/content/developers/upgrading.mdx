@@ -15,11 +15,14 @@ This guide covers how to upgrade your Auktiva installation to the latest version
 
 ### What changes
 
-This release ships three migrations, applied in this order. Apply them as usual: `prisma migrate deploy` for SQLite, or `npm run db:migrate:turso` for Turso. On Vercel with this repository's `vercel.json`, the production build applies them itself, a few seconds after it starts and minutes before the new deployment goes live.
+This release ships four migrations, applied in this order. Apply them as usual: `prisma migrate deploy` for SQLite, or `npm run db:migrate:turso` for Turso. On Vercel with this repository's `vercel.json`, the production build applies them itself, a few seconds after it starts and minutes before the new deployment goes live.
 
 - **`20261129120000_add_item_announced_at`** adds a nullable `auction_items.announcedAt` column, the time members were first told an item is published, and sets it to `createdAt` for every existing item. The backfill only touches rows where `announcedAt` is empty.
 - **`20261129180000_add_auction_channel_key`** adds a unique `auctions.channelKey` column and rebuilds the `auctions` table to give every existing auction its own random key. Rows that reference auctions are kept. The column has a SQL default (`lower(hex(randomblob(16)))`), so v1.24.0 can still create auctions on the migrated database.
 - **`20261129190000_migrate_item_choice_bidder_visibility`** changes auctions that still store the legacy `ITEM_CHOICE` bidder visibility to **Anonymous**. It is data only: it changes no other column, leaves `updatedAt` alone and does nothing on a second run. See [Legacy ITEM_CHOICE auctions](#legacy-item_choice-auctions).
+- **`20261130120000_bid_user_set_null`** rebuilds the `bids` table so `bids.userId` may be empty and its foreign key sets it to `NULL` when the user is deleted, instead of deleting the bid. Every row and index is kept.
+
+Deleting an account now keeps auction outcomes consistent. The user's bids on open items are deleted and each item's current bid and leader are recalculated, so the runner-up leads again, is told so, and wins if nobody outbids them. Bids on ended items are kept without the link to the person, ended items keep their final price, and they name no leader, so no winner notification is sent to the deleted account. Before this release, the leader's bids vanished but the item kept their price and name as leader.
 
 New items are now announced (email, in-app notification and realtime `item:created`) only when they are first published, never as drafts, and only once, even if the item is unpublished and published again. Drafts that existed before the upgrade are not announced when published, because older releases already announced them at creation.
 
@@ -91,7 +94,7 @@ Pushing the release tag starts a Vercel build that migrates the production Turso
      npx tsx scripts/migrate-turso.ts
    ```
 
-   It reports the three migrations as applied.
+   It reports the four migrations as applied.
 
 5. **Check the copy.** Run the count query from step 3 again and expect the same numbers: legacy `ITEM_CHOICE` auctions now count as Anonymous. Then check that no foreign key is broken, that every auction has its own 32-character key, that every item is marked as announced, and that no auction is left on `ITEM_CHOICE`:
 
@@ -118,6 +121,7 @@ Between the migration and the moment the new deployment serves traffic, v1.24.0 
 - It publishes item and auction events to the old, unkeyed channel names. Tabs opened on v1.24.0 receive them. Tabs opened on the new release subscribed to keyed names, so they get no live item or auction updates from v1.24.0 until they are reloaded. Personal notifications on `private-user-{userId}` keep arriving in both directions, because that channel name did not change.
 - It does not rotate keys. A member removed while v1.24.0 runs keeps receiving the auction's events on pages they already have open, as before this release.
 - It reads the migrated legacy auctions. v1.24.0 knows the Anonymous mode, so auctions that failed on v1.24.0 while they stored `ITEM_CHOICE` load again, during the deploy window and after a rollback.
+- It expects every bid to have a bidder. Bids only lose their bidder when an account is deleted on the migrated database, by either release. Item pages, results and exports that list such a bid can fail on v1.24.0 until the new release serves traffic again. v1.24.0 also still leaves the deleted leader's price and name on open items, as before this release.
 
 Items that v1.24.0 creates on the migrated database are announced at creation, as v1.24.0 always did, but their `announcedAt` stays empty. The new release then announces them a second time when it publishes them: a draft that is published, or an item that is published again through the edit form, bulk edit or the API. To prevent this, once the new release serves traffic, mark the items created while v1.24.0 ran on the migrated database. Use the time of the migration (or of the rollback) and the time the new release went live, in UTC:
 
@@ -134,7 +138,7 @@ WHERE "announcedAt" IS NULL
 
 Run it with `turso db shell <db-name>` for Turso, or save it to a file and run `npx tsx scripts/upgrade/run-sql.ts <file>`, which uses `DATABASE_URL`. The new release creates no drafts before it goes live, so the window holds no draft that still needs its announcement. On Vercel the deploy window is short, so the update usually changes nothing.
 
-Rolling forward after a code-only rollback needs no migration, because all three migrations are recorded as applied. Run the update above for the rollback window. Do not restore the backup to roll back: that loses every bid, item and membership change made since the migration, and v1.24.0 does not need it. The `ITEM_CHOICE` change has no undo step and needs none: no release can read that value, so setting it back would only make those auctions fail again. The query in [Legacy ITEM_CHOICE auctions](#legacy-item_choice-auctions), run before the upgrade, tells you which auctions changed.
+Rolling forward after a code-only rollback needs no migration, because all four migrations are recorded as applied. Run the update above for the rollback window. Do not restore the backup to roll back: that loses every bid, item and membership change made since the migration, and v1.24.0 does not need it. The `ITEM_CHOICE` change has no undo step and needs none: no release can read that value, so setting it back would only make those auctions fail again. The query in [Legacy ITEM_CHOICE auctions](#legacy-item_choice-auctions), run before the upgrade, tells you which auctions changed.
 
 ### Self-hosted realtime server
 

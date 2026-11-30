@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import type { AuctionMember } from "@/generated/prisma/client";
+import type { AuctionMember, Prisma } from "@/generated/prisma/client";
 import { Events, terminateUserConnections } from "@/lib/realtime";
 import { runInBackground } from "@/lib/realtime/background";
 import * as notificationService from "./notification.service";
@@ -284,10 +284,11 @@ export async function leaveAuction(
 // Internal Helpers
 // ============================================================================
 
-interface AffectedItem {
+export interface AffectedItem {
   itemId: string;
   itemName: string;
   newHighestBid: number | null;
+  previousHighestBidderId: string | null;
   newHighestBidderId: string | null;
   currencySymbol: string;
   currencyCode: string;
@@ -306,115 +307,16 @@ async function cleanupMemberBidsAndRemove(
   userId: string,
   enforcePreflight = false,
 ): Promise<{ affectedItems: AffectedItem[] }> {
-  const affectedItems: AffectedItem[] = [];
-
-  await prisma.$transaction(async (tx) => {
-    // 1. Verify membership and optionally enforce preflight inside the tx
+  const affectedItems = await prisma.$transaction(async (tx) => {
     if (enforcePreflight) {
-      const membership = await tx.auctionMember.findUnique({
-        where: { auctionId_userId: { auctionId, userId } },
-      });
-
-      if (!membership) {
-        throw new Error("NOT_A_MEMBER");
-      }
-      if (membership.role === "OWNER") {
-        throw new Error("OWNER_CANNOT_LEAVE");
-      }
-
-      // Check for active owned items
-      const now = new Date();
-      const auction = await tx.auction.findUnique({
-        where: { id: auctionId },
-        select: { endDate: true },
-      });
-      const auctionEnded = auction?.endDate && new Date(auction.endDate) <= now;
-
-      const activeOwnedItemCount = await tx.auctionItem.count({
-        where: {
-          auctionId,
-          creatorId: userId,
-          OR: [
-            { endDate: { gt: now } },
-            ...(auctionEnded ? [] : [{ endDate: null }]),
-          ],
-        },
-      });
-
-      if (activeOwnedItemCount > 0) {
-        throw new Error("HAS_ACTIVE_ITEMS");
-      }
+      await assertCanLeaveAuction(tx, auctionId, userId);
     }
 
-    // 2. Determine which items have ended (to preserve their bids)
-    const now = new Date();
-    const auction = await tx.auction.findUnique({
-      where: { id: auctionId },
-      select: { endDate: true },
-    });
-    const auctionEnded = auction?.endDate && new Date(auction.endDate) <= now;
-
-    // 3. Find bids by this user on ACTIVE items only
-    const userBidsOnActiveItems = await tx.bid.findMany({
-      where: {
-        userId,
-        auctionItem: {
-          auctionId,
-          OR: [
-            { endDate: { gt: now } },
-            ...(auctionEnded ? [] : [{ endDate: null }]),
-          ],
-        },
-      },
-      select: { id: true, auctionItemId: true },
-    });
-
-    const activeAffectedItemIds = [
-      ...new Set(userBidsOnActiveItems.map((b) => b.auctionItemId)),
-    ];
-
-    // 4. Delete bids only on active items
-    if (userBidsOnActiveItems.length > 0) {
-      await tx.bid.deleteMany({
-        where: {
-          id: { in: userBidsOnActiveItems.map((b) => b.id) },
-        },
-      });
-    }
-
-    // 5. Recalculate currentBid and highestBidderId for affected active items
-    for (const itemId of activeAffectedItemIds) {
-      const item = await tx.auctionItem.findUnique({
-        where: { id: itemId },
-        select: {
-          name: true,
-          currency: { select: { symbol: true, code: true } },
-        },
-      });
-
-      const highestBid = await tx.bid.findFirst({
-        where: { auctionItemId: itemId },
-        orderBy: { amount: "desc" },
-        select: { amount: true, userId: true },
-      });
-
-      await tx.auctionItem.update({
-        where: { id: itemId },
-        data: {
-          currentBid: highestBid?.amount ?? null,
-          highestBidderId: highestBid?.userId ?? null,
-        },
-      });
-
-      affectedItems.push({
-        itemId,
-        itemName: item?.name || "",
-        newHighestBid: highestBid?.amount ?? null,
-        newHighestBidderId: highestBid?.userId ?? null,
-        currencySymbol: item?.currency.symbol || "",
-        currencyCode: item?.currency.code || "",
-      });
-    }
+    const recalculatedItems = await removeBidsOnActiveItemsAndRecalculate(
+      tx,
+      auctionId,
+      userId,
+    );
 
     // 6. Delete membership
     await tx.auctionMember.delete({
@@ -431,9 +333,132 @@ async function cleanupMemberBidsAndRemove(
     // 8. Move the auction to new channel names. Sockets still subscribed to
     // the old ones, signed in or not, receive nothing from now on.
     await rotateAuctionChannelKey(tx, auctionId);
+
+    return recalculatedItems;
   });
 
   return { affectedItems };
+}
+
+export function bidderWhoRegainedLead(
+  item: Pick<AffectedItem, "previousHighestBidderId" | "newHighestBidderId">,
+): string | null {
+  const { previousHighestBidderId, newHighestBidderId } = item;
+  return newHighestBidderId && newHighestBidderId !== previousHighestBidderId
+    ? newHighestBidderId
+    : null;
+}
+
+async function assertCanLeaveAuction(
+  tx: Prisma.TransactionClient,
+  auctionId: string,
+  userId: string,
+): Promise<void> {
+  const membership = await tx.auctionMember.findUnique({
+    where: { auctionId_userId: { auctionId, userId } },
+  });
+
+  if (!membership) {
+    throw new Error("NOT_A_MEMBER");
+  }
+  if (membership.role === "OWNER") {
+    throw new Error("OWNER_CANNOT_LEAVE");
+  }
+
+  const activeOwnedItemCount = await tx.auctionItem.count({
+    where: {
+      ...(await activeItemsWhere(tx, auctionId)),
+      creatorId: userId,
+    },
+  });
+
+  if (activeOwnedItemCount > 0) {
+    throw new Error("HAS_ACTIVE_ITEMS");
+  }
+}
+
+async function activeItemsWhere(
+  tx: Prisma.TransactionClient,
+  auctionId: string,
+): Promise<Prisma.AuctionItemWhereInput> {
+  const now = new Date();
+  const auction = await tx.auction.findUnique({
+    where: { id: auctionId },
+    select: { endDate: true },
+  });
+  const auctionEnded = auction?.endDate && new Date(auction.endDate) <= now;
+
+  return {
+    auctionId,
+    OR: [
+      { endDate: { gt: now } },
+      ...(auctionEnded ? [] : [{ endDate: null }]),
+    ],
+  };
+}
+
+export async function removeBidsOnActiveItemsAndRecalculate(
+  tx: Prisma.TransactionClient,
+  auctionId: string,
+  userId: string,
+): Promise<AffectedItem[]> {
+  const bidsOnActiveItems = await tx.bid.findMany({
+    where: { userId, auctionItem: await activeItemsWhere(tx, auctionId) },
+    select: { id: true, auctionItemId: true },
+  });
+
+  if (bidsOnActiveItems.length === 0) return [];
+
+  await tx.bid.deleteMany({
+    where: { id: { in: bidsOnActiveItems.map((bid) => bid.id) } },
+  });
+
+  const affectedItemIds = [
+    ...new Set(bidsOnActiveItems.map((bid) => bid.auctionItemId)),
+  ];
+  const affectedItems: AffectedItem[] = [];
+  for (const itemId of affectedItemIds) {
+    affectedItems.push(await recalculateItemLeader(tx, itemId));
+  }
+  return affectedItems;
+}
+
+async function recalculateItemLeader(
+  tx: Prisma.TransactionClient,
+  itemId: string,
+): Promise<AffectedItem> {
+  const item = await tx.auctionItem.findUnique({
+    where: { id: itemId },
+    select: {
+      name: true,
+      highestBidderId: true,
+      currency: { select: { symbol: true, code: true } },
+    },
+  });
+
+  const highestBid = await tx.bid.findFirst({
+    where: { auctionItemId: itemId },
+    orderBy: { amount: "desc" },
+    select: { amount: true, userId: true },
+  });
+
+  await tx.auctionItem.update({
+    where: { id: itemId },
+    data: {
+      currentBid: highestBid?.amount ?? null,
+      highestBidderId: highestBid?.userId ?? null,
+    },
+  });
+
+  return {
+    itemId,
+    itemName: item?.name || "",
+    newHighestBid: highestBid?.amount ?? null,
+    previousHighestBidderId: item?.highestBidderId ?? null,
+    newHighestBidderId: highestBid?.userId ?? null,
+    currencySymbol: item?.currency.symbol || "",
+    currencyCode: item?.currency.code || "",
+  };
 }
 
 /**
@@ -442,38 +467,42 @@ async function cleanupMemberBidsAndRemove(
  * Each publish reads the auction's key when it runs, so a second removal that
  * commits in the meantime never gets an event on an outdated channel name.
  */
-function publishBidUpdatesAndNotify(
+export function publishBidUpdatesAndNotify(
   auctionId: string,
   affectedItems: AffectedItem[],
 ): void {
   for (const item of affectedItems) {
-    // Publish ITEM_UPDATED so clients refetch bid data
-    runInBackground(
-      () =>
-        publishToItem(auctionId, item.itemId, Events.ITEM_UPDATED, {
-          itemId: item.itemId,
-          auctionId,
-          changes: {},
-        }),
-      "item:updated publish",
-    );
-
-    // Notify the restored highest bidder (if any) that they're winning again
-    if (item.newHighestBidderId && item.newHighestBid !== null) {
-      notificationService
-        .createNotification({
-          userId: item.newHighestBidderId,
-          type: "OUTBID",
-          title: "You're back in the lead!",
-          message: `Your bid of ${item.currencySymbol}${item.newHighestBid.toFixed(2)} on "${item.itemName}" is now the highest again`,
-          auctionId,
-          itemId: item.itemId,
-        })
-        .catch(() => {
-          // Notification failure shouldn't break anything
-        });
-    }
+    publishItemUpdated(auctionId, item.itemId);
+    notifyRestoredLeader(auctionId, item);
   }
+}
+
+export function publishItemUpdated(auctionId: string, itemId: string): void {
+  runInBackground(
+    () =>
+      publishToItem(auctionId, itemId, Events.ITEM_UPDATED, {
+        itemId,
+        auctionId,
+        changes: {},
+      }),
+    "item:updated publish",
+  );
+}
+
+function notifyRestoredLeader(auctionId: string, item: AffectedItem): void {
+  const regainedLeaderId = bidderWhoRegainedLead(item);
+  if (!regainedLeaderId || item.newHighestBid === null) return;
+
+  notificationService
+    .createNotification({
+      userId: regainedLeaderId,
+      type: "OUTBID",
+      title: "You're back in the lead!",
+      message: `Your bid of ${item.currencySymbol}${item.newHighestBid.toFixed(2)} on "${item.itemName}" is now the highest again`,
+      auctionId,
+      itemId: item.itemId,
+    })
+    .catch(() => undefined);
 }
 
 // ============================================================================

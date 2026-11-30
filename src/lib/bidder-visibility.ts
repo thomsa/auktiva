@@ -140,7 +140,7 @@ export interface MemberViewBidSource {
   currencyProfileId: string | null;
   createdAt: Date | string;
   isAnonymous: boolean;
-  userId: string;
+  userId: string | null;
   user: { name: string | null } | null;
 }
 

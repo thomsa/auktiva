@@ -6,6 +6,15 @@ import { compare } from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { queueWelcomeEmail } from "@/lib/email/service";
 import { z } from "zod";
+import { assertSessionUserExists } from "@/lib/auth/session-user";
+
+async function sessionUserExists(id: string): Promise<boolean> {
+  const user = await prisma.user.findUnique({
+    where: { id },
+    select: { id: true },
+  });
+  return user !== null;
+}
 
 const loginSchema = z.object({
   email: z.string().email("Invalid email address"),
@@ -194,6 +203,8 @@ export const authOptions: NextAuthOptions = {
         } else {
           token.id = user.id;
         }
+      } else {
+        await assertSessionUserExists(token.id, sessionUserExists);
       }
       return token;
     },

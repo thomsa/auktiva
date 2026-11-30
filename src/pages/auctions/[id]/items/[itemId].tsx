@@ -1,11 +1,4 @@
-import {
-  type FormEvent,
-  useState,
-  useCallback,
-  useEffect,
-  useId,
-  useRef,
-} from "react";
+import { type FormEvent, useState, useCallback, useId, useRef } from "react";
 import Link from "next/link";
 import { getMessages, Locale } from "@/i18n";
 import { Navbar } from "@/components/layout/navbar";
@@ -34,7 +27,7 @@ import { AuctionAccessLost } from "@/components/auction/AuctionAccessLost";
 import { Button } from "@/components/ui/button";
 import { RichTextRenderer } from "@/components/ui/rich-text-editor";
 import { useToast } from "@/components/ui/toast";
-import { usePollingInterval } from "@/hooks/ui";
+import { useCurrentItemGuard, usePollingInterval } from "@/hooks/ui";
 import {
   useAuctionChannelKey,
   useItemChannel,
@@ -63,6 +56,7 @@ import {
 } from "@/lib/currency-display";
 import { formatMinimumInput, getMinimumNextBid } from "@/lib/bid-minimum";
 import { isResultItemEnded } from "@/lib/results-summary";
+import { withViewedItemState } from "@/lib/item-sidebar";
 
 interface Bid {
   id: string;
@@ -300,17 +294,13 @@ export default function ItemDetailPage({
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const submittingItemRef = useRef<string | null>(null);
-  const activeItemRef = useRef(initialItem.id);
+  const isCurrentItem = useCurrentItemGuard(initialItem.id);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(
     initialSidebarCollapsed,
   );
   const [showEndModal, setShowEndModal] = useState(false);
   const [isEndingItem, setIsEndingItem] = useState(false);
   const tearOff = useTearOff(initialItem.id);
-
-  useEffect(() => {
-    activeItemRef.current = initialItem.id;
-  }, [initialItem.id]);
 
   // Check if item has ended (use initialItem for initial polling config)
   const initialIsEnded = isResultItemEnded(
@@ -488,6 +478,8 @@ export default function ItemDetailPage({
     channel: itemChannel,
   };
 
+  const sidebarItems = withViewedItemState(auctionItems, item, user.id);
+
   const bidDetails: BidDetailsProps = {
     currencyName: item.currency.name,
     minimumStep: formatItemAmount(item.minBidIncrement),
@@ -586,7 +578,7 @@ export default function ItemDetailPage({
     setIsLoading(true);
     try {
       const result = await submitBid();
-      if (activeItemRef.current !== itemId) return;
+      if (!isCurrentItem(itemId)) return;
       setIsLoading(false);
       if (!result.accepted) {
         setError(result.error);
@@ -647,6 +639,7 @@ export default function ItemDetailPage({
   };
 
   const handleEndItem = async () => {
+    const requestItemId = item.id;
     setIsEndingItem(true);
     try {
       const res = await fetch(`/api/auctions/${auction.id}/items/${item.id}`, {
@@ -657,16 +650,18 @@ export default function ItemDetailPage({
 
       if (!res.ok) {
         const data = await res.json();
+        if (!isCurrentItem(requestItemId)) return;
         showToast(data.message || tEdit("endFailed"), "error");
       } else {
-        showToast(tEdit("endNowSuccess"), "success");
         await mutate();
+        if (!isCurrentItem(requestItemId)) return;
+        showToast(tEdit("endNowSuccess"), "success");
         setShowEndModal(false);
       }
     } catch {
-      showToast(tErrors("generic"), "error");
+      if (isCurrentItem(requestItemId)) showToast(tErrors("generic"), "error");
     } finally {
-      setIsEndingItem(false);
+      if (isCurrentItem(requestItemId)) setIsEndingItem(false);
     }
   };
 
@@ -693,7 +688,7 @@ export default function ItemDetailPage({
         <div className="flex h-[calc(100dvh-64px)] pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)]">
           {/* Items Sidebar */}
           <ItemsSidebar
-            items={auctionItems}
+            items={sidebarItems}
             auctionId={auction.id}
             auctionEndDate={auction.endDate}
             currentItemId={initialItem.id}

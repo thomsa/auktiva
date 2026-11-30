@@ -1,12 +1,18 @@
 import { prisma } from "@/lib/prisma";
 import bcrypt from "bcryptjs";
-import type { User, UserSettings } from "@/generated/prisma/client";
+import type { Prisma, User, UserSettings } from "@/generated/prisma/client";
 import * as systemService from "@/lib/services/system.service";
 import { terminateUserConnections } from "@/lib/realtime";
 import {
   announceChannelRotation,
   rotateAuctionChannelKey,
 } from "@/lib/services/realtime-channel.service";
+import {
+  publishBidUpdatesAndNotify,
+  publishItemUpdated,
+  removeBidsOnActiveItemsAndRecalculate,
+  type AffectedItem,
+} from "@/lib/services/member.service";
 
 // ============================================================================
 // Types
@@ -439,25 +445,129 @@ export async function deleteUserAccount(
   // 7. Delete the user (cascades to all related data) and, in the same
   // transaction, rotate the channel key of every auction they were still a
   // member of, so nothing more is published on channels they may hold.
-  const rotatedAuctionIds = await prisma.$transaction(async (tx) => {
-    const memberships = await tx.auctionMember.findMany({
-      where: { userId },
-      select: { auctionId: true },
-    });
-    for (const { auctionId } of memberships) {
-      await rotateAuctionChannelKey(tx, auctionId);
-    }
-    await tx.user.delete({
-      where: { id: userId },
-    });
-    return memberships.map((membership) => membership.auctionId);
-  });
+  const { rotatedAuctionIds, affectedItemsByAuction, endedItemsWithoutLeader } =
+    await prisma.$transaction((tx) => deleteUserAndCleanUpBids(tx, userId));
 
   // 8. Close the deleted user's open sockets, which may still hold channels
   // of auctions other people run. Never throws. Then move the remaining
   // members' pages to the new channel names.
   await terminateUserConnections(userId);
   announceChannelRotation(rotatedAuctionIds);
+  publishAccountDeletionItemUpdates(
+    affectedItemsByAuction,
+    endedItemsWithoutLeader,
+  );
 
   return { success: true };
+}
+
+interface ItemInAuction {
+  id: string;
+  auctionId: string;
+}
+
+interface AccountDeletionChanges {
+  rotatedAuctionIds: string[];
+  affectedItemsByAuction: Map<string, AffectedItem[]>;
+  endedItemsWithoutLeader: ItemInAuction[];
+}
+
+async function deleteUserAndCleanUpBids(
+  tx: Prisma.TransactionClient,
+  userId: string,
+): Promise<AccountDeletionChanges> {
+  const memberships = await tx.auctionMember.findMany({
+    where: { userId },
+    select: { auctionId: true },
+  });
+  const rotatedAuctionIds = memberships.map(
+    (membership) => membership.auctionId,
+  );
+  const auctionIds = await findAuctionIdsWithBidsOrMembership(
+    tx,
+    userId,
+    rotatedAuctionIds,
+  );
+  const affectedItemsByAuction = await removeBidsOnActiveItemsInAuctions(
+    tx,
+    auctionIds,
+    userId,
+  );
+  const endedItemsWithoutLeader = await clearLeaderOnEndedItems(tx, userId);
+  for (const auctionId of rotatedAuctionIds) {
+    await rotateAuctionChannelKey(tx, auctionId);
+  }
+  await tx.user.delete({
+    where: { id: userId },
+  });
+  return { rotatedAuctionIds, affectedItemsByAuction, endedItemsWithoutLeader };
+}
+
+async function findAuctionIdsWithBidsOrMembership(
+  tx: Prisma.TransactionClient,
+  userId: string,
+  membershipAuctionIds: string[],
+): Promise<string[]> {
+  const itemsWithBids = await tx.auctionItem.findMany({
+    where: { bids: { some: { userId } } },
+    select: { auctionId: true },
+    distinct: ["auctionId"],
+  });
+  return [
+    ...new Set([
+      ...membershipAuctionIds,
+      ...itemsWithBids.map((item) => item.auctionId),
+    ]),
+  ];
+}
+
+async function removeBidsOnActiveItemsInAuctions(
+  tx: Prisma.TransactionClient,
+  auctionIds: string[],
+  userId: string,
+): Promise<Map<string, AffectedItem[]>> {
+  const affectedItemsByAuction = new Map<string, AffectedItem[]>();
+  for (const auctionId of auctionIds) {
+    affectedItemsByAuction.set(
+      auctionId,
+      await removeBidsOnActiveItemsAndRecalculate(tx, auctionId, userId),
+    );
+  }
+  return affectedItemsByAuction;
+}
+
+async function clearLeaderOnEndedItems(
+  tx: Prisma.TransactionClient,
+  userId: string,
+): Promise<ItemInAuction[]> {
+  const now = new Date();
+  const endedItems = await tx.auctionItem.findMany({
+    where: {
+      highestBidderId: userId,
+      OR: [
+        { endDate: { lte: now } },
+        { endDate: null, auction: { endDate: { lte: now } } },
+      ],
+    },
+    select: { id: true, auctionId: true },
+  });
+  if (endedItems.length === 0) return [];
+
+  await tx.auctionItem.updateMany({
+    where: { id: { in: endedItems.map((item) => item.id) } },
+    data: { highestBidderId: null },
+  });
+  return endedItems;
+}
+
+function publishAccountDeletionItemUpdates(
+  affectedItemsByAuction: Map<string, AffectedItem[]>,
+  endedItemsWithoutLeader: ItemInAuction[],
+): void {
+  for (const [auctionId, affectedItems] of affectedItemsByAuction) {
+    publishBidUpdatesAndNotify(auctionId, affectedItems);
+  }
+  for (const item of endedItemsWithoutLeader) {
+    publishItemUpdated(item.auctionId, item.id);
+  }
 }

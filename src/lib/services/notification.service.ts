@@ -412,6 +412,7 @@ export async function notifyBiddingReopened(
 
   const itemIdsByUser = new Map<string, Set<string>>();
   for (const bid of bids) {
+    if (!bid.userId) continue;
     const itemIds = itemIdsByUser.get(bid.userId) ?? new Set<string>();
     itemIds.add(bid.auctionItemId);
     itemIdsByUser.set(bid.userId, itemIds);

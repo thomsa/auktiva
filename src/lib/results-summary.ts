@@ -113,10 +113,10 @@ export interface ResultBidder {
 
 /** Applies a visibility decision to the top bidder's user record. */
 export function toVisibleBidder(
-  user: { id: string; name: string | null; email: string },
+  user: { id: string; name: string | null; email: string } | null,
   visibility: WinnerVisibility,
 ): ResultBidder | null {
-  if (!visibility.showIdentity) return null;
+  if (!user || !visibility.showIdentity) return null;
   return {
     id: user.id,
     name: user.name,
@@ -246,13 +246,13 @@ export interface AuctionUnsoldItem {
 
 /** The top bid of an item, as loaded for the results page. */
 export interface ResultSourceBid {
-  userId: string;
+  userId: string | null;
   amount: number;
   normalizedAmount: number | null;
   enteredRepresentation: unknown;
   isAnonymous: boolean;
   currencyProfile: ResultCurrencyProfile | null;
-  user: { id: string; name: string | null; email: string };
+  user: { id: string; name: string | null; email: string } | null;
 }
 
 /** An auction item, as loaded for the results page. */
