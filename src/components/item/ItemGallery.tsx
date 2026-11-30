@@ -1,4 +1,6 @@
+import type { KeyboardEvent } from "react";
 import { useTranslations } from "next-intl";
+import { joinClasses } from "@/components/paper/join-classes";
 import { useImageGallery } from "@/hooks/ui";
 
 interface ItemImage {
@@ -7,70 +9,114 @@ interface ItemImage {
 }
 
 interface ItemGalleryProps {
-  images: ItemImage[];
+  images: readonly ItemImage[];
   itemName: string;
+  className?: string;
 }
 
-export function ItemGallery({ images, itemName }: ItemGalleryProps) {
-  const t = useTranslations("item.gallery");
-  const { selectedIndex, setSelectedIndex, next, previous } = useImageGallery(
-    images.length,
-  );
+const STEP_KEYS: Record<string, "previous" | "next"> = {
+  ArrowLeft: "previous",
+  ArrowRight: "next",
+};
 
-  if (images.length === 0) return null;
+export function ItemGallery({ images, itemName, className }: ItemGalleryProps) {
+  const t = useTranslations("item.gallery");
+  const total = images.length;
+  const { selectedIndex, setSelectedIndex, next, previous } =
+    useImageGallery(total);
+  const shownIndex = Math.min(selectedIndex, Math.max(total - 1, 0));
+  const shown = images[shownIndex];
+  const hasSteps = total > 1;
+
+  const stepWithArrows = (event: KeyboardEvent<HTMLElement>) => {
+    const step = STEP_KEYS[event.key];
+    if (!hasSteps || !step) return;
+    event.preventDefault();
+    if (step === "next") next();
+    else previous();
+  };
+
+  if (!shown) {
+    return (
+      <div
+        className={joinClasses(
+          "item-gallery",
+          "item-gallery--empty",
+          className,
+        )}
+      >
+        <div className="item-gallery-stage">
+          <span
+            aria-hidden="true"
+            className="icon-[tabler--photo-off] size-12"
+          ></span>
+          <p>{t("noImages")}</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
-    <div className="mt-6">
-      {/* Main Image with Navigation */}
-      <div className="relative aspect-video bg-base-200 rounded-lg overflow-hidden mb-3">
+    <div
+      className={joinClasses("item-gallery", className)}
+      onKeyDown={stepWithArrows}
+    >
+      <div className="item-gallery-stage">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          src={images[selectedIndex]?.publicUrl}
-          alt={`${itemName} - Image ${selectedIndex + 1}`}
-          className="w-full h-full object-contain"
+          src={shown.publicUrl}
+          alt={t("imageAlt", {
+            title: itemName,
+            current: shownIndex + 1,
+            total,
+          })}
+          className="item-gallery-image"
         />
-        {/* Navigation Buttons */}
-        {images.length > 1 && (
+        {hasSteps && (
           <>
             <button
+              type="button"
               onClick={previous}
-              className="absolute left-2 top-1/2 -translate-y-1/2 btn btn-circle btn-sm bg-black/50 hover:bg-black/70 border-none text-white"
+              className="item-gallery-step item-gallery-step--previous"
               aria-label={t("previousImage")}
             >
-              <span className="icon-[tabler--chevron-left] size-5"></span>
+              <span
+                aria-hidden="true"
+                className="icon-[tabler--chevron-left] size-5"
+              ></span>
             </button>
             <button
+              type="button"
               onClick={next}
-              className="absolute right-2 top-1/2 -translate-y-1/2 btn btn-circle btn-sm bg-black/50 hover:bg-black/70 border-none text-white"
+              className="item-gallery-step item-gallery-step--next"
               aria-label={t("nextImage")}
             >
-              <span className="icon-[tabler--chevron-right] size-5"></span>
+              <span
+                aria-hidden="true"
+                className="icon-[tabler--chevron-right] size-5"
+              ></span>
             </button>
-            {/* Image Counter */}
-            <div className="absolute bottom-2 right-2 bg-black/50 text-white text-xs px-2 py-1 rounded">
-              {selectedIndex + 1} / {images.length}
-            </div>
+            <p className="item-gallery-counter" aria-live="polite">
+              {t("counter", { current: shownIndex + 1, total })}
+            </p>
           </>
         )}
       </div>
-      {/* Thumbnails */}
-      {images.length > 1 && (
-        <div className="flex gap-2 overflow-x-auto pb-2">
-          {images.map((img, index) => (
+      {hasSteps && (
+        <div className="item-gallery-thumbs">
+          {images.map((image, index) => (
             <button
-              key={img.id}
+              key={image.id}
+              type="button"
               onClick={() => setSelectedIndex(index)}
-              className={`shrink-0 w-16 h-16 rounded-lg overflow-hidden border-2 transition-colors ${
-                index === selectedIndex
-                  ? "border-primary"
-                  : "border-transparent hover:border-base-300"
-              }`}
+              className="item-gallery-thumb"
+              aria-current={index === shownIndex ? "true" : undefined}
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src={img.publicUrl}
+                src={image.publicUrl}
                 alt={t("thumbnail", { index: index + 1 })}
-                className="w-full h-full object-cover"
+                loading="lazy"
               />
             </button>
           ))}
