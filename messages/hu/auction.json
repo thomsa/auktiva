@@ -277,14 +277,12 @@
     },
     "overview": {
       "regionLabel": "Aukció állapota",
-      "statusLabel": "Állapot",
       "status": {
         "live": "Folyamatban",
         "ended": "Lezárult",
         "open": "Nincs záró időpont",
         "overtime": "Még nyitott"
       },
-      "timeLabel": "Hátralévő idő",
       "endedLabel": "Lezárva",
       "countdown": {
         "days": "{days} n {hours} ó",
@@ -298,9 +296,6 @@
       "perItemDeadline": "Mind lezárul eddig: {date}",
       "openOwner": "Addig fut, amíg le nem zárod",
       "openOthers": "Addig fut, amíg a szervező le nem zárja",
-      "bidsLabel": "Licitek",
-      "itemsWithBidsLabel": "Licitált tételek",
-      "itemsWithBids": "{withBids} / {total}",
       "closeAuction": "Aukció lezárása",
       "viewResults": "Eredmények",
       "manageLabel": "Aukció kezelése",

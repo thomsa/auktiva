@@ -163,6 +163,7 @@ export interface OverviewItem {
 export interface AuctionItemStats {
   /** Items the viewer can see: published plus their own drafts. */
   totalItems: number;
+  publishedItems: number;
   itemsWithBids: number;
   itemsWithoutBids: number;
   totalBids: number;
@@ -188,6 +189,7 @@ export function getAuctionItemStats(items: OverviewItem[]): AuctionItemStats {
 
   return {
     totalItems: items.length,
+    publishedItems: items.length - draftItems,
     itemsWithBids,
     itemsWithoutBids: items.length - itemsWithBids,
     totalBids,

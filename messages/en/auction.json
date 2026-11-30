@@ -277,14 +277,12 @@
     },
     "overview": {
       "regionLabel": "Auction status",
-      "statusLabel": "Status",
       "status": {
         "live": "Live",
         "ended": "Ended",
         "open": "No end date",
         "overtime": "Still open"
       },
-      "timeLabel": "Time left",
       "endedLabel": "Closed",
       "countdown": {
         "days": "{days}d {hours}h",
@@ -298,9 +296,6 @@
       "perItemDeadline": "All close by {date}",
       "openOwner": "Runs until you close it",
       "openOthers": "Runs until the organizer closes it",
-      "bidsLabel": "Bids",
-      "itemsWithBidsLabel": "Items with bids",
-      "itemsWithBids": "{withBids} of {total}",
       "closeAuction": "Close auction",
       "viewResults": "View results",
       "manageLabel": "Manage auction",

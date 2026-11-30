@@ -266,6 +266,7 @@ function item(bids: number, isPublished = true): OverviewItem {
 test("stats for zero items are all zero", () => {
   assert.deepEqual(getAuctionItemStats([]), {
     totalItems: 0,
+    publishedItems: 0,
     itemsWithBids: 0,
     itemsWithoutBids: 0,
     totalBids: 0,
@@ -282,11 +283,23 @@ test("stats count bids, items with and without bids, and own drafts", () => {
   ]);
   assert.deepEqual(stats, {
     totalItems: 4,
+    publishedItems: 3,
     itemsWithBids: 2,
     itemsWithoutBids: 2,
     totalBids: 4,
     draftItems: 1,
   });
+});
+
+test("the published total leaves the viewer's drafts out of the tally", () => {
+  const stats = getAuctionItemStats([
+    ...Array.from({ length: 8 }, () => item(2)),
+    item(0),
+    item(0, false),
+  ]);
+  assert.equal(stats.itemsWithBids, 8);
+  assert.equal(stats.publishedItems, 9);
+  assert.equal(stats.totalItems, 10);
 });
 
 test("an item counts as bid on only by its bid count, like results", () => {

@@ -164,7 +164,7 @@ export function LotMarker({
       <b className="lot-number" aria-hidden="true">
         {lotNumber}
       </b>
-      <span className="sr-only">{t("label", { number: lotNumber })}</span>
+      <span className="sr-only">{t("label", { number: String(number) })}</span>
     </span>
   );
 }

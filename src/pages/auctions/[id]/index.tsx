@@ -7,7 +7,7 @@ import {
 } from "react";
 import { useRouter } from "next/router";
 import Link from "next/link";
-import useSWR from "swr";
+import useSWR, { useSWRConfig } from "swr";
 import { getMessages, Locale } from "@/i18n";
 import { fetcher } from "@/lib/fetcher";
 import * as auctionService from "@/lib/services/auction.service";
@@ -295,27 +295,29 @@ export default function AuctionDetailPage({
   );
   const resolveCurrencyProfile = useCurrencyProfileResolver(currencyContext);
 
+  const { cache } = useSWRConfig();
   const refreshDetails = useCallback(() => mutate(), [mutate]);
   const scheduleRevalidate = useCoalescedRevalidate(refreshDetails);
 
   const handleBidNew = useCallback(
     (event: BidNewEvent) => {
       if (event.auctionId !== auctionId) return;
+      const current: AuctionDetailsData | undefined = cache.get(
+        auctionDetailsKey(auctionId),
+      )?.data;
+      if (!current) return;
+      const result = applyBidNewEventToAuctionItems(
+        current.items,
+        event,
+        user.id,
+      );
       void mutate(
-        (current) =>
-          withItems(current, (items) => {
-            const result = applyBidNewEventToAuctionItems(
-              items,
-              event,
-              user.id,
-            );
-            if (result.needsRevalidate) scheduleRevalidate();
-            return result.items;
-          }),
+        withItems(current, () => result.items),
         { revalidate: false },
       );
+      if (result.needsRevalidate) scheduleRevalidate();
     },
-    [auctionId, mutate, scheduleRevalidate, user.id],
+    [auctionId, cache, mutate, scheduleRevalidate, user.id],
   );
 
   const handleOutbid = useCallback(

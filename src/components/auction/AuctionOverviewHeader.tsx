@@ -455,12 +455,12 @@ export function AuctionOverviewHeader({
           {formatNumber(stats.totalBids)}
         </TallyCell>
         <TallyCell label={tTally("itemsWithBidsLabel")} position={3}>
-          {stats.totalItems === 0 ? (
+          {stats.publishedItems === 0 ? (
             <span className={tallyTextValue}>{t("noItemsYet")}</span>
           ) : (
             tTally("itemsWithBids", {
               count: formatNumber(stats.itemsWithBids),
-              total: formatNumber(stats.totalItems),
+              total: formatNumber(stats.publishedItems),
             })
           )}
         </TallyCell>

@@ -277,14 +277,12 @@
     },
     "overview": {
       "regionLabel": "Auktionsstatus",
-      "statusLabel": "Status",
       "status": {
         "live": "Läuft",
         "ended": "Beendet",
         "open": "Kein Enddatum",
         "overtime": "Noch offen"
       },
-      "timeLabel": "Restzeit",
       "endedLabel": "Beendet",
       "countdown": {
         "days": "{days} T. {hours} Std.",
@@ -298,9 +296,6 @@
       "perItemDeadline": "Alle enden bis {date}",
       "openOwner": "Läuft, bis du sie beendest",
       "openOthers": "Läuft, bis die Organisation sie beendet",
-      "bidsLabel": "Gebote",
-      "itemsWithBidsLabel": "Artikel mit Geboten",
-      "itemsWithBids": "{withBids} von {total}",
       "closeAuction": "Auktion beenden",
       "viewResults": "Ergebnisse ansehen",
       "manageLabel": "Auktion verwalten",

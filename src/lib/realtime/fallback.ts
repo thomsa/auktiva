@@ -1,3 +1,5 @@
+import { POLLING_INTERVALS } from "@/hooks/ui/usePollingInterval";
+
 export interface RealtimeSWRConfig {
   refreshInterval: number;
   revalidateOnFocus: boolean;
@@ -24,7 +26,7 @@ export function resolveRealtimeSWRConfig({
   };
 }
 
-export const AUCTION_LIVE_REFRESH_INTERVAL = 30000;
+export const AUCTION_LIVE_REFRESH_INTERVAL = POLLING_INTERVALS.low;
 
 export function resolveAuctionPageRefresh(
   {

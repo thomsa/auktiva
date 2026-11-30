@@ -56,7 +56,7 @@ function CurrentBid({
 
   if (amount === null) {
     return (
-      <span className="text-[0.8125rem] font-semibold text-ink-3">
+      <span className="text-[0.8125rem] font-semibold text-ink-3 @min-[40rem]:inline-block @min-[40rem]:max-w-36">
         {t("startingBid", {
           amount: formatAuctionBidDisplay({
             amount: item.startingBid,
@@ -78,6 +78,13 @@ function CurrentBid({
   );
 }
 
+const ROW_COLUMNS = {
+  withEdit:
+    "@min-[40rem]:grid-cols-[4.5rem_minmax(9rem,3fr)_minmax(8rem,2fr)_auto_auto]",
+  withoutEdit:
+    "@min-[40rem]:grid-cols-[4.5rem_minmax(9rem,3fr)_minmax(8rem,2fr)_auto]",
+};
+
 export function ItemListItem({
   item,
   auctionId,
@@ -91,18 +98,16 @@ export function ItemListItem({
   const lot = lotView({ item, auctionId, auctionEndDate, userId, isAdmin });
 
   return (
-    <li className="group">
+    <li className="group @container">
       <Ticket
         as="article"
         cut="flat"
         glowKey={glowKey}
-        className={`grid items-center border-b border-hair group-last:border-b-0 gap-x-3 gap-y-1.5 rounded-none px-4 py-3 -outline-offset-2 outline-pen has-[.lot-link:focus-visible]:outline-2 sm:gap-x-4 ${
-          lot.canEdit
-            ? "grid-cols-[4.5rem_minmax(0,1fr)_auto] sm:grid-cols-[4.5rem_minmax(0,1fr)_minmax(0,14rem)_auto_auto]"
-            : "grid-cols-[4.5rem_minmax(0,1fr)_auto] sm:grid-cols-[4.5rem_minmax(0,1fr)_minmax(0,14rem)_auto]"
+        className={`grid grid-cols-[4.5rem_minmax(0,1fr)] items-center gap-x-3 gap-y-1.5 rounded-none border-b border-hair px-4 py-3 -outline-offset-2 outline-pen group-last:border-b-0 has-[.lot-link:focus-visible]:outline-2 @min-[40rem]:gap-x-4 ${
+          lot.canEdit ? ROW_COLUMNS.withEdit : ROW_COLUMNS.withoutEdit
         }`}
       >
-        <figure className="row-span-2 size-18 overflow-hidden rounded-[4px] bg-base-200 sm:row-span-1">
+        <figure className="row-span-3 size-18 self-start overflow-hidden rounded-[4px] bg-base-200 @min-[40rem]:row-span-1 @min-[40rem]:self-center">
           {item.thumbnailUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
@@ -122,41 +127,39 @@ export function ItemListItem({
             </span>
           )}
         </figure>
-        <div
-          className={`col-start-2 row-start-1 flex min-w-0 items-center gap-2.5 ${
-            lot.canEdit ? "" : "col-span-2 sm:col-span-1"
-          }`}
-        >
+        <div className="col-start-2 row-start-1 flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
           {lot.isDraft ? (
             <DraftStamp size="xs" />
           ) : (
             <LotMarker number={item.lotNumber} index={index} />
           )}
-          <h3 className="line-clamp-2 min-w-0 text-[0.9375rem] font-extrabold leading-[1.25] tracking-[-0.01em]">
+          <h3 className="line-clamp-2 min-w-0 flex-1 basis-24 text-[0.9375rem] font-extrabold leading-[1.25] tracking-[-0.01em] wrap-anywhere">
             <Link href={lot.itemHref} className={lotTitleLinkClass}>
               {item.name}
             </Link>
           </h3>
         </div>
-        <div className="col-start-2 row-start-2 flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 text-[0.8125rem] font-semibold leading-5 text-ink-3 sm:col-start-3 sm:row-start-1">
+        <div className="col-start-2 row-start-2 flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 text-[0.8125rem] font-semibold leading-5 text-ink-3 @min-[40rem]:col-start-3 @min-[40rem]:row-start-1">
           {lot.stamp && <LotStamp kind={lot.stamp} size="xs" />}
           <LotBidCount count={item._count.bids} />
           <LotClosing endDate={lot.endDate} ended={lot.ended} />
         </div>
-        <div className="col-start-3 row-start-2 justify-self-end text-right sm:col-start-4 sm:row-start-1">
-          <CurrentBid
-            item={item}
-            standing={lot.standing}
-            resolveCurrencyProfile={resolveCurrencyProfile}
-          />
+        <div className="col-start-2 row-start-3 flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1.5 @min-[40rem]:contents">
+          <div className="min-w-0 @min-[40rem]:col-start-4 @min-[40rem]:row-start-1 @min-[40rem]:justify-self-end @min-[40rem]:text-right">
+            <CurrentBid
+              item={item}
+              standing={lot.standing}
+              resolveCurrencyProfile={resolveCurrencyProfile}
+            />
+          </div>
+          {lot.canEdit && (
+            <LotEditLink
+              href={lot.editHref}
+              itemName={item.name}
+              className="relative ms-auto @min-[40rem]:col-start-5 @min-[40rem]:row-start-1"
+            />
+          )}
         </div>
-        {lot.canEdit && (
-          <LotEditLink
-            href={lot.editHref}
-            itemName={item.name}
-            className="relative col-start-3 row-start-1 justify-self-end sm:col-start-5"
-          />
-        )}
       </Ticket>
     </li>
   );

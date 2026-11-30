@@ -277,14 +277,12 @@
     },
     "overview": {
       "regionLabel": "Estado de la subasta",
-      "statusLabel": "Estado",
       "status": {
         "live": "En curso",
         "ended": "Finalizada",
         "open": "Sin fecha de fin",
         "overtime": "Aún abierta"
       },
-      "timeLabel": "Tiempo restante",
       "endedLabel": "Cerrada",
       "countdown": {
         "days": "{days} d {hours} h",
@@ -298,9 +296,6 @@
       "perItemDeadline": "Todos cierran antes del {date}",
       "openOwner": "Sigue abierta hasta que la cierres",
       "openOthers": "Sigue abierta hasta que la organización la cierre",
-      "bidsLabel": "Pujas",
-      "itemsWithBidsLabel": "Artículos con pujas",
-      "itemsWithBids": "{withBids} de {total}",
       "closeAuction": "Finalizar subasta",
       "viewResults": "Ver resultados",
       "manageLabel": "Gestionar la subasta",
