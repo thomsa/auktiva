@@ -349,3 +349,14 @@ The coordinator accepted these on review of the dev checks.
 - **Deadline clock.** `BidDeadline` keeps a small copy of the private
   `useNow` clock from `AuctionOverviewHeader`, to avoid editing a file that
   changes 4 and 5 may touch. Exporting a shared hook is a follow-up.
+- **Held snapshot during the tear** (D3, from the motion review). From
+  submit until the torn piece has fallen, the page renders the ticket head
+  and the history from a snapshot of the item, so the bid's own early
+  `bid:new` cannot reflow the ticket under the piece. The regrow opens the
+  same ragged clip downward instead of an `inset()` clip.
+- **Per-item submit guard.** Responses that arrive after the viewer switches
+  items are ignored, and cancelled animations settle, so Place bid never
+  stays locked after a mid-tear switch.
+- **Rule messages.** Rejected bids map the API's top-level `violations` to
+  new `item.bid.rules.*` messages, joined with `item.bid.ruleSeparator`,
+  with `errors.bid.placeFailed` as the fallback.
