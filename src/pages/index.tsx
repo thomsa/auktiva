@@ -39,13 +39,10 @@ const CallToAction = dynamic(
   { ssr: true },
 );
 
-// Heavy animation component - no SSR needed
-const ImpactVisualization = dynamic(
+const WinnersList = dynamic(
   () =>
-    import("@/components/landing/ImpactVisualization").then(
-      (mod) => mod.ImpactVisualization,
-    ),
-  { ssr: false },
+    import("@/components/landing/WinnersList").then((mod) => mod.WinnersList),
+  { ssr: true },
 );
 
 export default function LandingPage() {
@@ -68,8 +65,7 @@ export default function LandingPage() {
       priceCurrency: "USD",
       availability: "https://schema.org/InStock",
       priceValidUntil: "2030-12-31",
-      description:
-        "Completely free - no fees, no limits, no credit card required",
+      description: "Completely free - no fees, no credit card required",
     },
     description: SITE_DESCRIPTION,
     url: SITE_URL,
@@ -87,13 +83,6 @@ export default function LandingPage() {
     isAccessibleForFree: true,
     screenshot: `${SITE_URL}/og-image.png`,
     softwareVersion: "1.0",
-    aggregateRating: {
-      "@type": "AggregateRating",
-      ratingValue: "5",
-      ratingCount: "1",
-      bestRating: "5",
-      worstRating: "1",
-    },
     featureList: [
       "Free charity auction platform",
       "Free fundraiser auction software",
@@ -107,8 +96,7 @@ export default function LandingPage() {
       "Mobile responsive design",
       "Self-hosting option with Docker",
       "Open source MIT license",
-      "No payment processing fees",
-      "Unlimited auctions and items",
+      "No payment processing: winners settle offline",
     ],
     keywords:
       "auction platform free, charity auction, fundraiser auction, open source auction platform charity, nonprofit auction software",
@@ -124,7 +112,7 @@ export default function LandingPage() {
         name: "Is Auktiva really free?",
         acceptedAnswer: {
           "@type": "Answer",
-          text: "Yes, Auktiva is 100% free and open source. There are no fees, no limits on auctions or items, and no credit card required. You can self-host it for free or use our cloud service.",
+          text: "Yes, Auktiva is free and open source, with no fees and no credit card required. You can self-host it for free or use our cloud service.",
         },
       },
       {
@@ -180,7 +168,7 @@ export default function LandingPage() {
           <FeatureGrid />
           <UseCases />
           <HowItWorks />
-          <ImpactVisualization />
+          <WinnersList />
           <CallToAction />
         </main>
 
