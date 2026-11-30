@@ -207,7 +207,7 @@ export function DiscussionSection({
           `/api/auctions/${auctionId}/items/${itemId}/discussions?order=${order}`,
           { signal },
         );
-        if (!res.ok) throw new Error("Failed to fetch discussions");
+        if (!res.ok) throw new Error(tErrors("generic"));
         const data: { discussions: Discussion[] } = await res.json();
         if (!signal.aborted) {
           // The snapshot can predate events delivered after the channel reconnects.
@@ -252,7 +252,7 @@ export function DiscussionSection({
 
       if (!res.ok) {
         const data = await res.json();
-        throw new Error(data.message || "Failed to post discussion");
+        throw new Error(data.message || tErrors("discussion.createFailed"));
       }
 
       // Refresh to get proper tree structure
@@ -281,7 +281,7 @@ export function DiscussionSection({
 
       if (!res.ok) {
         const data = await res.json();
-        throw new Error(data.message || "Failed to delete discussion");
+        throw new Error(data.message || tErrors("discussion.deleteFailed"));
       }
 
       // Refresh to get proper tree structure after deletion
@@ -311,7 +311,7 @@ export function DiscussionSection({
 
       if (!res.ok) {
         const data = await res.json();
-        throw new Error(data.message || "Failed to update discussion");
+        throw new Error(data.message || tErrors("discussion.updateFailed"));
       }
 
       // Refresh to get updated content
