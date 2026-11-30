@@ -32,6 +32,12 @@
       "winnerContact": "Kontakt des Gewinners",
       "minimumStep": "Mindestschritt",
       "ruleSeparator": " • ",
+      "rules": {
+        "EQUAL_NOT_HIGHER": "Dein Gebot muss höher sein als das aktuelle Gebot.",
+        "MIN_INCREMENT_NOT_MET": "Dein Gebot erreicht den Mindestschritt nicht.",
+        "MIN_COMPONENT_RATIO_NOT_MET": "Dein Gebot enthält zu wenig von einer erforderlichen Stückelung.",
+        "REQUIRED_DENOMINATION_MISSING": "In deinem Gebot fehlt eine erforderliche Stückelung."
+      },
       "startingBidLine": "Startpreis: {amount}",
       "minBidLine": "Min: {amount}",
       "endsAtLine": "Endet am: {date}",

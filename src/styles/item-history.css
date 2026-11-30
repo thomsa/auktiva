@@ -34,8 +34,14 @@
 
   .ladder--full .ladder-head,
   .ladder--full .ladder-row {
-    grid-template-columns: minmax(0, 1fr) 8.5rem;
+    grid-template-columns: minmax(0, 1fr) minmax(8.5rem, auto);
     gap: 1rem;
+  }
+
+  .ladder--full .ladder-amount {
+    max-width: 55cqi;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 
   .ladder--full .ladder-head > :last-child {
@@ -113,7 +119,7 @@
   @container (max-width: 34rem) {
     .ladder--full .ladder-head,
     .ladder--full .ladder-row {
-      grid-template-columns: minmax(0, 1fr) 6.5rem;
+      grid-template-columns: minmax(0, 1fr) minmax(6.5rem, auto);
       gap: 0.75rem;
     }
 
@@ -159,6 +165,7 @@
     }
 
     .ladder--full .ladder-amount {
+      max-width: none;
       padding-inline-start: 2.375rem;
     }
 

@@ -1,4 +1,11 @@
-import { type FormEvent, useState, useCallback, useId, useRef } from "react";
+import {
+  type FormEvent,
+  useState,
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+} from "react";
 import Link from "next/link";
 import { getMessages, Locale } from "@/i18n";
 import { Navbar } from "@/components/layout/navbar";
@@ -14,6 +21,7 @@ import {
   ItemBidTicket,
   StickyBidBar,
   formatBidSerial,
+  useHeldValue,
   useTearOff,
   type BidDetailsProps,
   type BidStubDenomination,
@@ -53,7 +61,7 @@ import {
   formatAuctionAmount,
   type CurrencyDisplayProfile,
 } from "@/lib/currency-display";
-import { getMinimumNextBid } from "@/lib/bid-minimum";
+import { formatMinimumInput, getMinimumNextBid } from "@/lib/bid-minimum";
 import { isResultItemEnded } from "@/lib/results-summary";
 
 interface Bid {
@@ -179,11 +187,11 @@ interface AuctionCurrencyContextResponse {
 
 interface BidErrorResponse {
   message?: string;
-  details?: {
-    type?: string;
-    violations?: Array<{ message?: unknown }>;
-  };
+  type?: string;
+  violations?: Array<{ code?: unknown }>;
 }
+
+type BidSubmitResult = { accepted: true } | { accepted: false; error: string };
 
 const EMPTY_STUB_VALUES: BidStubValues = {
   amount: "",
@@ -236,13 +244,11 @@ function denominationTotals(
   }, {});
 }
 
-function ruleViolationMessages(result: BidErrorResponse): string[] {
-  if (result.details?.type !== "RULE_VIOLATION") return [];
-  const violations = result.details.violations;
-  if (!Array.isArray(violations)) return [];
-  return violations
-    .map((violation) => violation.message)
-    .filter((message): message is string => typeof message === "string");
+function ruleViolationCodes(result: BidErrorResponse): string[] {
+  if (!Array.isArray(result.violations)) return [];
+  return result.violations
+    .map((violation) => violation.code)
+    .filter((code): code is string => typeof code === "string");
 }
 
 function itemAmountProfile(
@@ -293,13 +299,18 @@ export default function ItemDetailPage({
   const [stubValues, setStubValues] = useState(EMPTY_STUB_VALUES);
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
-  const submittingRef = useRef(false);
+  const submittingItemRef = useRef<string | null>(null);
+  const activeItemRef = useRef(initialItem.id);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(
     initialSidebarCollapsed,
   );
   const [showEndModal, setShowEndModal] = useState(false);
   const [isEndingItem, setIsEndingItem] = useState(false);
   const tearOff = useTearOff(initialItem.id);
+
+  useEffect(() => {
+    activeItemRef.current = initialItem.id;
+  }, [initialItem.id]);
 
   // Check if item has ended (use initialItem for initial polling config)
   const initialIsEnded = isResultItemEnded(
@@ -414,8 +425,12 @@ export default function ItemDetailPage({
 
   useEvent(itemChannel, Events.BID_NEW, handleNewBid);
 
-  const item = data?.item ?? initialItem;
-  const bids: Bid[] = data?.bids ?? initialBids;
+  const shownData = useHeldValue(
+    data ?? { item: initialItem, bids: initialBids },
+    tearOff.holdKey,
+  );
+  const item = shownData.item;
+  const bids: Bid[] = shownData.bids;
   const availableCurrencyProfiles =
     currencyContext?.currencies.filter((profile) => !profile.isArchived) ?? [];
 
@@ -516,13 +531,22 @@ export default function ItemDetailPage({
         : undefined,
   });
 
-  const bidErrorMessage = (result: BidErrorResponse) => {
-    const violations = ruleViolationMessages(result);
-    if (violations.length > 0) return violations.join(t("bid.ruleSeparator"));
-    return result.message || tErrors("bid.placeFailed");
+  const ruleMessage = (code: string) => {
+    const key = `bid.rules.${code}`;
+    return t.has(key) ? t(key) : tErrors("bid.placeFailed");
   };
 
-  const submitBid = async (): Promise<boolean> => {
+  const bidErrorMessage = (result: BidErrorResponse) => {
+    if (result.type !== "RULE_VIOLATION") {
+      return result.message || tErrors("bid.placeFailed");
+    }
+    const messages = new Set(ruleViolationCodes(result).map(ruleMessage));
+    return messages.size > 0
+      ? [...messages].join(t("bid.ruleSeparator"))
+      : tErrors("bid.placeFailed");
+  };
+
+  const submitBid = async (): Promise<BidSubmitResult> => {
     setIsLoading(true);
     try {
       const res = await fetch(
@@ -533,12 +557,11 @@ export default function ItemDetailPage({
           body: JSON.stringify(bidRequestBody()),
         },
       );
-      if (res.ok) return true;
-      setError(bidErrorMessage((await res.json()) as BidErrorResponse));
-      return false;
+      if (res.ok) return { accepted: true };
+      const result = (await res.json()) as BidErrorResponse;
+      return { accepted: false, error: bidErrorMessage(result) };
     } catch {
-      setError(tErrors("generic"));
-      return false;
+      return { accepted: false, error: tErrors("generic") };
     } finally {
       setIsLoading(false);
     }
@@ -555,18 +578,28 @@ export default function ItemDetailPage({
 
   const handleBid = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (submittingRef.current || tearOff.isRunning) return;
+    const itemId = initialItem.id;
+    if (submittingItemRef.current === itemId || tearOff.isRunning) return;
     const restoreFocus = event.currentTarget.contains(document.activeElement);
     const validationError = validateBid();
     setError(validationError);
     if (validationError) return;
-    submittingRef.current = true;
+    submittingItemRef.current = itemId;
+    tearOff.hold();
     try {
-      if (!(await submitBid())) return;
+      const result = await submitBid();
+      if (activeItemRef.current !== itemId) return;
+      if (!result.accepted) {
+        setError(result.error);
+        return;
+      }
       showToast(t("bid.bidPlaced"), "success");
       await tearOff.run({ write: writeAcceptedBid, restoreFocus });
     } finally {
-      submittingRef.current = false;
+      tearOff.release();
+      if (submittingItemRef.current === itemId) {
+        submittingItemRef.current = null;
+      }
     }
   };
 
@@ -574,6 +607,12 @@ export default function ItemDetailPage({
     serial: formatBidSerial(bids.length),
     lotNumber,
     minimum: minBid,
+    minimumInput: formatMinimumInput(
+      minBid,
+      selectedCurrencyProfile?.fractionMode === "INTEGER_ONLY"
+        ? 0
+        : (selectedCurrencyProfile?.precision ?? 2),
+    ),
     minimumLabel,
     unit: selectedCurrencyProfile?.symbol || item.currency.symbol,
     step:

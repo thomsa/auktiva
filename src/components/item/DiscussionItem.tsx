@@ -26,6 +26,16 @@ interface DiscussionItemProps {
 
 const MAX_DEPTH = 5; // Maximum nesting depth
 
+const REPLY_INDENT_CLASSES = [
+  "",
+  "ml-2 border-l-2 border-base-300 pl-3 sm:ml-6 sm:pl-4",
+  "sm:ml-6 sm:border-l-2 sm:border-base-300 sm:pl-4",
+];
+
+function replyIndentClass(depth: number): string {
+  return REPLY_INDENT_CLASSES[depth] ?? "";
+}
+
 export function DiscussionItem({
   discussion,
   currentUserId,
@@ -77,9 +87,9 @@ export function DiscussionItem({
   };
 
   return (
-    <div className={depth > 0 ? "ml-6 border-l-2 border-base-300 pl-4" : ""}>
+    <div className={`min-w-0 ${replyIndentClass(depth)}`}>
       <div
-        className={`bg-base-200 rounded-lg p-4 relative group ${
+        className={`bg-base-200 rounded-lg p-3 sm:p-4 relative group min-w-0 ${
           isAuthor ? "ring-2 ring-primary/30" : ""
         }`}
         onMouseEnter={() => setIsHovered(true)}
@@ -127,7 +137,7 @@ export function DiscussionItem({
               )}
             </div>
 
-            <div className="mt-2">
+            <div className="mt-2 min-w-0 [overflow-wrap:anywhere]">
               {isEditing ? (
                 <div className="space-y-3">
                   <DiscussionForm

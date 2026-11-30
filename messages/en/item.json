@@ -32,6 +32,12 @@
       "winnerContact": "Winner contact",
       "minimumStep": "Minimum step",
       "ruleSeparator": " • ",
+      "rules": {
+        "EQUAL_NOT_HIGHER": "Your bid must be higher than the current bid.",
+        "MIN_INCREMENT_NOT_MET": "Your bid doesn't meet the minimum step.",
+        "MIN_COMPONENT_RATIO_NOT_MET": "Your bid has too little of a required denomination.",
+        "REQUIRED_DENOMINATION_MISSING": "Your bid is missing a required denomination."
+      },
       "startingBidLine": "Starting: {amount}",
       "minBidLine": "Min: {amount}",
       "endsAtLine": "Ends at: {date}",

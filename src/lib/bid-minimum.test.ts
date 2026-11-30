@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { getMinimumNextBid } from "@/lib/bid-minimum";
+import { formatMinimumInput, getMinimumNextBid } from "@/lib/bid-minimum";
 
 test("an item without bids starts at its starting bid", () => {
   assert.equal(
@@ -46,4 +46,16 @@ test("a zero current bid counts as no bid, as on the item page today", () => {
     getMinimumNextBid({ startingBid: 10, minBidIncrement: 1, currentBid: 0 }),
     10,
   );
+});
+
+test("the minimum input drops floating-point noise at the profile precision", () => {
+  assert.equal(formatMinimumInput(10.1 + 0.2, 2), "10.3");
+  assert.equal(formatMinimumInput(0.1 + 0.2, 2), "0.3");
+  assert.equal(formatMinimumInput(420, 2), "420");
+});
+
+test("the minimum input never rounds below the minimum", () => {
+  assert.equal(formatMinimumInput(10.5, 0), "11");
+  assert.equal(formatMinimumInput(10.001, 2), "10.01");
+  assert.equal(formatMinimumInput(10 + 1e-12, 0), "10");
 });

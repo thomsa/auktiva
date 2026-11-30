@@ -32,6 +32,12 @@
       "winnerContact": "A nyertes elérhetősége",
       "minimumStep": "Minimális licitlépcső",
       "ruleSeparator": " • ",
+      "rules": {
+        "EQUAL_NOT_HIGHER": "A licitednek magasabbnak kell lennie a jelenlegi licitnél.",
+        "MIN_INCREMENT_NOT_MET": "A licited nem éri el a minimális licitlépcsőt.",
+        "MIN_COMPONENT_RATIO_NOT_MET": "A licitedben túl kevés van egy kötelező címletből.",
+        "REQUIRED_DENOMINATION_MISSING": "A licitedből hiányzik egy kötelező címlet."
+      },
       "startingBidLine": "Kikiáltási ár: {amount}",
       "minBidLine": "Min: {amount}",
       "endsAtLine": "Zárul: {date}",
@@ -151,7 +157,7 @@
       "thumbnail": "{index}. bélyegkép",
       "noImages": "Nincsenek képek",
       "counter": "{current} / {total}",
-      "imageAlt": "{title} - {current}. kép a {total}-ból"
+      "imageAlt": "{title} – {total} képből a(z) {current}."
     },
     "sidebar": {
       "title": "Tételek az aukcióban",

@@ -32,6 +32,12 @@
       "winnerContact": "Kontakt ze zwycięzcą",
       "minimumStep": "Minimalne przebicie",
       "ruleSeparator": " • ",
+      "rules": {
+        "EQUAL_NOT_HIGHER": "Twoja oferta musi być wyższa niż obecna oferta.",
+        "MIN_INCREMENT_NOT_MET": "Twoja oferta nie spełnia minimalnego przebicia.",
+        "MIN_COMPONENT_RATIO_NOT_MET": "Twoja oferta zawiera za mało wymaganego nominału.",
+        "REQUIRED_DENOMINATION_MISSING": "W Twojej ofercie brakuje wymaganego nominału."
+      },
       "startingBidLine": "Cena wywoławcza: {amount}",
       "minBidLine": "Min: {amount}",
       "endsAtLine": "Kończy się o: {date}",

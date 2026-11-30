@@ -25,6 +25,7 @@ export interface BidStubProps {
   serial: string;
   lotNumber: number | null;
   minimum: number;
+  minimumInput: string;
   minimumLabel: string;
   unit: string;
   step: string;
@@ -130,7 +131,7 @@ function ScalarAmount({
         onChange={(event) =>
           stub.onValuesChange({ amount: event.target.value })
         }
-        placeholder={String(stub.minimum)}
+        placeholder={stub.minimumInput}
         min={stub.minimum}
         step={stub.step}
         required

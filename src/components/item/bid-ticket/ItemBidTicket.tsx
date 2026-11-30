@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from "react";
+import type { ReactNode } from "react";
 import type { Channel } from "pusher-js";
 import { useTranslations } from "next-intl";
 import { Ticket, TicketShadow } from "@/components/paper";
@@ -8,6 +8,7 @@ import { useFormatters } from "@/i18n";
 import { BidStub, type BidStubProps } from "./BidStub";
 import { BidDeadline, type BidDeadlineProps } from "./BidDeadline";
 import { TornStub } from "./TornStub";
+import { useHeldValue } from "./useHeldValue";
 import type { TearOff } from "./useTearOff";
 
 export interface BidSummaryProps {
@@ -122,22 +123,13 @@ function BidDetails({
   );
 }
 
-function useFrozenWhile<T>(value: T, key: number | null): T {
-  const [frozen, setFrozen] = useState({ key, value });
-  if (frozen.key !== key) {
-    setFrozen({ key, value });
-    return value;
-  }
-  return frozen.value;
-}
-
 export function ItemBidTicket({
   summary,
   details,
   stub,
   tearOff: { bindShell, bindStub, bindField, bindPiece, torn },
 }: ItemBidTicketProps) {
-  const tornStub = useFrozenWhile(stub, torn?.key ?? null);
+  const tornStub = useHeldValue(stub, torn?.key ?? null);
 
   return (
     <div className="item-bid-ticket">

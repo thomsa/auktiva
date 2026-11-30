@@ -32,6 +32,12 @@
       "winnerContact": "Contacto del ganador",
       "minimumStep": "Incremento mínimo",
       "ruleSeparator": " • ",
+      "rules": {
+        "EQUAL_NOT_HIGHER": "Tu puja debe ser mayor que la puja actual.",
+        "MIN_INCREMENT_NOT_MET": "Tu puja no alcanza el incremento mínimo.",
+        "MIN_COMPONENT_RATIO_NOT_MET": "Tu puja tiene muy poco de una denominación obligatoria.",
+        "REQUIRED_DENOMINATION_MISSING": "A tu puja le falta una denominación obligatoria."
+      },
       "startingBidLine": "Inicial: {amount}",
       "minBidLine": "Mín: {amount}",
       "endsAtLine": "Termina el: {date}",

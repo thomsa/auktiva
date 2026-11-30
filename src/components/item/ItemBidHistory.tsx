@@ -56,7 +56,7 @@ export function ItemBidHistory({
   className,
 }: ItemBidHistoryProps) {
   const t = useTranslations("item.history");
-  const { formatDate } = useFormatters();
+  const { formatDate, formatNumber } = useFormatters();
   const headingId = useId();
   const lines = useMemo(() => toHistoryLines(bids, viewerId), [bids, viewerId]);
   const profiles = useMemo(() => collectCurrencyProfiles(bids), [bids]);
@@ -89,7 +89,7 @@ export function ItemBidHistory({
           className="icon-[tabler--list-numbers] size-4"
         ></span>
         {t("title")}
-        <span className="item-history-count">{bids.length}</span>
+        <span className="item-history-count">{formatNumber(bids.length)}</span>
       </h2>
       <div
         className="ladder ladder--full"
