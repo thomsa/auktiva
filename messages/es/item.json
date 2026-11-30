@@ -20,7 +20,28 @@
       "currency": "Moneda",
       "antiSnipeInfo": "Las pujas en los últimos {minutes, plural, =1 {1 minuto} other {# minutos}} extenderán el plazo {extension, plural, =1 {1 minuto} other {# minutos}}.",
       "antiSnipeInfoSeconds": "Las pujas en los últimos {seconds} segundos extenderán el plazo {extension} segundos.",
-      "antiSnipeExtended": "¡Plazo extendido!"
+      "antiSnipeExtended": "¡Plazo extendido!",
+      "serial": "N.º {serial}",
+      "lotYourBid": "Lote {number} · Tu puja",
+      "bidPlacedShort": "Puja realizada",
+      "barLabel": "Puja actual",
+      "barLabelLeading": "Puja actual · vas ganando",
+      "barCta": "Pujar {amount}+",
+      "noEndDate": "Sin fecha de fin",
+      "totalBids": "Pujas totales",
+      "winnerContact": "Contacto del ganador",
+      "minimumStep": "Incremento mínimo",
+      "ruleSeparator": " • ",
+      "rules": {
+        "EQUAL_NOT_HIGHER": "Tu puja debe ser mayor que la puja actual.",
+        "MIN_INCREMENT_NOT_MET": "Tu puja no alcanza el incremento mínimo.",
+        "MIN_COMPONENT_RATIO_NOT_MET": "Tu puja tiene muy poco de una denominación obligatoria.",
+        "REQUIRED_DENOMINATION_MISSING": "A tu puja le falta una denominación obligatoria."
+      },
+      "startingBidLine": "Inicial: {amount}",
+      "minBidLine": "Mín: {amount}",
+      "endsAtLine": "Termina el: {date}",
+      "endedAtLine": "Finalizó el: {date}"
     },
     "card": {
       "noBids": "Sin pujas aún",
@@ -134,7 +155,9 @@
       "previousImage": "Imagen anterior",
       "nextImage": "Imagen siguiente",
       "thumbnail": "Miniatura {index}",
-      "noImages": "Sin imágenes"
+      "noImages": "Sin imágenes",
+      "counter": "{current} de {total}",
+      "imageAlt": "{title} - Imagen {current} de {total}"
     },
     "sidebar": {
       "title": "Artículos en Subasta",

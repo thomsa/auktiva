@@ -20,7 +20,28 @@
       "currency": "Währung",
       "antiSnipeInfo": "Gebote in den letzten {minutes, plural, =1 {1 Minute} other {# Minuten}} verlängern die Frist um {extension, plural, =1 {1 Minute} other {# Minuten}}.",
       "antiSnipeInfoSeconds": "Gebote in den letzten {seconds} Sekunden verlängern die Frist um {extension} Sekunden.",
-      "antiSnipeExtended": "Frist verlängert!"
+      "antiSnipeExtended": "Frist verlängert!",
+      "serial": "Nr. {serial}",
+      "lotYourBid": "Los {number} · Dein Gebot",
+      "bidPlacedShort": "Gebot abgegeben",
+      "barLabel": "Aktuelles Gebot",
+      "barLabelLeading": "Aktuelles Gebot · du führst",
+      "barCta": "{amount}+ bieten",
+      "noEndDate": "Kein Enddatum",
+      "totalBids": "Gebote insgesamt",
+      "winnerContact": "Kontakt des Gewinners",
+      "minimumStep": "Mindestschritt",
+      "ruleSeparator": " • ",
+      "rules": {
+        "EQUAL_NOT_HIGHER": "Dein Gebot muss höher sein als das aktuelle Gebot.",
+        "MIN_INCREMENT_NOT_MET": "Dein Gebot erreicht den Mindestschritt nicht.",
+        "MIN_COMPONENT_RATIO_NOT_MET": "Dein Gebot enthält zu wenig von einer erforderlichen Stückelung.",
+        "REQUIRED_DENOMINATION_MISSING": "In deinem Gebot fehlt eine erforderliche Stückelung."
+      },
+      "startingBidLine": "Startpreis: {amount}",
+      "minBidLine": "Min: {amount}",
+      "endsAtLine": "Endet am: {date}",
+      "endedAtLine": "Beendet am: {date}"
     },
     "card": {
       "noBids": "Noch keine Gebote",
@@ -134,7 +155,9 @@
       "previousImage": "Vorheriges Bild",
       "nextImage": "Nächstes Bild",
       "thumbnail": "Vorschaubild {index}",
-      "noImages": "Keine Bilder"
+      "noImages": "Keine Bilder",
+      "counter": "{current} von {total}",
+      "imageAlt": "{title} - Bild {current} von {total}"
     },
     "sidebar": {
       "title": "Artikel in Auktion",

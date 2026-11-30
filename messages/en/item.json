@@ -20,7 +20,28 @@
       "currency": "Currency",
       "antiSnipeInfo": "Bids placed in the last {minutes, plural, =1 {1 minute} other {# minutes}} will extend the deadline by {extension, plural, =1 {1 minute} other {# minutes}}.",
       "antiSnipeInfoSeconds": "Bids placed in the last {seconds} seconds will extend the deadline by {extension} seconds.",
-      "antiSnipeExtended": "Deadline extended!"
+      "antiSnipeExtended": "Deadline extended!",
+      "serial": "Nº {serial}",
+      "lotYourBid": "Lot {number} · Your bid",
+      "bidPlacedShort": "Bid placed",
+      "barLabel": "Current bid",
+      "barLabelLeading": "Current bid · you lead",
+      "barCta": "Bid {amount}+",
+      "noEndDate": "No end date",
+      "totalBids": "Total bids",
+      "winnerContact": "Winner contact",
+      "minimumStep": "Minimum step",
+      "ruleSeparator": " • ",
+      "rules": {
+        "EQUAL_NOT_HIGHER": "Your bid must be higher than the current bid.",
+        "MIN_INCREMENT_NOT_MET": "Your bid doesn't meet the minimum step.",
+        "MIN_COMPONENT_RATIO_NOT_MET": "Your bid has too little of a required denomination.",
+        "REQUIRED_DENOMINATION_MISSING": "Your bid is missing a required denomination."
+      },
+      "startingBidLine": "Starting: {amount}",
+      "minBidLine": "Min: {amount}",
+      "endsAtLine": "Ends at: {date}",
+      "endedAtLine": "Ended at: {date}"
     },
     "card": {
       "noBids": "No bids yet",
@@ -134,7 +155,9 @@
       "previousImage": "Previous image",
       "nextImage": "Next image",
       "thumbnail": "Thumbnail {index}",
-      "noImages": "No images"
+      "noImages": "No images",
+      "counter": "{current} of {total}",
+      "imageAlt": "{title} - Image {current} of {total}"
     },
     "sidebar": {
       "title": "Items in Auction",

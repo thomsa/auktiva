@@ -1,12 +1,35 @@
-import { useState, useCallback } from "react";
+import {
+  type FormEvent,
+  useState,
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+} from "react";
 import Link from "next/link";
 import { getMessages, Locale } from "@/i18n";
 import { Navbar } from "@/components/layout/navbar";
 import { MobileBottomNav } from "@/components/layout/mobile-bottom-nav";
 import { SeasonGarland } from "@/components/seasonal";
 import { StatusBadge } from "@/components/common/StatusBadge";
+import { LotMarker } from "@/components/paper";
 import { ItemsSidebar, SidebarItem } from "@/components/item/ItemsSidebar";
 import { DiscussionSection } from "@/components/item/DiscussionSection";
+import { ItemBidHistory, ItemGallery } from "@/components/item";
+import {
+  ItemBidPanel,
+  ItemBidTicket,
+  StickyBidBar,
+  formatBidSerial,
+  useHeldValue,
+  useTearOff,
+  type BidDetailsProps,
+  type BidStubDenomination,
+  type BidStubProps,
+  type BidStubValues,
+  type BidSummaryProps,
+  type ItemBidPanelState,
+} from "@/components/item/bid-ticket";
 import { AuctionAccessLost } from "@/components/auction/AuctionAccessLost";
 import { Button } from "@/components/ui/button";
 import { RichTextRenderer } from "@/components/ui/rich-text-editor";
@@ -34,7 +57,11 @@ import { useTranslations } from "next-intl";
 import * as auctionService from "@/lib/services/auction.service";
 import * as itemService from "@/lib/services/item.service";
 import * as userService from "@/lib/services/user.service";
-import { formatAuctionBidDisplay } from "@/lib/currency-display";
+import {
+  formatAuctionAmount,
+  type CurrencyDisplayProfile,
+} from "@/lib/currency-display";
+import { formatMinimumInput, getMinimumNextBid } from "@/lib/bid-minimum";
 import { isResultItemEnded } from "@/lib/results-summary";
 
 interface Bid {
@@ -118,6 +145,7 @@ interface ItemDetailProps {
       email: string;
     };
   };
+  lotNumber: number | null;
   bids: Bid[];
   discussions: Discussion[];
   isHighestBidder: boolean;
@@ -157,12 +185,101 @@ interface AuctionCurrencyContextResponse {
   baseCurrency: AuctionCurrencyProfile | null;
 }
 
+interface BidErrorResponse {
+  message?: string;
+  type?: string;
+  violations?: Array<{ code?: unknown }>;
+}
+
+type BidSubmitResult = { accepted: true } | { accepted: false; error: string };
+
+const EMPTY_STUB_VALUES: BidStubValues = {
+  amount: "",
+  denominations: {},
+  isAnonymous: false,
+  profileId: "",
+};
+
+function parseDenominationConfig(rawConfig: unknown): unknown {
+  if (typeof rawConfig !== "string") return rawConfig;
+  try {
+    return JSON.parse(rawConfig);
+  } catch {
+    return null;
+  }
+}
+
+function denominationComponentsOf(
+  profile: AuctionCurrencyProfile | null,
+): BidStubDenomination[] {
+  if (!profile || profile.inputMode !== "DENOMINATION") return [];
+  const parsedConfig = parseDenominationConfig(profile.denominationConfig);
+  const components =
+    parsedConfig && typeof parsedConfig === "object"
+      ? (parsedConfig as { components?: unknown }).components
+      : null;
+  if (!Array.isArray(components)) return [];
+  return components
+    .filter(
+      (component): component is { key: string; label?: string } =>
+        typeof component === "object" &&
+        component !== null &&
+        typeof (component as { key?: unknown }).key === "string",
+    )
+    .map((component) => ({
+      key: component.key,
+      label: component.label || component.key,
+    }));
+}
+
+function denominationTotals(
+  components: BidStubDenomination[],
+  values: Record<string, string>,
+): Record<string, number> {
+  return components.reduce<Record<string, number>>((totals, component) => {
+    const raw = values[component.key];
+    const parsed = raw ? Number(raw) : 0;
+    totals[component.key] = Number.isFinite(parsed) ? parsed : 0;
+    return totals;
+  }, {});
+}
+
+function ruleViolationCodes(result: BidErrorResponse): string[] {
+  if (!Array.isArray(result.violations)) return [];
+  return result.violations
+    .map((violation) => violation.code)
+    .filter((code): code is string => typeof code === "string");
+}
+
+function itemAmountProfile(
+  profiles: AuctionCurrencyProfile[],
+  item: ItemDetailProps["item"],
+): CurrencyDisplayProfile {
+  return (
+    profiles.find((profile) => profile.code === item.currencyCode) ?? {
+      symbol: item.currency.symbol,
+    }
+  );
+}
+
+function panelStateFor({
+  isEnded,
+  isItemOwner,
+}: {
+  isEnded: boolean;
+  isItemOwner: boolean;
+}): ItemBidPanelState {
+  if (isEnded) return "ended";
+  return isItemOwner ? "owner" : "closed";
+}
+
 export default function ItemDetailPage({
   user,
   auction,
   auctionItems,
   itemSidebarCollapsed: initialSidebarCollapsed,
   item: initialItem,
+  lotNumber,
   bids: initialBids,
   discussions: initialDiscussions,
   canBid,
@@ -174,26 +291,26 @@ export default function ItemDetailPage({
 }: ItemDetailProps) {
   const t = useTranslations("item");
   const tCommon = useTranslations("common");
-  const tTime = useTranslations("time");
   const tErrors = useTranslations("errors");
   const tAuction = useTranslations("auction");
   const tEdit = useTranslations("item.edit");
   const { showToast } = useToast();
-  const [selectedImageIndex, setSelectedImageIndex] = useState(0);
-  const [bidAmount, setBidAmount] = useState("");
-  const [selectedCurrencyProfileId, setSelectedCurrencyProfileId] =
-    useState<string>("");
-  const [denominationBid, setDenominationBid] = useState<
-    Record<string, string>
-  >({});
-  const [bidAsAnonymous, setBidAsAnonymous] = useState(false);
+  const bidPanelTitleId = useId();
+  const [stubValues, setStubValues] = useState(EMPTY_STUB_VALUES);
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  const submittingItemRef = useRef<string | null>(null);
+  const activeItemRef = useRef(initialItem.id);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(
     initialSidebarCollapsed,
   );
   const [showEndModal, setShowEndModal] = useState(false);
   const [isEndingItem, setIsEndingItem] = useState(false);
+  const tearOff = useTearOff(initialItem.id);
+
+  useEffect(() => {
+    activeItemRef.current = initialItem.id;
+  }, [initialItem.id]);
 
   // Check if item has ended (use initialItem for initial polling config)
   const initialIsEnded = isResultItemEnded(
@@ -244,11 +361,7 @@ export default function ItemDetailPage({
   const [stateItemId, setStateItemId] = useState(initialItem.id);
   if (stateItemId !== initialItem.id) {
     setStateItemId(initialItem.id);
-    setSelectedImageIndex(0);
-    setBidAmount("");
-    setSelectedCurrencyProfileId("");
-    setDenominationBid({});
-    setBidAsAnonymous(false);
+    setStubValues(EMPTY_STUB_VALUES);
     setError(null);
     setIsLoading(false);
     setShowEndModal(false);
@@ -312,174 +425,210 @@ export default function ItemDetailPage({
 
   useEvent(itemChannel, Events.BID_NEW, handleNewBid);
 
-  const item = data?.item ?? initialItem;
-  const bids: Bid[] = data?.bids ?? initialBids;
+  const shownData = useHeldValue(
+    data ?? { item: initialItem, bids: initialBids },
+    tearOff.holdKey,
+  );
+  const item = shownData.item;
+  const bids: Bid[] = shownData.bids;
   const availableCurrencyProfiles =
     currencyContext?.currencies.filter((profile) => !profile.isArchived) ?? [];
 
   const selectedCurrencyProfile =
     availableCurrencyProfiles.find(
-      (profile) => profile.id === selectedCurrencyProfileId,
+      (profile) => profile.id === stubValues.profileId,
     ) ??
     currencyContext?.baseCurrency ??
     availableCurrencyProfiles[0] ??
     null;
 
-  const denominationComponents = (() => {
-    if (
-      !selectedCurrencyProfile ||
-      selectedCurrencyProfile.inputMode !== "DENOMINATION"
-    ) {
-      return [] as Array<{ key: string; label: string }>;
-    }
-
-    const rawConfig = selectedCurrencyProfile.denominationConfig;
-    let parsedConfig: unknown = rawConfig;
-    if (typeof rawConfig === "string") {
-      try {
-        parsedConfig = JSON.parse(rawConfig);
-      } catch {
-        parsedConfig = null;
-      }
-    }
-
-    const components =
-      parsedConfig && typeof parsedConfig === "object"
-        ? (parsedConfig as { components?: unknown }).components
-        : null;
-
-    if (!Array.isArray(components)) {
-      return [] as Array<{ key: string; label: string }>;
-    }
-
-    return components
-      .filter(
-        (component): component is { key: string; label?: string } =>
-          typeof component === "object" &&
-          component !== null &&
-          typeof (component as { key?: unknown }).key === "string",
-      )
-      .map((component) => ({
-        key: component.key,
-        label: component.label || component.key,
-      }));
-  })();
+  const denominationComponents = denominationComponentsOf(
+    selectedCurrencyProfile,
+  );
+  const isDenominationMode = denominationComponents.length > 0;
 
   const isHighestBidder = item.highestBidderId === user.id;
 
   // Use item from SWR data so it updates after ending. Items without their
   // own end date end with the auction (same rule as placing a bid).
   const isEnded = isResultItemEnded(item.endDate, auction.endDate);
+  const canPlaceBid = canBid && !isEnded;
 
-  const minBid = item.currentBid
-    ? item.currentBid + item.minBidIncrement
-    : item.startingBid;
+  const minBid = getMinimumNextBid(item);
+  const amountProfile = itemAmountProfile(availableCurrencyProfiles, item);
+  const formatItemAmount = (amount: number) =>
+    formatAuctionAmount(amount, amountProfile);
+  const minimumLabel = formatItemAmount(minBid);
+  const currentAmount = formatItemAmount(item.currentBid || item.startingBid);
 
-  const formatDate = (dateStr: string | null) => {
-    if (!dateStr) return "No end date";
-    return new Date(dateStr).toLocaleDateString("en-US", {
-      year: "numeric",
-      month: "long",
-      day: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-    });
+  const antiSnipeNote = !item.antiSnipeEnabled
+    ? null
+    : item.antiSnipeThresholdSeconds >= 60 &&
+        item.antiSnipeExtensionSeconds >= 60
+      ? t("bid.antiSnipeInfo", {
+          minutes: Math.round(item.antiSnipeThresholdSeconds / 60),
+          extension: Math.round(item.antiSnipeExtensionSeconds / 60),
+        })
+      : t("bid.antiSnipeInfoSeconds", {
+          seconds: item.antiSnipeThresholdSeconds,
+          extension: item.antiSnipeExtensionSeconds,
+        });
+
+  const bidSummary: BidSummaryProps = {
+    titleId: bidPanelTitleId,
+    currentAmount,
+    startingAmount: formatItemAmount(item.startingBid),
+    isLeading: isHighestBidder,
+    isLive: !isEnded,
+    deadline: {
+      endsAt: item.endDate ?? auction.endDate,
+      isEnded,
+      antiSnipeNote,
+    },
+    channel: itemChannel,
   };
 
-  const handleBid = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const bidDetails: BidDetailsProps = {
+    currencyName: item.currency.name,
+    minimumStep: formatItemAmount(item.minBidIncrement),
+    totalBids: bids.length,
+  };
+
+  const updateStubValues = (patch: Partial<BidStubValues>) => {
     setError(null);
-    setIsLoading(true);
+    setStubValues((current) => ({ ...current, ...patch }));
+  };
 
-    const isDenominationMode =
-      selectedCurrencyProfile?.inputMode === "DENOMINATION" &&
-      denominationComponents.length > 0;
+  const validateBid = (): string | null => {
+    if (isDenominationMode) {
+      const totals = denominationTotals(
+        denominationComponents,
+        stubValues.denominations,
+      );
+      const total = Object.values(totals).reduce((sum, v) => sum + v, 0);
+      return total > 0 ? null : tErrors("bid.placeFailed");
+    }
+    const amount = parseFloat(stubValues.amount);
+    return isNaN(amount) || amount < minBid
+      ? tErrors("validation.minBid", { symbol: "", amount: minimumLabel })
+      : null;
+  };
 
-    const amount = isDenominationMode ? NaN : parseFloat(bidAmount);
-
-    const enteredRepresentation = isDenominationMode
+  const bidRequestBody = () => ({
+    amount: isDenominationMode ? undefined : parseFloat(stubValues.amount),
+    enteredRepresentation: isDenominationMode
       ? {
-          components: denominationComponents.reduce<Record<string, number>>(
-            (acc, component) => {
-              const raw = denominationBid[component.key];
-              const parsed = raw ? Number(raw) : 0;
-              acc[component.key] = Number.isFinite(parsed) ? parsed : 0;
-              return acc;
-            },
-            {},
+          components: denominationTotals(
+            denominationComponents,
+            stubValues.denominations,
           ),
         }
-      : undefined;
+      : undefined,
+    currencyProfileId: selectedCurrencyProfile?.id,
+    isAnonymous:
+      auction.bidderVisibility === "PER_BID"
+        ? stubValues.isAnonymous
+        : undefined,
+  });
 
-    if (isDenominationMode) {
-      const totalInput = Object.values(
-        enteredRepresentation?.components ?? {},
-      ).reduce((sum, value) => sum + value, 0);
-      if (totalInput <= 0) {
-        setError(tErrors("bid.placeFailed"));
-        setIsLoading(false);
-        return;
-      }
-    } else if (isNaN(amount) || amount < minBid) {
-      setError(
-        tErrors("validation.minBid", {
-          symbol: item.currency.symbol,
-          amount: minBid.toFixed(2),
-        }),
-      );
-      setIsLoading(false);
-      return;
+  const ruleMessage = (code: string) => {
+    const key = `bid.rules.${code}`;
+    return t.has(key) ? t(key) : tErrors("bid.placeFailed");
+  };
+
+  const bidErrorMessage = (result: BidErrorResponse) => {
+    if (result.type !== "RULE_VIOLATION") {
+      return result.message || tErrors("bid.placeFailed");
     }
+    const messages = new Set(ruleViolationCodes(result).map(ruleMessage));
+    return messages.size > 0
+      ? [...messages].join(t("bid.ruleSeparator"))
+      : tErrors("bid.placeFailed");
+  };
 
+  const submitBid = async (): Promise<BidSubmitResult> => {
     try {
       const res = await fetch(
         `/api/auctions/${auction.id}/items/${item.id}/bids`,
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            amount: isDenominationMode ? undefined : amount,
-            enteredRepresentation,
-            currencyProfileId: selectedCurrencyProfile?.id,
-            isAnonymous:
-              auction.bidderVisibility === "PER_BID"
-                ? bidAsAnonymous
-                : undefined,
-          }),
+          body: JSON.stringify(bidRequestBody()),
         },
       );
-
-      const result = await res.json();
-
-      if (!res.ok) {
-        const ruleViolations =
-          result?.details?.type === "RULE_VIOLATION" &&
-          Array.isArray(result?.details?.violations)
-            ? (result.details.violations as Array<{ message?: string }>)
-            : [];
-
-        if (ruleViolations.length > 0) {
-          setError(
-            ruleViolations
-              .map((violation) => violation.message)
-              .filter((msg): msg is string => typeof msg === "string")
-              .join(" • "),
-          );
-        } else {
-          setError(result.message || tErrors("bid.placeFailed"));
-        }
-      } else {
-        // Refetch item and bids from the server so the page shows the
-        // authoritative state (current bid, bidder, extended end date).
-        await mutate();
-        setBidAmount("");
-        setDenominationBid({});
-      }
+      if (res.ok) return { accepted: true };
+      const result = (await res.json()) as BidErrorResponse;
+      return { accepted: false, error: bidErrorMessage(result) };
     } catch {
-      setError(tErrors("generic"));
-    } finally {
-      setIsLoading(false);
+      return { accepted: false, error: tErrors("generic") };
     }
+  };
+
+  const writeAcceptedBid = async () => {
+    await mutate();
+    setStubValues((current) => ({
+      ...current,
+      amount: "",
+      denominations: {},
+    }));
+  };
+
+  const handleBid = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const itemId = initialItem.id;
+    if (submittingItemRef.current === itemId || tearOff.isRunning) return;
+    const restoreFocus = event.currentTarget.contains(document.activeElement);
+    const validationError = validateBid();
+    setError(validationError);
+    if (validationError) return;
+    submittingItemRef.current = itemId;
+    const holdKey = tearOff.hold();
+    setIsLoading(true);
+    try {
+      const result = await submitBid();
+      if (activeItemRef.current !== itemId) return;
+      setIsLoading(false);
+      if (!result.accepted) {
+        setError(result.error);
+        return;
+      }
+      showToast(t("bid.bidPlaced"), "success");
+      await tearOff.run({ write: writeAcceptedBid, restoreFocus });
+    } finally {
+      tearOff.release(holdKey);
+      if (submittingItemRef.current === itemId) {
+        submittingItemRef.current = null;
+      }
+    }
+  };
+
+  const bidStub: BidStubProps = {
+    serial: formatBidSerial(bids.length),
+    lotNumber,
+    minimumInput: formatMinimumInput(
+      minBid,
+      selectedCurrencyProfile?.fractionMode === "INTEGER_ONLY"
+        ? 0
+        : (selectedCurrencyProfile?.precision ?? 2),
+    ),
+    minimumLabel,
+    unit: selectedCurrencyProfile?.symbol || item.currency.symbol,
+    step:
+      selectedCurrencyProfile?.fractionMode === "INTEGER_ONLY" ? "1" : "0.01",
+    currencyOptions: availableCurrencyProfiles.map(({ id, name, symbol }) => ({
+      id,
+      name,
+      symbol,
+    })),
+    selectedProfileId: selectedCurrencyProfile?.id ?? "",
+    denominations: denominationComponents,
+    allowAnonymous: auction.bidderVisibility === "PER_BID",
+    values: stubValues,
+    onValuesChange: updateStubValues,
+    error,
+    isSubmitting: isLoading,
+    isLocked: tearOff.isRunning,
+    onSubmit: handleBid,
   };
 
   const toggleSidebar = async () => {
@@ -541,7 +690,7 @@ export default function ItemDetailPage({
         <Navbar user={user} />
 
         {/* Clear of the side safe areas in iPhone landscape */}
-        <div className="flex h-[calc(100vh-64px)] pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)]">
+        <div className="flex h-[calc(100dvh-64px)] pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)]">
           {/* Items Sidebar */}
           <ItemsSidebar
             items={auctionItems}
@@ -558,7 +707,13 @@ export default function ItemDetailPage({
               with the content; `season-page` takes the garland's padding. */}
           <main className="relative flex-1 overflow-y-auto">
             <SeasonGarland />
-            <div className="season-page container mx-auto px-4 py-8 pb-[calc(80px+env(safe-area-inset-bottom))] max-w-6xl md:pb-20">
+            <div
+              className={`season-page container mx-auto px-4 py-8 max-w-6xl md:pb-20 ${
+                canPlaceBid
+                  ? "pb-[calc(80px+5rem+env(safe-area-inset-bottom))]"
+                  : "pb-[calc(80px+env(safe-area-inset-bottom))]"
+              }`}
+            >
               <div className="mb-6 flex items-center justify-between ">
                 <Link
                   href={`/auctions/${auction.id}`}
@@ -587,558 +742,138 @@ export default function ItemDetailPage({
                 </div>
               )}
 
-              <div className="flex flex-col xl:flex-row gap-8 items-start">
-                {/* Main Content */}
-                <div className="flex-1 w-full min-w-0">
-                  <div className="card bg-base-100/80 backdrop-blur-sm border border-base-content/5 shadow-xl">
-                    <div className="card-body p-6 sm:p-8">
-                      <div className="flex flex-col sm:flex-row sm:justify-between sm:items-start gap-4 mb-6">
-                        <div className="w-full">
-                          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight mb-2">
-                            {item.name}
-                          </h1>
-                          <div className="flex items-center gap-2 text-sm text-base-content/60 ">
-                            <span className="icon-[tabler--user] size-4"></span>
-                            <span>{t("listedBy")}</span>
-                            <span className="font-medium text-base-content/80">
-                              {item.creator.name || item.creator.email}
-                            </span>
-                          </div>
-                        </div>
-
-                        <div className="flex gap-2 self-start w-full sm:w-auto flex-col items-end">
-                          {isItemOwner && (
-                            <span className="badge badge-secondary font-bold gap-1 w-auto whitespace-nowrap sm:w-full">
-                              <span className="icon-[tabler--tag] size-3"></span>
-                              {t("yourListing")}
-                            </span>
-                          )}
-                          {isEnded && (
-                            <StatusBadge
-                              status="ended"
-                              className="w-auto justify-center sm:w-full"
-                            />
-                          )}
-                          {canEdit && (
-                            <Link
-                              href={`/auctions/${auction.id}/items/${item.id}/edit`}
-                              className="btn btn-outline btn-sm gap-2 w-full"
-                            >
-                              <span className="icon-[tabler--edit] size-4"></span>
-                              {tCommon("edit")}
-                            </Link>
-                          )}
-                        </div>
-                      </div>
-
-                      {/* Image Gallery */}
-                      {images.length > 0 ? (
-                        <div className="mb-8">
-                          {/* Main Image with Navigation */}
-                          <div className="relative aspect-video bg-base-200/50 rounded-2xl overflow-hidden mb-4 border border-base-content/5 shadow-inner group">
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img
-                              src={images[selectedImageIndex]?.publicUrl}
-                              alt={`${item.name} - ${t("gallery.imageOf", {
-                                current: selectedImageIndex + 1,
-                                total: images.length,
-                              })}`}
-                              className="w-full h-full object-contain"
-                            />
-                            {/* Navigation Buttons */}
-                            {images.length > 1 && (
-                              <>
-                                <button
-                                  onClick={() =>
-                                    setSelectedImageIndex((prev) =>
-                                      prev === 0 ? images.length - 1 : prev - 1,
-                                    )
-                                  }
-                                  className="absolute left-4 top-1/2 -translate-y-1/2 btn btn-circle btn-sm bg-base-100/80 backdrop-blur border-none hover:bg-base-100 opacity-0 group-hover:opacity-100 transition-opacity shadow-lg"
-                                  aria-label={t("gallery.previousImage")}
-                                >
-                                  <span className="icon-[tabler--chevron-left] size-5"></span>
-                                </button>
-                                <button
-                                  onClick={() =>
-                                    setSelectedImageIndex((prev) =>
-                                      prev === images.length - 1 ? 0 : prev + 1,
-                                    )
-                                  }
-                                  className="absolute right-4 top-1/2 -translate-y-1/2 btn btn-circle btn-sm bg-base-100/80 backdrop-blur border-none hover:bg-base-100 opacity-0 group-hover:opacity-100 transition-opacity shadow-lg"
-                                  aria-label={t("gallery.nextImage")}
-                                >
-                                  <span className="icon-[tabler--chevron-right] size-5"></span>
-                                </button>
-                                {/* Image Counter */}
-                                <div className="absolute bottom-4 right-4 bg-black/60 backdrop-blur-md text-white text-xs px-3 py-1.5 rounded-full font-medium">
-                                  {selectedImageIndex + 1} / {images.length}
-                                </div>
-                              </>
-                            )}
-                          </div>
-                          {/* Thumbnails */}
-                          {images.length > 1 && (
-                            <div className="flex gap-3 overflow-x-auto pb-2 scrollbar-thin scrollbar-thumb-base-300 scrollbar-track-transparent">
-                              {images.map((img, index) => (
-                                <button
-                                  key={img.id}
-                                  onClick={() => setSelectedImageIndex(index)}
-                                  className={`shrink-0 w-20 h-20 rounded-xl overflow-hidden border-2 transition-all ${
-                                    index === selectedImageIndex
-                                      ? "border-primary ring-2 ring-primary/20"
-                                      : "border-transparent opacity-70 hover:opacity-100 hover:border-base-300"
-                                  }`}
-                                >
-                                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                                  <img
-                                    src={img.publicUrl}
-                                    alt={t("gallery.thumbnail", {
-                                      index: index + 1,
-                                    })}
-                                    className="w-full h-full object-cover"
-                                  />
-                                </button>
-                              ))}
-                            </div>
-                          )}
-                        </div>
-                      ) : (
-                        <div className="mb-8 aspect-video bg-base-200/50 rounded-2xl flex items-center justify-center border border-base-content/5">
-                          <div className="text-center text-base-content/30">
-                            <span className="icon-[tabler--photo-off] size-16 mb-2"></span>
-                            <p>{t("gallery.noImages")}</p>
-                          </div>
-                        </div>
-                      )}
-
-                      {item.description && (
-                        <div className="mb-8">
-                          <h2 className="font-bold text-lg mb-3 flex items-center gap-2">
-                            <span className="icon-[tabler--file-description] size-5 text-primary"></span>
-                            {t("create.description")}
-                          </h2>
-                          <div className="bg-base-200/30 p-4 rounded-xl border border-base-content/5">
-                            <RichTextRenderer
-                              content={item.description}
-                              className="text-base-content/80"
-                            />
-                          </div>
-                        </div>
-                      )}
-
-                      <div className="divider opacity-50"></div>
-
-                      {/* Bid History */}
-                      <div>
-                        <div className="flex items-center justify-between mb-6">
-                          <h2 className="font-bold text-lg flex items-center gap-2">
-                            <span className="icon-[tabler--history] size-5 text-secondary"></span>
-                            {t("history.title")}
-                            <span className="badge badge-sm badge-ghost">
-                              {bids.length}
-                            </span>
-                          </h2>
-                        </div>
-
-                        {bids.length === 0 ? (
-                          <div className="text-center py-12 bg-base-200/30 rounded-xl border border-base-content/5 border-dashed">
-                            <div className="bg-base-200 w-12 h-12 rounded-full flex items-center justify-center mx-auto mb-3">
-                              <span className="icon-[tabler--gavel] size-6 text-base-content/30"></span>
-                            </div>
-                            <p className="text-base-content/60 font-medium">
-                              {t("history.noBids")}
-                            </p>
-                          </div>
-                        ) : (
-                          <div className="space-y-3">
-                            {bids.map((bid, index) => (
-                              <div
-                                key={bid.id}
-                                className={`flex justify-between items-center p-4 rounded-xl border transition-all ${
-                                  index === 0
-                                    ? "bg-primary/5 border-primary/20 shadow-sm"
-                                    : "bg-base-100 border-base-content/5 hover:bg-base-200/50"
-                                }`}
-                              >
-                                <div className="flex items-center gap-3">
-                                  <div
-                                    className={`w-8 h-8 rounded-full flex items-center justify-center ${
-                                      index === 0
-                                        ? "bg-primary text-primary-content"
-                                        : "bg-base-300 text-base-content/60"
-                                    }`}
-                                  >
-                                    {index === 0 ? (
-                                      <span className="icon-[tabler--trophy] size-4"></span>
-                                    ) : (
-                                      <span className="icon-[tabler--user] size-4"></span>
-                                    )}
-                                  </div>
-                                  <div>
-                                    <div className="flex items-center gap-2">
-                                      <span
-                                        className={`font-semibold ${
-                                          index === 0 ? "text-primary" : ""
-                                        }`}
-                                      >
-                                        {bid.user
-                                          ? bid.user.name ||
-                                            t("history.anonymous")
-                                          : t("history.anonymous")}
-                                      </span>
-                                      {index === 0 && (
-                                        <span className="badge badge-primary badge-xs">
-                                          {t("history.highest")}
-                                        </span>
-                                      )}
-                                    </div>
-                                    <div className="text-xs text-base-content/50">
-                                      {new Date(bid.createdAt).toLocaleString()}
-                                    </div>
-                                  </div>
-                                </div>
-                                <div className="text-right">
-                                  <div className="font-bold text-pen tabular-nums lining-nums text-lg">
-                                    {formatAuctionBidDisplay({
-                                      amount: bid.amount,
-                                      enteredRepresentation:
-                                        bid.enteredRepresentation,
-                                      profile: bid.currencyProfile,
-                                      fallbackSymbol: item.currency.symbol,
-                                    })}
-                                  </div>
-                                </div>
-                              </div>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-
-                      <div className="divider opacity-50"></div>
-
-                      {/* Discussions Section */}
-                      <DiscussionSection
-                        key={initialItem.id}
-                        auctionId={auction.id}
-                        itemId={initialItem.id}
-                        channelKey={realtimeAccess.channelKey}
-                        currentUserId={user.id}
-                        itemCreatorId={initialItem.creator.id}
-                        isOwnerOrAdmin={isOwnerOrAdmin}
-                        initialDiscussions={initialDiscussions}
-                        discussionsEnabled={initialItem.discussionsEnabled}
+              <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_384px] xl:grid-rows-[auto_1fr] xl:gap-x-8">
+                <section className="min-w-0 rounded-box border border-hair bg-base-100 p-5 shadow-lift sm:p-8 xl:col-start-1 xl:row-start-1">
+                  <div className="flex flex-col sm:flex-row sm:justify-between sm:items-start gap-4 mb-6">
+                    <div className="flex w-full min-w-0 items-start gap-3">
+                      <LotMarker
+                        number={lotNumber}
+                        size="lg"
+                        index={lotNumber ?? 0}
                       />
-                    </div>
-                  </div>
-                </div>
-
-                {/* Sidebar - Bidding */}
-                <div className="w-full xl:w-96 shrink-0">
-                  <div className="card bg-base-100/80 backdrop-blur-sm border border-base-content/5 shadow-xl sticky top-4">
-                    <div className="card-body p-6">
-                      <h2 className="card-title flex items-center gap-2 mb-2">
-                        <span className="icon-[tabler--gavel] size-6 text-primary"></span>
-                        {t("bid.title")}
-                      </h2>
-
-                      <div className="bg-base-200/50 border border-base-content/5 rounded-xl p-5 my-4">
-                        <div className="flex justify-between items-center mb-1">
-                          <span className="text-sm font-medium text-base-content/60 uppercase tracking-wide">
-                            {t("bid.currentBid")}
-                          </span>
-                          {!isEnded && <StatusBadge status="active" />}
-                        </div>
-                        <div className="text-4xl font-extrabold text-pen tabular-nums lining-nums tracking-tight mb-2">
-                          {item.currency.symbol}
-                          {(item.currentBid || item.startingBid).toFixed(2)}
-                        </div>
-                        <div className="flex items-center gap-2 text-xs text-base-content/50">
-                          <span className="icon-[tabler--arrow-up] size-3"></span>
-                          {t("bid.startingBid")}:{" "}
-                          <span className="text-pen tabular-nums lining-nums">
-                            {item.currency.symbol}
-                            {item.startingBid.toFixed(2)}
+                      <div className="min-w-0">
+                        <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight mb-2 wrap-break-word">
+                          {item.name}
+                        </h1>
+                        <div className="flex flex-wrap items-center gap-x-2 text-sm text-base-content/60">
+                          <span className="icon-[tabler--user] size-4"></span>
+                          <span>{t("listedBy")}</span>
+                          <span className="font-medium text-base-content/80">
+                            {item.creator.name || item.creator.email}
                           </span>
                         </div>
                       </div>
+                    </div>
 
-                      {isHighestBidder && (
-                        <div className="alert alert-success shadow-sm mb-4 border-none bg-success/10">
-                          <span className="icon-[tabler--trophy] size-5 text-success"></span>
-                          <span className="font-semibold text-success">
-                            {t("bid.highestBidder")}
-                          </span>
-                        </div>
+                    <div className="flex gap-2 self-start w-full sm:w-auto flex-col items-end">
+                      {isItemOwner && (
+                        <span className="badge badge-secondary font-bold gap-1 w-auto whitespace-nowrap sm:w-full">
+                          <span className="icon-[tabler--tag] size-3"></span>
+                          {t("yourListing")}
+                        </span>
                       )}
-
-                      {item.endDate && (
-                        <div
-                          className={`flex flex-col gap-2 text-sm mb-6 p-3 rounded-lg ${
-                            isEnded
-                              ? "bg-base-200/50 text-closed"
-                              : "bg-base-200/50 text-base-content/70"
-                          }`}
+                      {isEnded && (
+                        <StatusBadge
+                          status="ended"
+                          className="w-auto justify-center sm:w-full"
+                        />
+                      )}
+                      {canEdit && (
+                        <Link
+                          href={`/auctions/${auction.id}/items/${item.id}/edit`}
+                          className="btn btn-outline btn-sm gap-2 w-full"
                         >
-                          <div className="flex items-center gap-2">
-                            <span
-                              className={`icon-[tabler--${
-                                isEnded ? "flag-filled" : "clock"
-                              }] size-5`}
-                            ></span>
-                            <span className="font-medium">
-                              {isEnded
-                                ? t("bid.biddingEnded")
-                                : tTime("endsAt")}
-                              :
-                            </span>
-                            <span className="font-mono">
-                              {formatDate(item.endDate)}
-                            </span>
-                          </div>
-                          {item.antiSnipeEnabled && !isEnded && (
-                            <div className="flex items-center gap-1.5 text-xs text-warning">
-                              <span className="icon-[tabler--shield] size-3.5"></span>
-                              <span>
-                                {item.antiSnipeThresholdSeconds >= 60 &&
-                                item.antiSnipeExtensionSeconds >= 60
-                                  ? t("bid.antiSnipeInfo", {
-                                      minutes: Math.round(
-                                        item.antiSnipeThresholdSeconds / 60,
-                                      ),
-                                      extension: Math.round(
-                                        item.antiSnipeExtensionSeconds / 60,
-                                      ),
-                                    })
-                                  : t("bid.antiSnipeInfoSeconds", {
-                                      seconds: item.antiSnipeThresholdSeconds,
-                                      extension: item.antiSnipeExtensionSeconds,
-                                    })}
-                              </span>
-                            </div>
-                          )}
-                        </div>
+                          <span className="icon-[tabler--edit] size-4"></span>
+                          {tCommon("edit")}
+                        </Link>
                       )}
-
-                      {error && (
-                        <div className="alert alert-error mb-4 shadow-sm text-sm">
-                          <span className="icon-[tabler--alert-circle] size-5"></span>
-                          <span>{error}</span>
-                        </div>
-                      )}
-
-                      {canBid && !isEnded ? (
-                        <form onSubmit={handleBid} className="space-y-4">
-                          <div className="form-control">
-                            <label className="label">
-                              <span className="label-text font-medium">
-                                {t("bid.yourBid")}
-                              </span>
-                              <span className="label-text-alt text-base-content/60">
-                                {t("bid.minBid")}:{" "}
-                                <span className="text-pen tabular-nums lining-nums">
-                                  {item.currency.symbol}
-                                  {minBid.toFixed(2)}
-                                </span>
-                              </span>
-                            </label>
-
-                            {availableCurrencyProfiles.length > 0 && (
-                              <select
-                                className="select select-bordered w-full mb-3"
-                                value={selectedCurrencyProfile?.id || ""}
-                                onChange={(e) =>
-                                  setSelectedCurrencyProfileId(e.target.value)
-                                }
-                              >
-                                {availableCurrencyProfiles.map((profile) => (
-                                  <option key={profile.id} value={profile.id}>
-                                    {profile.name} ({profile.symbol})
-                                  </option>
-                                ))}
-                              </select>
-                            )}
-
-                            {selectedCurrencyProfile?.inputMode ===
-                              "DENOMINATION" &&
-                            denominationComponents.length > 0 ? (
-                              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                                {denominationComponents.map((component) => (
-                                  <label
-                                    key={component.key}
-                                    className="form-control"
-                                  >
-                                    <span className="label-text text-xs mb-1">
-                                      {component.label}
-                                    </span>
-                                    <input
-                                      type="number"
-                                      min={0}
-                                      step={1}
-                                      value={
-                                        denominationBid[component.key] ?? ""
-                                      }
-                                      onChange={(e) =>
-                                        setDenominationBid((prev) => ({
-                                          ...prev,
-                                          [component.key]: e.target.value,
-                                        }))
-                                      }
-                                      className="input input-bordered input-sm w-full"
-                                    />
-                                  </label>
-                                ))}
-                              </div>
-                            ) : (
-                              <div className="join w-full shadow-sm">
-                                <span className="join-item btn btn-active cursor-default bg-base-200 border-base-300">
-                                  {selectedCurrencyProfile?.symbol ||
-                                    item.currency.symbol}
-                                </span>
-                                <input
-                                  type="number"
-                                  value={bidAmount}
-                                  onChange={(e) => setBidAmount(e.target.value)}
-                                  placeholder={minBid.toFixed(2)}
-                                  min={minBid}
-                                  step={
-                                    selectedCurrencyProfile?.fractionMode ===
-                                    "INTEGER_ONLY"
-                                      ? "1"
-                                      : "0.01"
-                                  }
-                                  required
-                                  className="join-item input input-bordered w-full focus:outline-none"
-                                />
-                              </div>
-                            )}
-                          </div>
-
-                          {auction.bidderVisibility === "PER_BID" && (
-                            <label className="flex items-center gap-3 cursor-pointer p-2 rounded-lg hover:bg-base-200/50 transition-colors">
-                              <input
-                                type="checkbox"
-                                checked={bidAsAnonymous}
-                                onChange={(e) =>
-                                  setBidAsAnonymous(e.target.checked)
-                                }
-                                className="checkbox checkbox-sm checkbox-primary"
-                              />
-                              <div className="flex-1">
-                                <div className="flex items-center gap-1.5">
-                                  <span className="text-sm font-medium">
-                                    {t("bid.bidAsAnonymous")}
-                                  </span>
-                                  <div
-                                    className="tooltip tooltip-top"
-                                    data-tip={t("bid.anonymousTooltip")}
-                                  >
-                                    <span className="icon-[tabler--info-circle] size-3.5 text-base-content/40 cursor-help"></span>
-                                  </div>
-                                </div>
-                              </div>
-                            </label>
-                          )}
-
-                          <Button
-                            type="submit"
-                            variant="primary"
-                            modifier="block"
-                            isLoading={isLoading}
-                            loadingText={t("bid.placingBid")}
-                            className="btn-lg shadow-lg shadow-primary/20 hover:shadow-primary/30 hover:-translate-y-0.5 transition-all"
-                            icon={
-                              <span className="icon-[tabler--gavel] size-5"></span>
-                            }
-                          >
-                            {t("bid.placeBid")}
-                          </Button>
-                        </form>
-                      ) : isEnded ? (
-                        <div className="space-y-4">
-                          <div className="text-center py-6 bg-base-200/30 rounded-xl border border-base-content/5">
-                            <span className="icon-[tabler--hammer-off] size-8 text-base-content/20 mb-2"></span>
-                            <div className="text-base-content/60 font-medium">
-                              {t("bid.biddingEnded")}
-                            </div>
-                          </div>
-                          {winnerEmail && (
-                            <div className="alert alert-info shadow-sm">
-                              <span className="icon-[tabler--trophy] size-5"></span>
-                              <div>
-                                <div className="font-bold">Winner Contact</div>
-                                <a
-                                  href={`mailto:${winnerEmail}`}
-                                  className="text-sm underline underline-offset-2 hover:opacity-80 transition-opacity"
-                                >
-                                  {winnerEmail}
-                                </a>
-                              </div>
-                            </div>
-                          )}
-                        </div>
-                      ) : isItemOwner ? (
-                        <div className="space-y-4">
-                          <div className="alert alert-info shadow-sm">
-                            <span className="icon-[tabler--info-circle] size-5"></span>
-                            <span>{t("bid.cannotBidOwn")}</span>
-                          </div>
-                          {canEdit && !isEnded && (
-                            <button
-                              onClick={() => setShowEndModal(true)}
-                              className="btn btn-error btn-block gap-2"
-                            >
-                              <span className="icon-[tabler--player-stop] size-5"></span>
-                              {tEdit("endButton")}
-                            </button>
-                          )}
-                        </div>
-                      ) : (
-                        <div className="text-center py-6 bg-base-200/30 rounded-xl border border-base-content/5 text-base-content/60">
-                          You cannot bid on this item.
-                        </div>
-                      )}
-
-                      <div className="divider opacity-50 my-6"></div>
-
-                      <div className="text-sm space-y-3">
-                        <div className="flex justify-between items-center">
-                          <span className="text-base-content/60 flex items-center gap-2">
-                            <span className="icon-[tabler--currency-dollar] size-4"></span>
-                            Currency
-                          </span>
-                          <span className="font-medium">
-                            {item.currency.name}
-                          </span>
-                        </div>
-                        <div className="flex justify-between items-center">
-                          <span className="text-base-content/60 flex items-center gap-2">
-                            <span className="icon-[tabler--chart-bar] size-4"></span>
-                            Min Increment
-                          </span>
-                          <span className="font-medium text-pen tabular-nums lining-nums">
-                            {item.currency.symbol}
-                            {item.minBidIncrement.toFixed(2)}
-                          </span>
-                        </div>
-                        <div className="flex justify-between items-center">
-                          <span className="text-base-content/60 flex items-center gap-2">
-                            <span className="icon-[tabler--users] size-4"></span>
-                            Total Bids
-                          </span>
-                          <span className="badge badge-ghost font-medium">
-                            {bids.length}
-                          </span>
-                        </div>
-                      </div>
                     </div>
                   </div>
-                </div>
+
+                  <ItemGallery
+                    key={item.id}
+                    images={images}
+                    itemName={item.name}
+                  />
+                </section>
+
+                <aside className="item-bid-aside min-w-0 xl:col-start-2 xl:row-[1/-1] xl:self-start">
+                  {canPlaceBid ? (
+                    <ItemBidTicket
+                      summary={bidSummary}
+                      details={bidDetails}
+                      stub={bidStub}
+                      tearOff={tearOff}
+                    />
+                  ) : (
+                    <ItemBidPanel
+                      summary={bidSummary}
+                      details={bidDetails}
+                      state={panelStateFor({ isEnded, isItemOwner })}
+                      winnerEmail={winnerEmail}
+                      onEndBidding={
+                        canEdit && isItemOwner && !isEnded
+                          ? () => setShowEndModal(true)
+                          : null
+                      }
+                    />
+                  )}
+                </aside>
+
+                <section className="min-w-0 rounded-box border border-hair bg-base-100 p-5 shadow-lift sm:p-8 xl:col-start-1 xl:row-start-2 xl:self-start">
+                  {item.description && (
+                    <div className="mb-8">
+                      <h2 className="font-bold text-lg mb-3 flex items-center gap-2">
+                        <span className="icon-[tabler--file-description] size-5 text-primary"></span>
+                        {t("create.description")}
+                      </h2>
+                      <div className="bg-base-200/30 p-4 rounded-xl border border-base-content/5">
+                        <RichTextRenderer
+                          content={item.description}
+                          className="text-base-content/80"
+                        />
+                      </div>
+                    </div>
+                  )}
+
+                  <ItemBidHistory
+                    bids={bids}
+                    viewerId={user.id}
+                    currencyCode={item.currency.code}
+                    fallbackSymbol={item.currency.symbol}
+                  />
+
+                  <div className="divider opacity-50"></div>
+
+                  {/* Discussions Section */}
+                  <DiscussionSection
+                    key={initialItem.id}
+                    auctionId={auction.id}
+                    itemId={initialItem.id}
+                    channelKey={realtimeAccess.channelKey}
+                    currentUserId={user.id}
+                    itemCreatorId={initialItem.creator.id}
+                    isOwnerOrAdmin={isOwnerOrAdmin}
+                    initialDiscussions={initialDiscussions}
+                    discussionsEnabled={initialItem.discussionsEnabled}
+                  />
+                </section>
               </div>
             </div>
           </main>
         </div>
       </div>
+
+      {canPlaceBid && (
+        <StickyBidBar
+          form={tearOff.stub}
+          focusField={tearOff.focusField}
+          currentAmount={currentAmount}
+          minimumLabel={minimumLabel}
+          isLeading={isHighestBidder}
+          suspended={tearOff.isRunning}
+        />
+      )}
 
       <MobileBottomNav />
 
@@ -1186,7 +921,6 @@ export default function ItemDetailPage({
     </div>
   );
 }
-
 export const getServerSideProps = withAuth(async (context) => {
   const auctionId = context.params?.id as string;
   const itemId = context.params?.itemId as string;
@@ -1253,6 +987,7 @@ export const getServerSideProps = withAuth(async (context) => {
       auctionItems,
       itemSidebarCollapsed: userSettings?.itemSidebarCollapsed ?? false,
       item: itemData.item,
+      lotNumber: itemData.lotNumber,
       bids: itemData.bids,
       discussions: itemData.discussions,
       isHighestBidder: itemData.isHighestBidder,

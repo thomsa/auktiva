@@ -323,3 +323,40 @@ which becomes a kraft tag in season.
 
 The overlap with `auction-custom-currencies-and-rules` (Risks) is still
 undecided by the owner and stays a noted risk.
+
+## Deviations recorded during implementation (2026-11-30)
+
+The coordinator accepted these on review of the dev checks.
+
+- **Sticky panel** (D1). The bid panel is `sticky top-4` only at `xl` and a
+  viewport at least 50rem tall, so Place bid is never cut off on short
+  laptop screens.
+- **Bid bar offset** (D4). The bar sits at
+  `bottom: calc(4rem + 1px + env(safe-area-inset-bottom))` instead of 64px,
+  so it tracks the tab bar's real height when text is enlarged.
+- **Torn copy** (D3). In `TornStub` the inputs are `readOnly` and the button
+  is not `disabled`. The whole copy is `inert` and `aria-hidden`, so it keeps
+  the paper look instead of disabled grey.
+- **Validation** (D2). The stub form is `noValidate`. A too-low or invalid
+  amount shows the localised inline error (`aria-invalid`,
+  `aria-describedby`) instead of the browser's own bubble.
+- **History styles** (D5, D7). The history and gallery styles live in
+  `src/styles/item-history.css`, which `item-ticket.css` imports, so
+  `globals.css` still gains a single import line.
+- **History time column** (D5). `LadderHeader` has two columns, so the time
+  sits inside the bidder cell, after the name, and there is no separate
+  "When" header.
+- **Deadline clock.** `BidDeadline` keeps a small copy of the private
+  `useNow` clock from `AuctionOverviewHeader`, to avoid editing a file that
+  changes 4 and 5 may touch. Exporting a shared hook is a follow-up.
+- **Held snapshot during the tear** (D3, from the motion review). From
+  submit until the torn piece has fallen, the page renders the ticket head
+  and the history from a snapshot of the item, so the bid's own early
+  `bid:new` cannot reflow the ticket under the piece. The regrow opens the
+  same ragged clip downward instead of an `inset()` clip.
+- **Per-item submit guard.** Responses that arrive after the viewer switches
+  items are ignored, and cancelled animations settle, so Place bid never
+  stays locked after a mid-tear switch.
+- **Rule messages.** Rejected bids map the API's top-level `violations` to
+  new `item.bid.rules.*` messages, joined with `item.bid.ruleSeparator`,
+  with `errors.bid.placeFailed` as the fallback.

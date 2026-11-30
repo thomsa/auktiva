@@ -20,7 +20,28 @@
       "currency": "Pénznem",
       "antiSnipeInfo": "Az utolsó {minutes, plural, =1 {1 percben} other {# percben}} leadott licitek {extension, plural, =1 {1 perccel} other {# perccel}} meghosszabbítják a határidőt.",
       "antiSnipeInfoSeconds": "Az utolsó {seconds} másodpercben leadott licitek {extension} másodperccel meghosszabbítják a határidőt.",
-      "antiSnipeExtended": "Határidő meghosszabbítva!"
+      "antiSnipeExtended": "Határidő meghosszabbítva!",
+      "serial": "Sorszám {serial}",
+      "lotYourBid": "{number}. tétel · A te licited",
+      "bidPlacedShort": "Licit leadva",
+      "barLabel": "Aktuális licit",
+      "barLabelLeading": "Aktuális licit · te vezetsz",
+      "barCta": "Licit {amount}+",
+      "noEndDate": "Nincs záró időpont",
+      "totalBids": "Összes licit",
+      "winnerContact": "A nyertes elérhetősége",
+      "minimumStep": "Minimális licitlépcső",
+      "ruleSeparator": " • ",
+      "rules": {
+        "EQUAL_NOT_HIGHER": "A licitednek magasabbnak kell lennie a jelenlegi licitnél.",
+        "MIN_INCREMENT_NOT_MET": "A licited nem éri el a minimális licitlépcsőt.",
+        "MIN_COMPONENT_RATIO_NOT_MET": "A licitedben túl kevés van egy kötelező címletből.",
+        "REQUIRED_DENOMINATION_MISSING": "A licitedből hiányzik egy kötelező címlet."
+      },
+      "startingBidLine": "Kikiáltási ár: {amount}",
+      "minBidLine": "Min: {amount}",
+      "endsAtLine": "Zárul: {date}",
+      "endedAtLine": "Lezárult: {date}"
     },
     "card": {
       "noBids": "Még nincs licit",
@@ -134,7 +155,9 @@
       "previousImage": "Előző kép",
       "nextImage": "Következő kép",
       "thumbnail": "{index}. bélyegkép",
-      "noImages": "Nincsenek képek"
+      "noImages": "Nincsenek képek",
+      "counter": "{current} / {total}",
+      "imageAlt": "{title} – {total} képből a(z) {current}."
     },
     "sidebar": {
       "title": "Tételek az aukcióban",
