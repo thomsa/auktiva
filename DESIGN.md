@@ -371,7 +371,7 @@ Rubber stamps, not pills: `StatusBadge` (`src/components/common/StatusBadge.tsx`
 - **Faded rows:** a row or card that fades because its item or auction ended fades its picture only, never its text, stamp or marker, so everything readable keeps 4.5:1.
 - **Label override:** a status stamp takes an optional `label` for wording that speaks about an auction rather than an item (`auction.card.ended`, `auction.overview.status.live`), so grammatical gender and the auction's own words (German "Läuft", Spanish "Finalizada") are kept.
 - **Ended is never red:** every ended or closed indicator uses the `ended` stamp, its icon-only marker or `text-closed`; danger red stays for destructive actions and errors.
-- **Variants** (`variant` with a `label` from the caller's existing translation key): `draft` (outbid amber, dashed, eye-off icon), `mine` (Your listing, marker red on the sheet) and `role` (ink-2 on the sheet). No icon on `mine` and `role`.
+- **Variants** (`variant` with a `label` from the caller's existing translation key): `draft` (outbid amber, dashed, eye-off icon), `mine` (Your listing, marker red on the sheet) and `role` (ink-2 on the sheet). No icon on `mine` and `role`, except the Left role stamp on dashboard auction cards, which carries a logout icon.
 - **Contrast:** every stamp's text meets 4.5:1 against its own pad in both themes; the lowest is Winning in light at 4.75:1.
 
 ### Prices

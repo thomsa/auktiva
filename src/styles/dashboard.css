@@ -226,10 +226,6 @@
     left: 12px;
   }
 
-  .dash-card-stamp--left {
-    border-style: dashed;
-  }
-
   .dash-card-stamp--ended {
     right: 12px;
   }

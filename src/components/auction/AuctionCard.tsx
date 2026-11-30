@@ -78,7 +78,7 @@ export function AuctionCard({ auction }: AuctionCardProps) {
               roleLabel
             )
           }
-          className={`dash-card-stamp dash-card-stamp--role ${isLeft ? "dash-card-stamp--left" : ""}`}
+          className="dash-card-stamp dash-card-stamp--role"
         />
         {ended && (
           <StatusBadge
