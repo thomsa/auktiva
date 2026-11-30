@@ -1,10 +1,36 @@
-import { useMemo, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { useRouter } from "next/router";
 import Link from "next/link";
 import useSWR from "swr";
 import { getMessages, Locale } from "@/i18n";
 import { fetcher } from "@/lib/fetcher";
 import * as auctionService from "@/lib/services/auction.service";
+import { getAuctionChannelKey } from "@/lib/services/realtime-channel.service";
+import type { ItemListItem as AuctionItem } from "@/lib/services/item.service";
+import type { CurrencyDisplayProfile } from "@/lib/currency-display";
+import {
+  Channels,
+  Events,
+  useAuctionChannelKey,
+  useEvent,
+  useOnChannelChange,
+  useOnRealtimeReconnect,
+  usePrivateAuctionChannel,
+  usePrivateUserChannel,
+  useRealtimeStatus,
+} from "@/hooks/realtime";
+import type { BidNewEvent, BidOutbidEvent } from "@/lib/realtime/events";
+import {
+  applyBidNewEventToAuctionItems,
+  applyBidOutbidEventToAuctionItems,
+} from "@/lib/realtime/auction-bid-merge";
+import { resolveAuctionPageRefresh } from "@/lib/realtime/fallback";
 import {
   consumePendingAuctionDestination,
   getPendingAuctionArrival,
@@ -21,6 +47,8 @@ import {
   AuctionAccessLost,
   AuctionOverviewHeader,
   AuctionSidebar,
+  LiveBidsIndicator,
+  YourBidsTally,
 } from "@/components/auction";
 import type { AuctionPhase } from "@/lib/auction-overview";
 import {
@@ -38,7 +66,7 @@ import {
   itemSortOptions,
   sortItems,
 } from "@/components/ui/sort-dropdown";
-import { useSortFilter, usePollingInterval } from "@/hooks/ui";
+import { useSortFilter, POLLING_INTERVALS } from "@/hooks/ui";
 import { withAuth } from "@/lib/auth/withAuth";
 import {
   canAutoJoin,
@@ -71,28 +99,17 @@ interface Auction {
   };
 }
 
-interface Item {
-  id: string;
-  name: string;
-  description: string | null;
-  currencyCode: string;
-  startingBid: number;
-  currentBid: number | null;
-  endDate: string | null;
-  createdAt: string;
-  creatorId: string;
-  isPublished: boolean;
-  thumbnailUrl: string | null;
-  highestBidderId: string | null;
-  userHasBid: boolean;
-  _count: {
-    bids: number;
-  };
-}
-
 interface AuctionDetailsData {
   auction: Auction;
-  items: Item[];
+  items: AuctionItem[];
+}
+
+interface AuctionCurrencyProfile extends CurrencyDisplayProfile {
+  id: string;
+}
+
+interface AuctionCurrencyContext {
+  currencies: AuctionCurrencyProfile[];
 }
 
 interface AuctionDetailProps {
@@ -103,16 +120,100 @@ interface AuctionDetailProps {
   };
   auctionId: string;
   auctionName: string | null;
+  channelKey: string | null;
   membership: {
     role: string;
   } | null;
   hasLeft: boolean;
 }
 
+const REVALIDATE_COALESCE_MS = 1000;
+
+function subscribeToVisibility(onChange: () => void) {
+  document.addEventListener("visibilitychange", onChange);
+  return () => document.removeEventListener("visibilitychange", onChange);
+}
+
+function usePageHidden(): boolean {
+  return useSyncExternalStore(
+    subscribeToVisibility,
+    () => document.visibilityState === "hidden",
+    () => false,
+  );
+}
+
+function createRevalidateScheduler() {
+  let timer: number | undefined;
+  let inFlight = false;
+  let queued = false;
+  let revalidate: () => unknown = () => undefined;
+
+  const run = () => {
+    timer = undefined;
+    if (inFlight) {
+      queued = true;
+      return;
+    }
+    inFlight = true;
+    void Promise.resolve(revalidate()).finally(() => {
+      inFlight = false;
+      if (queued) {
+        queued = false;
+        schedule(revalidate);
+      }
+    });
+  };
+
+  const schedule = (latest: () => unknown) => {
+    revalidate = latest;
+    if (timer === undefined) {
+      timer = window.setTimeout(run, REVALIDATE_COALESCE_MS);
+    }
+  };
+
+  const cancel = () => {
+    window.clearTimeout(timer);
+    timer = undefined;
+    queued = false;
+  };
+
+  return { schedule, cancel };
+}
+
+function useCoalescedRevalidate(revalidate: () => unknown): () => void {
+  const [scheduler] = useState(createRevalidateScheduler);
+  useEffect(() => scheduler.cancel, [scheduler]);
+  return useCallback(
+    () => scheduler.schedule(revalidate),
+    [scheduler, revalidate],
+  );
+}
+
+function withItems(
+  current: AuctionDetailsData | undefined,
+  merge: (items: AuctionItem[]) => AuctionItem[],
+): AuctionDetailsData | undefined {
+  if (!current) return current;
+  const items = merge(current.items);
+  return items === current.items ? current : { ...current, items };
+}
+
+function useCurrencyProfileResolver(
+  context: AuctionCurrencyContext | undefined,
+) {
+  return useMemo(() => {
+    const profiles = new Map(
+      (context?.currencies ?? []).map((profile) => [profile.id, profile]),
+    );
+    return (currencyProfileId: string) => profiles.get(currencyProfileId);
+  }, [context]);
+}
+
 export default function AuctionDetailPage({
   user,
   auctionId,
   auctionName,
+  channelKey,
   membership,
   hasLeft,
 }: AuctionDetailProps) {
@@ -136,9 +237,6 @@ export default function AuctionDetailPage({
     openItemCount: number;
   } | null>(null);
 
-  // Use high priority for auction detail page, pauses when tab hidden
-  const refreshInterval = usePollingInterval({ priority: "high" });
-
   // Whether the viewer lost access (the details API answered 403, for
   // example after an admin removed them; polling then stops) and the last
   // auction name the page knew. The page stays mounted on a client-side move
@@ -157,22 +255,89 @@ export default function AuctionDetailPage({
     setRejoining(false);
     setRejoinError(null);
   }
-  const { accessLost } = pageState;
+  const realtimeAccess = useAuctionChannelKey(
+    auctionId,
+    channelKey ?? "",
+    (key) => Channels.privateAuction(auctionId, key),
+  );
+  const { markAccessLost } = realtimeAccess;
+  const accessLost = pageState.accessLost || realtimeAccess.accessLost;
+  const auctionChannel = usePrivateAuctionChannel(
+    auctionId,
+    realtimeAccess.channelKey,
+  );
+  const realtimeStatus = useRealtimeStatus(auctionChannel);
+  const pageHidden = usePageHidden();
+  const refresh = resolveAuctionPageRefresh(
+    { ...realtimeStatus, isHidden: pageHidden },
+    POLLING_INTERVALS.high,
+  );
 
-  // Client-side data fetching with polling for live bid updates
   const { data, isLoading, mutate } = useSWR<AuctionDetailsData>(
     hasLeft || accessLost ? null : auctionDetailsKey(auctionId),
     fetcher,
     {
-      refreshInterval,
-      revalidateOnFocus: true,
+      refreshInterval: refresh.refreshInterval,
+      revalidateOnFocus: refresh.revalidateOnFocus,
+      revalidateOnReconnect: refresh.revalidateOnReconnect,
       onError: (fetchError: { status?: number }, requestKey: string) => {
-        if (fetchError?.status === 403) {
-          setPageState((current) => withAccessLost(current, requestKey));
-        }
+        if (fetchError?.status !== 403) return;
+        setPageState((current) => withAccessLost(current, requestKey));
+        if (requestKey === auctionDetailsKey(auctionId)) markAccessLost();
       },
     },
   );
+
+  const { data: currencyContext } = useSWR<AuctionCurrencyContext>(
+    hasLeft || accessLost ? null : `/api/auctions/${auctionId}/currencies`,
+    fetcher,
+    { revalidateOnFocus: false, dedupingInterval: 30000 },
+  );
+  const resolveCurrencyProfile = useCurrencyProfileResolver(currencyContext);
+
+  const refreshDetails = useCallback(() => mutate(), [mutate]);
+  const scheduleRevalidate = useCoalescedRevalidate(refreshDetails);
+
+  const handleBidNew = useCallback(
+    (event: BidNewEvent) => {
+      if (event.auctionId !== auctionId) return;
+      void mutate(
+        (current) =>
+          withItems(current, (items) => {
+            const result = applyBidNewEventToAuctionItems(
+              items,
+              event,
+              user.id,
+            );
+            if (result.needsRevalidate) scheduleRevalidate();
+            return result.items;
+          }),
+        { revalidate: false },
+      );
+    },
+    [auctionId, mutate, scheduleRevalidate, user.id],
+  );
+
+  const handleOutbid = useCallback(
+    (event: BidOutbidEvent) => {
+      if (event.auctionId !== auctionId) return;
+      void mutate(
+        (current) =>
+          withItems(current, (items) =>
+            applyBidOutbidEventToAuctionItems(items, event),
+          ),
+        { revalidate: false },
+      );
+    },
+    [auctionId, mutate],
+  );
+
+  useEvent(auctionChannel, Events.BID_NEW, handleBidNew);
+  useEvent(auctionChannel, Events.ITEM_CREATED, refreshDetails);
+  useOnRealtimeReconnect(auctionChannel, refreshDetails);
+  useOnChannelChange(auctionChannel, refreshDetails);
+  const userChannel = usePrivateUserChannel();
+  useEvent(userChannel, Events.BID_OUTBID, handleOutbid);
 
   const auction = data?.auction;
   const withName = withKnownName(pageState, auction);
@@ -346,13 +511,23 @@ export default function AuctionDetailPage({
             <div className="card-body p-6">
               {/* Items Header */}
               <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4 mb-6 pb-4 border-b border-base-content/5">
-                <h2 className="card-title flex items-center gap-2">
-                  <span className="icon-[tabler--package] size-5 text-primary"></span>
-                  {t("sidebar.items")}
-                  <span className="badge badge-secondary badge-sm shadow-sm">
-                    {items.length}
-                  </span>
-                </h2>
+                <div className="flex min-w-0 flex-col gap-1.5">
+                  <h2 className="card-title flex items-center gap-2">
+                    <span className="icon-[tabler--package] size-5 text-primary"></span>
+                    {t("sidebar.items")}
+                    <span className="badge badge-secondary badge-sm shadow-sm">
+                      {items.length}
+                    </span>
+                  </h2>
+                  <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
+                    <LiveBidsIndicator channel={auctionChannel} />
+                    <YourBidsTally
+                      items={items}
+                      userId={user.id}
+                      auctionEndDate={auction.endDate}
+                    />
+                  </div>
+                </div>
                 <div className="flex flex-wrap items-center gap-2 justify-between">
                   <SortDropdown
                     options={itemSortOptions}
@@ -437,8 +612,11 @@ export default function AuctionDetailPage({
                   />
                 </div>
               ) : viewMode === "grid" ? (
-                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
-                  {sortedItems.map((item) => (
+                <ul
+                  role="list"
+                  className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3"
+                >
+                  {sortedItems.map((item, index) => (
                     <ItemCard
                       key={item.id}
                       item={item}
@@ -446,12 +624,15 @@ export default function AuctionDetailPage({
                       auctionEndDate={auction.endDate}
                       userId={user.id}
                       isAdmin={isAdmin}
+                      index={index}
+                      glowKey={item.lastBids[0]?.id ?? null}
+                      resolveCurrencyProfile={resolveCurrencyProfile}
                     />
                   ))}
-                </div>
+                </ul>
               ) : (
-                <div className="space-y-3">
-                  {sortedItems.map((item) => (
+                <ul role="list" className="overflow-hidden rounded-[3px]">
+                  {sortedItems.map((item, index) => (
                     <ItemListItem
                       key={item.id}
                       item={item}
@@ -459,9 +640,12 @@ export default function AuctionDetailPage({
                       auctionEndDate={auction.endDate}
                       userId={user.id}
                       isAdmin={isAdmin}
+                      index={index}
+                      glowKey={item.lastBids[0]?.id ?? null}
+                      resolveCurrencyProfile={resolveCurrencyProfile}
                     />
                   ))}
-                </div>
+                </ul>
               )}
             </div>
           </div>
@@ -531,6 +715,7 @@ export const getServerSideProps = withAuth(async (context) => {
             },
             auctionId,
             auctionName: auction.name,
+            channelKey: null,
             membership: null,
             hasLeft: true,
             messages: await getMessages(context.locale as Locale),
@@ -553,7 +738,10 @@ export const getServerSideProps = withAuth(async (context) => {
     }
   }
 
-  const messages = await getMessages(context.locale as Locale);
+  const [messages, channelKey] = await Promise.all([
+    getMessages(context.locale as Locale),
+    getAuctionChannelKey(auctionId),
+  ]);
   if (pending) {
     await consumePendingAuctionDestination(pending.id, userId, auctionId);
   }
@@ -567,6 +755,7 @@ export const getServerSideProps = withAuth(async (context) => {
       },
       auctionId,
       auctionName: null,
+      channelKey,
       membership: {
         role: membership.role,
       },

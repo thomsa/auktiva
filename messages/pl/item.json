@@ -26,7 +26,8 @@
       "noBids": "Brak ofert",
       "bids": "ofert",
       "bidsCount": "{count, plural, =0 {Brak ofert} one {1 oferta} few {# oferty} many {# ofert} other {# oferty}}",
-      "startingAt": "Od"
+      "startingAt": "Od",
+      "editLabel": "Edytuj {name}"
     },
     "create": {
       "title": "Dodaj nowy przedmiot",

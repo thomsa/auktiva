@@ -125,39 +125,58 @@ function StatusBadge({ phase }: { phase: AuctionPhase }) {
   return <Stamp status="active" label={t("live")} />;
 }
 
-/**
- * One label/value pair. Below sm the facts sit in a 2-column grid and each
- * pair spans two subgrid rows, so labels share a row (bottom-aligned when one
- * wraps) and values share the next: a long German or Polish label can no
- * longer push its value below its neighbour's.
- */
-function Fact({
+type TallyPosition = 0 | 1 | 2 | 3;
+
+const TALLY_CELL_POSITION: Record<TallyPosition, string> = {
+  0: "ps-0",
+  1: "max-sm:border-e-0",
+  2: "max-sm:border-t max-sm:ps-0",
+  3: "border-e-0 max-sm:border-t",
+};
+
+const PHASE_INK: Record<AuctionPhase, string> = {
+  live: "text-pen",
+  overtime: "text-pen",
+  open: "text-pen",
+  ended: "text-closed",
+};
+
+function PhaseLabel({ phase }: { phase: AuctionPhase }) {
+  const t = useTranslations("auction.overview.status");
+  return <span className={PHASE_INK[phase]}>{t(phase)}</span>;
+}
+
+function TallyCell({
   label,
   children,
   detail,
-  className = "",
+  position,
 }: {
   label: string;
   children: ReactNode;
   detail?: ReactNode;
-  className?: string;
+  position: TallyPosition;
 }) {
   return (
     <div
-      className={`row-span-2 grid min-w-0 grid-rows-subgrid sm:block ${className}`}
+      className={`row-span-2 grid min-w-0 grid-rows-subgrid gap-y-0.5 border-e border-rule px-4 pb-0.5 pt-2.5 sm:pt-3 ${TALLY_CELL_POSITION[position]}`}
     >
-      <dt className="self-end text-xs font-medium uppercase tracking-wide text-base-content/50">
+      <dt className="self-end text-[0.6875rem] font-extrabold uppercase leading-4 tracking-[0.09em] text-ink-3">
         {label}
       </dt>
-      <dd className="sm:mt-1.5">
-        <div className="text-lg font-bold leading-tight">{children}</div>
+      <dd>
+        <div className="text-[1.3125rem] font-black leading-tight tracking-[-0.02em] tabular-nums lining-nums sm:text-[1.625rem]">
+          {children}
+        </div>
         {detail && (
-          <div className="mt-0.5 text-xs text-base-content/60">{detail}</div>
+          <div className="mt-0.5 text-xs font-medium text-ink-3">{detail}</div>
         )}
       </dd>
     </div>
   );
 }
+
+const tallyTextValue = "text-base font-bold tracking-normal";
 
 const factPlaceholder = (
   <span className="skeleton inline-block h-5 w-20 align-middle"></span>
@@ -179,6 +198,7 @@ export function AuctionOverviewHeader({
   onPhaseChange,
 }: AuctionOverviewHeaderProps) {
   const t = useTranslations("auction.overview");
+  const tTally = useTranslations("auction.tally");
   const router = useRouter();
   const { formatDate, formatNumber } = useFormatters();
   const closeDialog = useConfirmDialog();
@@ -374,31 +394,33 @@ export function AuctionOverviewHeader({
   }
 
   // --- Organizer strip ---------------------------------------------------
-  let timeLabel = t("timeLabel");
+  let timeLabel = tTally("timeLeft");
   let timeValue: ReactNode = factPlaceholder;
   let timeDetail: ReactNode = null;
   if (timing?.phase === "ended") {
     timeLabel = t("endedLabel");
-    timeValue = <span className="text-base">{endedAtText}</span>;
+    timeValue = (
+      <span className={`${tallyTextValue} text-closed`}>{endedAtText}</span>
+    );
   } else if (timing?.phase === "overtime") {
     timeLabel = t("biddingLabel");
-    timeValue = <span className="text-base">{t("deadlinePassed")}</span>;
+    timeValue = <span className={tallyTextValue}>{t("deadlinePassed")}</span>;
     timeDetail = t("itemsStillOpen", { count: timing.openItemCount });
   } else if (timing?.perItem) {
-    timeValue = <span className="text-base">{t("perItem")}</span>;
+    timeValue = <span className={tallyTextValue}>{t("perItem")}</span>;
     timeDetail =
       timing.endsAt !== null
         ? t("perItemDeadline", { date: endDateText })
         : openText;
   } else if (timing?.phase === "live" && timing.msLeft !== null) {
     timeValue = (
-      <time dateTime={auction.endDate ?? undefined} className="text-secondary">
+      <time dateTime={auction.endDate ?? undefined} className="text-marker">
         {countdownText(timing.msLeft)}
       </time>
     );
     timeDetail = t("endsOn", { date: endDateText });
   } else if (timing?.phase === "open") {
-    timeValue = <span className="text-base">{openText}</span>;
+    timeValue = <span className={tallyTextValue}>{openText}</span>;
   }
 
   // Phones: Close takes the first row, the rest pair up two per row. With an
@@ -420,26 +442,28 @@ export function AuctionOverviewHeader({
   return (
     <section
       aria-label={t("regionLabel")}
-      className="mt-5 flex flex-col gap-5 border-t border-base-content/10 pt-5 lg:flex-row lg:items-end lg:justify-between lg:gap-10"
+      className="mt-5 flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between lg:gap-10"
     >
-      <dl className="grid grid-cols-2 gap-x-6 gap-y-1.5 tabular-nums sm:flex sm:flex-wrap sm:gap-x-10 sm:gap-y-4">
-        <Fact label={t("statusLabel")} className="max-sm:mb-3">
-          {timing ? <StatusBadge phase={timing.phase} /> : factPlaceholder}
-        </Fact>
-        <Fact label={timeLabel} detail={timeDetail} className="max-sm:mb-3">
+      <dl className="grid min-w-0 grid-cols-2 border-t-2 border-base-content sm:grid-cols-4 lg:flex-1">
+        <TallyCell label={tTally("status")} position={0}>
+          {timing ? <PhaseLabel phase={timing.phase} /> : factPlaceholder}
+        </TallyCell>
+        <TallyCell label={timeLabel} detail={timeDetail} position={1}>
           {timeValue}
-        </Fact>
-        <Fact label={t("bidsLabel")}>{formatNumber(stats.totalBids)}</Fact>
-        <Fact label={t("itemsWithBidsLabel")}>
+        </TallyCell>
+        <TallyCell label={tTally("bids")} position={2}>
+          {formatNumber(stats.totalBids)}
+        </TallyCell>
+        <TallyCell label={tTally("itemsWithBidsLabel")} position={3}>
           {stats.totalItems === 0 ? (
-            <span className="text-base">{t("noItemsYet")}</span>
+            <span className={tallyTextValue}>{t("noItemsYet")}</span>
           ) : (
-            t("itemsWithBids", {
-              withBids: formatNumber(stats.itemsWithBids),
+            tTally("itemsWithBids", {
+              count: formatNumber(stats.itemsWithBids),
               total: formatNumber(stats.totalItems),
             })
           )}
-        </Fact>
+        </TallyCell>
       </dl>
 
       <div

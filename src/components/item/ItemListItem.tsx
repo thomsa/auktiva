@@ -1,33 +1,81 @@
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { isItemEnded, getBidStatus } from "@/utils/auction-helpers";
-import { useFormatters } from "@/i18n";
-import { stripHtmlTags } from "@/components/ui/rich-text-editor";
-import { StatusBadge } from "@/components/common/StatusBadge";
+import { LotMarker, Ticket, type LadderStanding } from "@/components/paper";
+import { formatAuctionBidDisplay } from "@/lib/currency-display";
+import {
+  DraftStamp,
+  LotBidCount,
+  LotClosing,
+  LotEditLink,
+  LotStamp,
+  lotTitleLinkClass,
+  lotView,
+  type LotCardProps,
+  type LotItem,
+  type ResolveCurrencyProfile,
+} from "./ItemCard";
 
-interface ItemListItemProps {
-  item: {
-    id: string;
-    name: string;
-    description: string | null;
-    currencyCode: string;
-    startingBid: number;
-    currentBid: number | null;
-    endDate: string | null;
-    creatorId: string;
-    thumbnailUrl: string | null;
-    highestBidderId?: string | null;
-    userHasBid?: boolean;
-    isPublished?: boolean;
-    _count: {
-      bids: number;
-    };
-  };
-  auctionId: string;
-  /** The auction's end date; items without their own end with it. */
-  auctionEndDate: string | null;
-  userId: string;
-  isAdmin: boolean;
+const STANDING_AMOUNT_CLASS: Record<"leading" | "outbid", string> = {
+  leading: "text-success",
+  outbid: "text-warning",
+};
+
+function formatCurrentBid(
+  item: LotItem,
+  resolveCurrencyProfile: ResolveCurrencyProfile | undefined,
+): string | null {
+  const current = item.lastBids[0];
+  if (current) {
+    return formatAuctionBidDisplay({
+      amount: current.amount,
+      enteredRepresentation: current.enteredRepresentation,
+      profile: current.currencyProfileId
+        ? (resolveCurrencyProfile?.(current.currencyProfileId) ?? null)
+        : null,
+      fallbackSymbol: item.currency.symbol,
+    });
+  }
+  if (item.currentBid === null) return null;
+  return formatAuctionBidDisplay({
+    amount: item.currentBid,
+    fallbackSymbol: item.currency.symbol,
+  });
+}
+
+function CurrentBid({
+  item,
+  standing,
+  resolveCurrencyProfile,
+}: {
+  item: LotItem;
+  standing: LadderStanding;
+  resolveCurrencyProfile: ResolveCurrencyProfile | undefined;
+}) {
+  const t = useTranslations("common.ladder");
+  const amount = formatCurrentBid(item, resolveCurrencyProfile);
+
+  if (amount === null) {
+    return (
+      <span className="text-[0.8125rem] font-semibold text-ink-3">
+        {t("startingBid", {
+          amount: formatAuctionBidDisplay({
+            amount: item.startingBid,
+            fallbackSymbol: item.currency.symbol,
+          }),
+        })}
+      </span>
+    );
+  }
+
+  return (
+    <span
+      className={`text-lg font-black leading-tight tracking-[-0.02em] tabular-nums lining-nums ${
+        standing ? STANDING_AMOUNT_CLASS[standing] : "text-pen"
+      }`}
+    >
+      {amount}
+    </span>
+  );
 }
 
 export function ItemListItem({
@@ -36,146 +84,80 @@ export function ItemListItem({
   auctionEndDate,
   userId,
   isAdmin,
-}: ItemListItemProps) {
-  const t = useTranslations();
-  const { formatShortDate } = useFormatters();
-  const ended = isItemEnded(item.endDate, auctionEndDate);
-  const canEditItem = item.creatorId === userId || isAdmin;
-  const isOwnItem = item.creatorId === userId;
-
-  // Bid status logic
-  const isHighestBidder = item.highestBidderId === userId;
-  const bidStatus = item.userHasBid
-    ? getBidStatus(isHighestBidder, ended)
-    : null;
+  index,
+  glowKey,
+  resolveCurrencyProfile,
+}: LotCardProps) {
+  const lot = lotView({ item, auctionId, auctionEndDate, userId, isAdmin });
 
   return (
-    <div
-      className={`flex items-center gap-4 p-3 bg-base-100/50 hover:bg-base-100 border rounded-xl transition-all duration-200 group ${
-        isOwnItem
-          ? "border-secondary/30 hover:border-secondary/50 bg-secondary/5"
-          : "border-base-content/5 hover:border-primary/20"
-      }`}
-    >
-      <Link
-        href={`/auctions/${auctionId}/items/${item.id}`}
-        className="flex-1 flex items-center gap-4 min-w-0"
+    <li className="group">
+      <Ticket
+        as="article"
+        cut="flat"
+        glowKey={glowKey}
+        className={`grid items-center border-b border-hair group-last:border-b-0 gap-x-3 gap-y-1.5 rounded-none px-4 py-3 -outline-offset-2 outline-pen has-[.lot-link:focus-visible]:outline-2 sm:gap-x-4 ${
+          lot.canEdit
+            ? "grid-cols-[4.5rem_minmax(0,1fr)_auto] sm:grid-cols-[4.5rem_minmax(0,1fr)_minmax(0,14rem)_auto_auto]"
+            : "grid-cols-[4.5rem_minmax(0,1fr)_auto] sm:grid-cols-[4.5rem_minmax(0,1fr)_minmax(0,14rem)_auto]"
+        }`}
       >
-        <div className="relative shrink-0">
+        <figure className="row-span-2 size-18 overflow-hidden rounded-[4px] bg-base-200 sm:row-span-1">
           {item.thumbnailUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
               src={item.thumbnailUrl}
               alt={item.name}
-              className={`w-14 h-14 object-cover rounded-lg shadow-sm ${
-                ended ? "grayscale opacity-75" : ""
+              loading="lazy"
+              className={`size-full object-cover ${
+                lot.ended ? "opacity-75 grayscale" : ""
               }`}
             />
           ) : (
-            <div
-              className={`w-14 h-14 bg-base-200 rounded-lg flex items-center justify-center ${
-                ended ? "grayscale opacity-75" : ""
-              }`}
-            >
-              <span className="icon-[tabler--photo] size-6 text-base-content/20"></span>
-            </div>
+            <span className="grid size-full place-items-center">
+              <span
+                className="icon-[tabler--photo] size-6 text-base-content/20"
+                aria-hidden="true"
+              ></span>
+            </span>
           )}
-          {item.isPublished === false && isOwnItem ? (
-            <div className="absolute -top-1 -left-1">
-              <div className="badge badge-warning badge-xs gap-0.5 shadow-sm">
-                <span className="icon-[tabler--eye-off] size-2"></span>
-              </div>
-            </div>
-          ) : bidStatus === "won" ? (
-            <div className="absolute -top-1 -left-1">
-              <div className="badge badge-success badge-xs gap-0.5 shadow-sm">
-                <span className="icon-[tabler--crown] size-2"></span>
-              </div>
-            </div>
-          ) : ended ? (
-            <div className="absolute -top-1 -left-1">
-              <StatusBadge status="ended" iconOnly className="shadow-sm" />
-            </div>
-          ) : bidStatus === "winning" ? (
-            <div className="absolute -top-1 -left-1">
-              <div className="badge badge-success badge-xs gap-0.5 shadow-sm">
-                <span className="icon-[tabler--trophy] size-2"></span>
-              </div>
-            </div>
-          ) : bidStatus === "outbid" ? (
-            <div className="absolute -top-1 -left-1">
-              <div className="badge badge-warning badge-xs gap-0.5 shadow-sm">
-                <span className="icon-[tabler--alert-triangle] size-2"></span>
-              </div>
-            </div>
-          ) : null}
-        </div>
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2">
-            <h3 className="font-semibold truncate group-hover:text-primary transition-colors">
-              {item.name}
-            </h3>
-            {isOwnItem && (
-              <span className="badge badge-secondary badge-xs font-bold">
-                {t("item.yourListing")}
-              </span>
-            )}
-            {bidStatus && (
-              <div
-                className={`badge badge-xs font-bold ${
-                  bidStatus === "winning" || bidStatus === "won"
-                    ? "badge-success"
-                    : "badge-warning"
-                }`}
-              >
-                {bidStatus === "winning"
-                  ? t("status.winning")
-                  : bidStatus === "won"
-                    ? t("status.won")
-                    : bidStatus === "outbid"
-                      ? t("status.outbid")
-                      : t("status.lost")}
-              </div>
-            )}
-          </div>
-          {item.description && (
-            <p className="text-sm text-base-content/60 truncate">
-              {stripHtmlTags(item.description)}
-            </p>
-          )}
-        </div>
-        {item.endDate && (
-          <div
-            className={`text-xs shrink-0 w-24 text-center font-medium ${
-              ended ? "text-closed" : "text-base-content/60"
-            }`}
-          >
-            {ended ? t("status.ended") : t("status.ends")}{" "}
-            {formatShortDate(item.endDate)}
-          </div>
-        )}
-        <div className="text-right shrink-0">
-          <div className="font-bold text-pen tabular-nums lining-nums">
-            {item.currentBid !== null
-              ? `${item.currentBid} ${item.currencyCode}`
-              : `${item.startingBid} ${item.currencyCode}`}
-          </div>
-          <div className="text-xs text-base-content/50 flex items-center justify-end gap-1">
-            <span className="icon-[tabler--gavel] size-3"></span>
-            {t("item.card.bidsCount", { count: item._count.bids })}
-          </div>
-        </div>
-      </Link>
-      {canEditItem && (
-        <Link
-          href={`/auctions/${auctionId}/items/${item.id}/edit`}
-          className="btn btn-ghost btn-sm btn-circle shrink-0 opacity-0 group-hover:opacity-100 transition-opacity"
-          onClick={(e) => e.stopPropagation()}
-          title={t("common.edit")}
+        </figure>
+        <div
+          className={`col-start-2 row-start-1 flex min-w-0 items-center gap-2.5 ${
+            lot.canEdit ? "" : "col-span-2 sm:col-span-1"
+          }`}
         >
-          <span className="icon-[tabler--edit] size-4"></span>
-        </Link>
-      )}
-    </div>
+          {lot.isDraft ? (
+            <DraftStamp size="xs" />
+          ) : (
+            <LotMarker number={item.lotNumber} index={index} />
+          )}
+          <h3 className="line-clamp-2 min-w-0 text-[0.9375rem] font-extrabold leading-[1.25] tracking-[-0.01em]">
+            <Link href={lot.itemHref} className={lotTitleLinkClass}>
+              {item.name}
+            </Link>
+          </h3>
+        </div>
+        <div className="col-start-2 row-start-2 flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 text-[0.8125rem] font-semibold leading-5 text-ink-3 sm:col-start-3 sm:row-start-1">
+          {lot.stamp && <LotStamp kind={lot.stamp} size="xs" />}
+          <LotBidCount count={item._count.bids} />
+          <LotClosing endDate={lot.endDate} ended={lot.ended} />
+        </div>
+        <div className="col-start-3 row-start-2 justify-self-end text-right sm:col-start-4 sm:row-start-1">
+          <CurrentBid
+            item={item}
+            standing={lot.standing}
+            resolveCurrencyProfile={resolveCurrencyProfile}
+          />
+        </div>
+        {lot.canEdit && (
+          <LotEditLink
+            href={lot.editHref}
+            itemName={item.name}
+            className="relative col-start-3 row-start-1 justify-self-end sm:col-start-5"
+          />
+        )}
+      </Ticket>
+    </li>
   );
 }
