@@ -355,7 +355,7 @@
       "totalBidsSoFar": "Suma ofert do tej pory",
       "totalNote": "Suma aktualnych najwyższych ofert. Rozliczane offline po zakończeniu aukcji.",
       "bids": "{count, plural, one {# oferta} few {# oferty} many {# ofert} other {# oferty}}",
-      "lotsWithBids": "{withBids, plural, one {# z {total} losów ma oferty} few {# z {total} losów ma oferty} many {# z {total} losów ma oferty} other {# z {total} losów ma oferty}}",
+      "lotsWithBids": "{total, plural, one {{withBids} z # losu {withBids, plural, one {ma} few {mają} many {ma} other {ma}} oferty} other {{withBids} z # losów {withBids, plural, one {ma} few {mają} many {ma} other {ma}} oferty}}",
       "closesIn": "Licytacja kończy się za <b>{time}</b>",
       "closed": "Licytacja zakończona",
       "latest": "Ostatnia oferta: {name} – {amount} za los {lot}",

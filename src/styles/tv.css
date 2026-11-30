@@ -519,6 +519,16 @@
       flex: none;
       aspect-ratio: 16 / 10;
     }
+
+    .tv-ticket-foot {
+      flex-wrap: wrap;
+      row-gap: 2px;
+      white-space: normal;
+    }
+
+    .tv-ticket-foot > * {
+      overflow: visible;
+    }
   }
 }
 

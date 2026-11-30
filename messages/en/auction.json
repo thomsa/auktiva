@@ -355,7 +355,7 @@
       "totalBidsSoFar": "Total bids so far",
       "totalNote": "Sum of the current highest bids. Settled offline after the auction.",
       "bids": "{count, plural, one {# bid} other {# bids}}",
-      "lotsWithBids": "{withBids, plural, one {# of {total} lots has bids} other {# of {total} lots have bids}}",
+      "lotsWithBids": "{total, plural, one {{withBids} of # lot {withBids, plural, one {has} other {have}} bids} other {{withBids} of # lots {withBids, plural, one {has} other {have}} bids}}",
       "closesIn": "Bidding closes in <b>{time}</b>",
       "closed": "Bidding closed",
       "latest": "Latest: {name} bid {amount} on Lot {lot}",

@@ -355,7 +355,7 @@
       "totalBidsSoFar": "Total de pujas hasta ahora",
       "totalNote": "Suma de las pujas más altas actuales. Se liquida fuera de línea después de la subasta.",
       "bids": "{count, plural, one {# puja} other {# pujas}}",
-      "lotsWithBids": "{withBids, plural, one {# de {total} lotes tiene pujas} other {# de {total} lotes tienen pujas}}",
+      "lotsWithBids": "{total, plural, one {{withBids} de # lote {withBids, plural, one {tiene} other {tienen}} pujas} other {{withBids} de # lotes {withBids, plural, one {tiene} other {tienen}} pujas}}",
       "closesIn": "La puja cierra en <b>{time}</b>",
       "closed": "Puja cerrada",
       "latest": "Última puja: {name} pujó {amount} por el lote {lot}",
