@@ -85,7 +85,7 @@ function CurrencySelect({
   return (
     <select
       aria-label={t("currency")}
-      className="select h-auto min-h-11 w-full bg-white/55"
+      className="select h-auto min-h-11 w-full bg-white/55 [&::picker(select)]:bg-base-100"
       value={selectedId}
       disabled={torn}
       onChange={(event) => onChange(event.target.value)}
