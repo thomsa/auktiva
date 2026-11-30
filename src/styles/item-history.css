@@ -2,6 +2,7 @@
   .item-history {
     container-type: inline-size;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.625rem;
   }
 
@@ -138,6 +139,36 @@
     .ladder--full .ladder-row--current .ladder-amount {
       font-size: 1.25rem;
       line-height: 1.75rem;
+    }
+  }
+
+  @container (max-width: 14rem) {
+    .ladder--full .ladder-head,
+    .ladder--full .ladder-row {
+      grid-template-columns: minmax(0, 1fr);
+      row-gap: 0.125rem;
+    }
+
+    .ladder--full .ladder-head {
+      height: auto;
+    }
+
+    .ladder--full .ladder-head > :last-child,
+    .ladder--full .ladder-amount {
+      text-align: left;
+    }
+
+    .ladder--full .ladder-amount {
+      padding-inline-start: 2.375rem;
+    }
+
+    .ladder--full .item-history-when {
+      white-space: normal;
+    }
+
+    .ladder--full .ladder-row--old::after {
+      top: auto;
+      bottom: 1rem;
     }
   }
 
