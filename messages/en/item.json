@@ -20,7 +20,22 @@
       "currency": "Currency",
       "antiSnipeInfo": "Bids placed in the last {minutes, plural, =1 {1 minute} other {# minutes}} will extend the deadline by {extension, plural, =1 {1 minute} other {# minutes}}.",
       "antiSnipeInfoSeconds": "Bids placed in the last {seconds} seconds will extend the deadline by {extension} seconds.",
-      "antiSnipeExtended": "Deadline extended!"
+      "antiSnipeExtended": "Deadline extended!",
+      "serial": "Nº {serial}",
+      "lotYourBid": "Lot {number} · Your bid",
+      "bidPlacedShort": "Bid placed",
+      "barLabel": "Current bid",
+      "barLabelLeading": "Current bid · you lead",
+      "barCta": "Bid {amount}+",
+      "noEndDate": "No end date",
+      "totalBids": "Total bids",
+      "winnerContact": "Winner contact",
+      "minimumStep": "Minimum step",
+      "ruleSeparator": " • ",
+      "startingBidLine": "Starting: {amount}",
+      "minBidLine": "Min: {amount}",
+      "endsAtLine": "Ends at: {date}",
+      "endedAtLine": "Ended at: {date}"
     },
     "card": {
       "noBids": "No bids yet",
@@ -134,7 +149,9 @@
       "previousImage": "Previous image",
       "nextImage": "Next image",
       "thumbnail": "Thumbnail {index}",
-      "noImages": "No images"
+      "noImages": "No images",
+      "counter": "{current} of {total}",
+      "imageAlt": "{title} - Image {current} of {total}"
     },
     "sidebar": {
       "title": "Items in Auction",
@@ -147,6 +164,14 @@
       "anonymous": "Anonymous",
       "you": "You",
       "highest": "Highest"
+    },
+    "discussion": {
+      "errors": {
+        "loadFailed": "Failed to load discussions",
+        "createFailed": "Failed to post discussion",
+        "updateFailed": "Failed to update discussion",
+        "deleteFailed": "Failed to delete discussion"
+      }
     },
     "status": {
       "active": "Active",

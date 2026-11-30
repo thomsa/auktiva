@@ -20,7 +20,22 @@
       "currency": "Pénznem",
       "antiSnipeInfo": "Az utolsó {minutes, plural, =1 {1 percben} other {# percben}} leadott licitek {extension, plural, =1 {1 perccel} other {# perccel}} meghosszabbítják a határidőt.",
       "antiSnipeInfoSeconds": "Az utolsó {seconds} másodpercben leadott licitek {extension} másodperccel meghosszabbítják a határidőt.",
-      "antiSnipeExtended": "Határidő meghosszabbítva!"
+      "antiSnipeExtended": "Határidő meghosszabbítva!",
+      "serial": "Sorszám {serial}",
+      "lotYourBid": "{number}. tétel · A te licited",
+      "bidPlacedShort": "Licit leadva",
+      "barLabel": "Aktuális licit",
+      "barLabelLeading": "Aktuális licit · te vezetsz",
+      "barCta": "Licit {amount}+",
+      "noEndDate": "Nincs záró időpont",
+      "totalBids": "Összes licit",
+      "winnerContact": "A nyertes elérhetősége",
+      "minimumStep": "Minimális licitlépcső",
+      "ruleSeparator": " • ",
+      "startingBidLine": "Kikiáltási ár: {amount}",
+      "minBidLine": "Min: {amount}",
+      "endsAtLine": "Zárul: {date}",
+      "endedAtLine": "Lezárult: {date}"
     },
     "card": {
       "noBids": "Még nincs licit",
@@ -134,7 +149,9 @@
       "previousImage": "Előző kép",
       "nextImage": "Következő kép",
       "thumbnail": "{index}. bélyegkép",
-      "noImages": "Nincsenek képek"
+      "noImages": "Nincsenek képek",
+      "counter": "{current} / {total}",
+      "imageAlt": "{title} - {current}. kép a {total}-ból"
     },
     "sidebar": {
       "title": "Tételek az aukcióban",
@@ -147,6 +164,14 @@
       "anonymous": "Anonim",
       "you": "Te",
       "highest": "Legmagasabb"
+    },
+    "discussion": {
+      "errors": {
+        "loadFailed": "Nem sikerült betölteni a beszélgetéseket",
+        "createFailed": "Nem sikerült elküldeni a beszélgetést",
+        "updateFailed": "Nem sikerült frissíteni a beszélgetést",
+        "deleteFailed": "Nem sikerült törölni a beszélgetést"
+      }
     },
     "status": {
       "active": "Aktív",

@@ -20,7 +20,22 @@
       "currency": "Waluta",
       "antiSnipeInfo": "Oferty złożone w ostatnich {minutes, plural, one {1 minucie} few {# minutach} many {# minutach} other {# minutach}} przedłużą termin o {extension, plural, one {1 minutę} few {# minuty} many {# minut} other {# minut}}.",
       "antiSnipeInfoSeconds": "Oferty złożone w ostatnich {seconds} sekundach przedłużą termin o {extension} sekund.",
-      "antiSnipeExtended": "Termin przedłużony!"
+      "antiSnipeExtended": "Termin przedłużony!",
+      "serial": "Nr {serial}",
+      "lotYourBid": "Los {number} · Twoja oferta",
+      "bidPlacedShort": "Oferta złożona",
+      "barLabel": "Aktualna oferta",
+      "barLabelLeading": "Aktualna oferta · prowadzisz",
+      "barCta": "Licytuj {amount}+",
+      "noEndDate": "Brak daty zakończenia",
+      "totalBids": "Łącznie ofert",
+      "winnerContact": "Kontakt ze zwycięzcą",
+      "minimumStep": "Minimalne przebicie",
+      "ruleSeparator": " • ",
+      "startingBidLine": "Cena wywoławcza: {amount}",
+      "minBidLine": "Min: {amount}",
+      "endsAtLine": "Kończy się o: {date}",
+      "endedAtLine": "Zakończona o: {date}"
     },
     "card": {
       "noBids": "Brak ofert",
@@ -134,7 +149,9 @@
       "previousImage": "Poprzednie zdjęcie",
       "nextImage": "Następne zdjęcie",
       "thumbnail": "Miniatura {index}",
-      "noImages": "Brak zdjęć"
+      "noImages": "Brak zdjęć",
+      "counter": "{current} z {total}",
+      "imageAlt": "{title} - Zdjęcie {current} z {total}"
     },
     "sidebar": {
       "title": "Przedmioty na aukcji",
@@ -147,6 +164,14 @@
       "anonymous": "Anonimowy",
       "you": "Ty",
       "highest": "Najwyższa"
+    },
+    "discussion": {
+      "errors": {
+        "loadFailed": "Nie udało się wczytać dyskusji",
+        "createFailed": "Nie udało się opublikować dyskusji",
+        "updateFailed": "Nie udało się zaktualizować dyskusji",
+        "deleteFailed": "Nie udało się usunąć dyskusji"
+      }
     },
     "status": {
       "active": "Aktywna",
