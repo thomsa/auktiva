@@ -1,34 +1,34 @@
-import { useLocale } from "next-intl";
+import { useLocale, useTimeZone } from "next-intl";
 
 export function useFormatters() {
   const locale = useLocale();
+  const timeZone = useTimeZone();
+
+  const formatDateTime = (
+    date: Date | string,
+    options: Intl.DateTimeFormatOptions,
+  ) => {
+    const dateObj = typeof date === "string" ? new Date(date) : date;
+    return new Intl.DateTimeFormat(locale, { timeZone, ...options }).format(
+      dateObj,
+    );
+  };
 
   const formatDate = (
     date: Date | string,
     options?: Intl.DateTimeFormatOptions,
-  ) => {
-    const dateObj = typeof date === "string" ? new Date(date) : date;
-    return new Intl.DateTimeFormat(locale, {
+  ) =>
+    formatDateTime(date, {
       dateStyle: "medium",
       timeStyle: "short",
       ...options,
-    }).format(dateObj);
-  };
+    });
 
-  const formatShortDate = (date: Date | string) => {
-    const dateObj = typeof date === "string" ? new Date(date) : date;
-    return new Intl.DateTimeFormat(locale, {
-      month: "short",
-      day: "numeric",
-    }).format(dateObj);
-  };
+  const formatShortDate = (date: Date | string) =>
+    formatDateTime(date, { month: "short", day: "numeric" });
 
-  const formatLongDate = (date: Date | string) => {
-    const dateObj = typeof date === "string" ? new Date(date) : date;
-    return new Intl.DateTimeFormat(locale, {
-      dateStyle: "full",
-    }).format(dateObj);
-  };
+  const formatLongDate = (date: Date | string) =>
+    formatDateTime(date, { dateStyle: "full" });
 
   const formatRelativeTime = (date: Date | string) => {
     const dateObj = typeof date === "string" ? new Date(date) : date;
