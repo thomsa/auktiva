@@ -229,7 +229,7 @@ export default function RegisterPage({
                   <p className="text-base-content/60">{t("subtitle")}</p>
                 </div>
 
-                <form onSubmit={handleSubmit} className="space-y-5">
+                <form method="post" onSubmit={handleSubmit} className="space-y-5">
                   {error && <AlertMessage type="error">{error}</AlertMessage>}
 
                   <div className="form-control">

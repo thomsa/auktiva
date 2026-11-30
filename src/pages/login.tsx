@@ -148,7 +148,7 @@ export default function LoginPage({
               <p className="text-base-content/60">{t("subtitle")}</p>
             </div>
 
-            <form onSubmit={handleSubmit} className="space-y-6">
+            <form method="post" onSubmit={handleSubmit} className="space-y-6">
               {error && <AlertMessage type="error">{error}</AlertMessage>}
 
               {emailNotVerified && (
