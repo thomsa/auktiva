@@ -347,6 +347,35 @@
       "label": "Deine Gebote:",
       "winning": "{count, plural, one {# führend} other {# führend}}",
       "outbid": "{count, plural, one {# überboten} other {# überboten}}"
+    },
+    "tv": {
+      "open": "TV-Ansicht öffnen",
+      "newTab": "öffnet in einem neuen Tab",
+      "pageTitle": "{name} · TV-Ansicht",
+      "totalBidsSoFar": "Gebote bisher insgesamt",
+      "totalNote": "Summe der aktuellen Höchstgebote. Wird nach der Auktion offline abgerechnet.",
+      "bids": "{count, plural, one {# Gebot} other {# Gebote}}",
+      "lotsWithBids": "{total, plural, one {{withBids} von # Los {withBids, plural, one {hat} other {haben}} Gebote} other {{withBids} von # Losen {withBids, plural, one {hat} other {haben}} Gebote}}",
+      "closesIn": "Bieten endet in <b>{time}</b>",
+      "closed": "Bieten beendet",
+      "latest": "Zuletzt: {name} bietet {amount} auf Los {lot}",
+      "latestItem": "Zuletzt: {name} bietet {amount} auf {item}",
+      "newBid": "Neues Gebot",
+      "joinTitle": "Biete mit deinem Handy",
+      "joinHint": "Öffne deinen Einladungslink von den Veranstaltern oder frag jemanden vom Team danach.",
+      "ticketBids": "{count, plural, one {# Gebot} other {# Gebote}}",
+      "minutesAgo": "{count, plural, one {vor # Min.} other {vor # Min.}}",
+      "countdown": {
+        "days": "{days} T. {hours} Std. {minutes} Min.",
+        "hours": "{hours} Std. {minutes} Min.",
+        "minutes": "{minutes} Min. {seconds} Sek."
+      },
+      "controls": "Bildschirmsteuerung",
+      "fullScreen": "Vollbild",
+      "exitFullScreen": "Vollbild beenden",
+      "back": "Zurück zur Auktion",
+      "signedOut": "Abgemeldet. Melde dich erneut an, damit dieser Bildschirm live bleibt",
+      "signIn": "Erneut anmelden"
     }
   }
 }

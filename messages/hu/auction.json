@@ -347,6 +347,35 @@
       "label": "Licitjeid:",
       "winning": "{count, plural, one {# nyerő} other {# nyerő}}",
       "outbid": "{count, plural, one {# túllicitált} other {# túllicitált}}"
+    },
+    "tv": {
+      "open": "TV-nézet megnyitása",
+      "newTab": "új lapon nyílik meg",
+      "pageTitle": "{name} · TV-nézet",
+      "totalBidsSoFar": "Eddigi licitek összesen",
+      "totalNote": "A jelenlegi legmagasabb licitek összege. Az elszámolás az aukció után, offline történik.",
+      "bids": "{count, plural, one {# licit} other {# licit}}",
+      "lotsWithBids": "{withBids, plural, one {{total} tételből # kapott licitet} other {{total} tételből # kapott licitet}}",
+      "closesIn": "A licitálás <b>{time}</b> múlva zárul",
+      "closed": "A licitálás lezárult",
+      "latest": "Legutóbbi licit: {name}, {amount}, {lot}. tétel",
+      "latestItem": "Legutóbbi licit: {name}, {amount}, {item}",
+      "newBid": "Új licit",
+      "joinTitle": "Licitálj a telefonodról",
+      "joinHint": "Nyisd meg a szervezőktől kapott meghívó linket, vagy kérj egyet egy segítőtől.",
+      "ticketBids": "{count, plural, one {# licit} other {# licit}}",
+      "minutesAgo": "{count, plural, one {# perce} other {# perce}}",
+      "countdown": {
+        "days": "{days} n {hours} ó {minutes} p",
+        "hours": "{hours} ó {minutes} p",
+        "minutes": "{minutes} p {seconds} mp"
+      },
+      "controls": "Képernyő-vezérlők",
+      "fullScreen": "Teljes képernyő",
+      "exitFullScreen": "Kilépés a teljes képernyőből",
+      "back": "Vissza az aukcióhoz",
+      "signedOut": "Kijelentkeztél. Jelentkezz be újra, hogy a képernyő élő maradjon",
+      "signIn": "Bejelentkezés újra"
     }
   }
 }

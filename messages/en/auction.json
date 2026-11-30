@@ -347,6 +347,35 @@
       "label": "Your bids:",
       "winning": "{count, plural, one {# winning} other {# winning}}",
       "outbid": "{count, plural, one {# outbid} other {# outbid}}"
+    },
+    "tv": {
+      "open": "Open TV view",
+      "newTab": "opens in a new tab",
+      "pageTitle": "{name} · TV view",
+      "totalBidsSoFar": "Total bids so far",
+      "totalNote": "Sum of the current highest bids. Settled offline after the auction.",
+      "bids": "{count, plural, one {# bid} other {# bids}}",
+      "lotsWithBids": "{total, plural, one {{withBids} of # lot {withBids, plural, one {has} other {have}} bids} other {{withBids} of # lots {withBids, plural, one {has} other {have}} bids}}",
+      "closesIn": "Bidding closes in <b>{time}</b>",
+      "closed": "Bidding closed",
+      "latest": "Latest: {name} bid {amount} on Lot {lot}",
+      "latestItem": "Latest: {name} bid {amount} on {item}",
+      "newBid": "New bid",
+      "joinTitle": "Bid from your phone",
+      "joinHint": "Open your invite link from the organizers, or ask a helper for one.",
+      "ticketBids": "{count, plural, one {# bid} other {# bids}}",
+      "minutesAgo": "{count, plural, one {# min ago} other {# min ago}}",
+      "countdown": {
+        "days": "{days}d {hours}h {minutes}m",
+        "hours": "{hours}h {minutes}m",
+        "minutes": "{minutes}m {seconds}s"
+      },
+      "controls": "Screen controls",
+      "fullScreen": "Full screen",
+      "exitFullScreen": "Exit full screen",
+      "back": "Back to auction",
+      "signedOut": "Signed out. Sign in again to keep this screen live",
+      "signIn": "Sign in again"
     }
   }
 }

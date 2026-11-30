@@ -496,6 +496,21 @@ export default function AuctionDetailPage({
           <h1 className="min-w-0 wrap-anywhere text-2xl sm:text-3xl font-extrabold tracking-tight">
             {auction.name}
           </h1>
+          {isAdmin && (
+            <a
+              href={`/auctions/${auction.id}/tv`}
+              target="_blank"
+              rel="noopener"
+              className="btn btn-sm ms-auto shrink-0 max-sm:btn-square"
+            >
+              <span
+                className="icon-[tabler--device-desktop] size-4"
+                aria-hidden="true"
+              ></span>
+              <span className="max-sm:sr-only">{t("tv.open")}</span>
+              <span className="sr-only">({t("tv.newTab")})</span>
+            </a>
+          )}
         </div>
         <AuctionOverviewHeader
           auction={auction}

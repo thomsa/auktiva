@@ -4,6 +4,7 @@
 @import "./theme.css";
 @import "./paper.css";
 @import "./item-ticket.css";
+@import "./tv.css";
 
 /* The light and dark themes are declared in theme.css */
 @plugin "daisyui" {
