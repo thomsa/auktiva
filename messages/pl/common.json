@@ -134,7 +134,19 @@
     "description": "Darmowa platforma aukcyjna open-source zaprojektowana dla zbiórek, organizacji charytatywnych i społeczności. Zbudowana z nowoczesną technologią dla nowoczesnych wydarzeń.",
     "reportIssue": "Zgłoś problem",
     "github": "GitHub",
-    "changelog": "Historia zmian"
+    "changelog": "Historia zmian",
+    "photoCredits": "Źródła zdjęć"
+  },
+  "credits": {
+    "title": "Źródła zdjęć",
+    "intro": "Zdjęcia na stronie głównej to tymczasowe ilustracje z Wikimedia Commons, używane zgodnie z ich licencjami.",
+    "photo": "Zdjęcie",
+    "author": "Autor",
+    "licence": "Licencja",
+    "source": "Źródło",
+    "viewOnCommons": "Zobacz w Wikimedia Commons",
+    "back": "Wróć na stronę główną",
+    "metaDescription": "Autorzy i licencje zdjęć użytych na stronie głównej Auktiva."
   },
   "member": {
     "noName": "Brak nazwy",

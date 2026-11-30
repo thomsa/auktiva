@@ -134,7 +134,19 @@
     "description": "Una plataforma de subastas gratuita y de código abierto para recaudación de fondos, organizaciones benéficas y comunidades. Construida con tecnología moderna para eventos modernos.",
     "reportIssue": "Reportar problema",
     "github": "GitHub",
-    "changelog": "Registro de cambios"
+    "changelog": "Registro de cambios",
+    "photoCredits": "Créditos de las fotos"
+  },
+  "credits": {
+    "title": "Créditos de las fotos",
+    "intro": "Las fotos de la página de inicio son imágenes provisionales de Wikimedia Commons, usadas según sus licencias.",
+    "photo": "Foto",
+    "author": "Autor",
+    "licence": "Licencia",
+    "source": "Fuente",
+    "viewOnCommons": "Ver en Wikimedia Commons",
+    "back": "Volver al inicio",
+    "metaDescription": "Autores y licencias de las fotos usadas en la página de inicio de Auktiva."
   },
   "member": {
     "noName": "Sin nombre",

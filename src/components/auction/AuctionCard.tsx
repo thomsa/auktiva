@@ -20,112 +20,113 @@ interface AuctionCardProps {
   };
 }
 
+const TRANSLATED_ROLES = [
+  "admin",
+  "creator",
+  "bidder",
+  "owner",
+  "open",
+  "left",
+];
+
+function useRoleLabel(role: string) {
+  const tRoles = useTranslations("auction.roles");
+  const roleKey = role.toLowerCase();
+  if (!TRANSLATED_ROLES.includes(roleKey)) return role;
+  return tRoles(roleKey === "owner" ? "admin" : roleKey);
+}
+
 export function AuctionCard({ auction }: AuctionCardProps) {
   const t = useTranslations("auction.card");
-  const tRoles = useTranslations("auction.roles");
   const { formatShortDate } = useFormatters();
+  const roleLabel = useRoleLabel(auction.role);
+  const isLeft = auction.role.toLowerCase() === "left";
   const ended = isAuctionEnded(auction.endDate);
   const href = ended
     ? `/auctions/${auction.id}/results`
     : `/auctions/${auction.id}`;
 
-  const roleKey = auction.role.toLowerCase();
-  // Fallback to the role string if translation is missing (e.g. OWNER might assume admin rights/translation)
-  const roleLabel = [
-    "admin",
-    "creator",
-    "bidder",
-    "owner",
-    "open",
-    "left",
-  ].includes(roleKey)
-    ? tRoles(roleKey === "owner" ? "admin" : roleKey)
-    : auction.role;
-  const isLeft = roleKey === "left";
-
   return (
     <Link
       href={href}
-      className="card bg-base-100/50 backdrop-blur-sm border border-base-content/5 shadow-lg hover:shadow-xl hover:-translate-y-1 transition-all duration-300 group"
+      className={`dash-card ${ended ? "dash-card--ended" : ""}`}
     >
-      <figure className="h-48 bg-base-200/50 relative overflow-hidden">
+      <span className="dash-card-photo block">
         {auction.thumbnailUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={auction.thumbnailUrl}
-            alt={auction.name}
-            className={`w-full h-full object-cover transition-transform duration-500 group-hover:scale-105 ${
-              ended ? "grayscale opacity-70" : ""
-            }`}
-          />
+          <img src={auction.thumbnailUrl} alt="" loading="lazy" />
         ) : (
-          <div
-            className={`w-full h-full flex items-center justify-center bg-base-200/50 ${
-              ended ? "grayscale opacity-70" : ""
-            }`}
-          >
-            <span className="icon-[tabler--gavel] size-12 text-base-content/10 group-hover:scale-110 transition-transform duration-300"></span>
-          </div>
+          <span className="dash-card-fallback">
+            <span
+              aria-hidden="true"
+              className="icon-[tabler--gavel] size-12"
+            ></span>
+          </span>
         )}
-        <div className="absolute top-3 left-3">
-          <div
-            className={`badge badge-sm font-semibold backdrop-blur shadow-sm ${
-              isLeft
-                ? "badge-warning border-none"
-                : "bg-base-100/90 border-none"
-            }`}
-          >
-            {isLeft && <span className="icon-[tabler--logout] size-3"></span>}
-            {roleLabel}
-          </div>
-        </div>
+        <StatusBadge
+          variant="role"
+          label={
+            isLeft ? (
+              <>
+                <span
+                  aria-hidden="true"
+                  className="icon-[tabler--logout] size-[13px] shrink-0"
+                ></span>
+                {roleLabel}
+              </>
+            ) : (
+              roleLabel
+            )
+          }
+          className="dash-card-stamp dash-card-stamp--role"
+        />
         {ended && (
-          <div className="absolute top-3 right-3">
-            <StatusBadge
-              status="ended"
-              label={t("ended")}
-              className="shadow-sm"
-            />
-          </div>
+          <StatusBadge
+            status="ended"
+            label={t("ended")}
+            className="dash-card-stamp dash-card-stamp--ended"
+          />
         )}
-      </figure>
-      <div className="card-body p-5">
-        <h2 className="card-title text-lg leading-tight mb-1 group-hover:text-primary transition-colors">
-          {auction.name}
-        </h2>
-
+      </span>
+      <span className="dash-card-body block">
+        <h3 className="dash-card-title">{auction.name}</h3>
         {auction.description && (
-          <p className="text-sm text-base-content/60 line-clamp-2 mb-4 h-10">
+          <span className="dash-card-description">
             {stripHtmlTags(auction.description)}
-          </p>
+          </span>
         )}
-        {!auction.description && <div className="h-10 mb-4"></div>}
-
-        <div className="flex items-center justify-between mt-auto pt-4 border-t border-base-content/5">
-          <div className="flex gap-3 text-xs font-medium text-base-content/70">
-            <div className="flex items-center gap-1.5">
-              <span className="icon-[tabler--package] size-4 opacity-70"></span>
-              {auction._count.items}
-            </div>
-            <div className="flex items-center gap-1.5">
-              <span className="icon-[tabler--users] size-4 opacity-70"></span>
-              {auction._count.members}
-            </div>
-          </div>
-
-          {auction.endDate && (
-            <div
-              className={`flex items-center gap-1.5 text-xs font-medium ${
-                ended ? "text-closed" : "text-marker"
-              }`}
-            >
-              <span className="icon-[tabler--clock] size-3.5"></span>
-              {ended ? t("ended") : t("ends")}{" "}
-              {formatShortDate(auction.endDate)}
-            </div>
-          )}
-        </div>
-      </div>
+      </span>
+      <span className="dash-card-foot">
+        <span>
+          <span
+            aria-hidden="true"
+            className="icon-[tabler--list-numbers] size-4"
+          ></span>
+          {auction._count.items}
+          <span className="sr-only">{` ${t("items")}`}</span>
+        </span>
+        <span>
+          <span
+            aria-hidden="true"
+            className="icon-[tabler--users] size-4"
+          ></span>
+          {auction._count.members}
+          <span className="sr-only">{` ${t("members")}`}</span>
+        </span>
+        {auction.endDate && (
+          <span
+            className={`dash-card-closing ${ended ? "dash-card-closing--ended" : ""}`}
+          >
+            {!ended && (
+              <span
+                aria-hidden="true"
+                className="icon-[tabler--clock] size-4"
+              ></span>
+            )}
+            {ended ? t("ended") : t("ends")} {formatShortDate(auction.endDate)}
+          </span>
+        )}
+      </span>
     </Link>
   );
 }

@@ -274,7 +274,7 @@ Redeclaring `--pen` or `--color-base-content` on an element re-themes every one 
 
 **The Two Inks Rule.** The bid ink (`--pen`, `text-pen`) and the action colour (daisyUI `primary`, `btn-primary`) are separate tokens with the same value outside the season. Amounts always use the pen and buttons always use `primary`, so the season can recolour buttons without touching a bid. Never colour a button with the pen, and never colour an amount with `primary`.
 
-**The Red Marker Rule.** Red marker is only for lot numbers, closing times, the brand mark's ring and the "Your listing" stamp. Never use it for decoration, emphasis, other badges or headings.
+**The Red Marker Rule.** Red marker is only for lot numbers, closing times, the brand mark's ring and the "Your listing" stamp. Never use it for decoration, emphasis, other badges or headings. The one documented exception is the hand-drawn red marker underline stroke under the landing hero's highlight (`.landing-hero-mark-stroke`, see Hero), the emphasis on the brand's single hero line. No other heading or highlight takes it.
 
 **The Stamp Pad Rule.** Status colours mean one thing each: green is winning or won, amber is outbid or draft, navy is ended. A stamp's text and its 1.5px border share the status colour, and each stamp carries an icon or a label, so colour is never the only signal. Ended is navy, never red.
 
@@ -371,7 +371,7 @@ Rubber stamps, not pills: `StatusBadge` (`src/components/common/StatusBadge.tsx`
 - **Faded rows:** a row or card that fades because its item or auction ended fades its picture only, never its text, stamp or marker, so everything readable keeps 4.5:1.
 - **Label override:** a status stamp takes an optional `label` for wording that speaks about an auction rather than an item (`auction.card.ended`, `auction.overview.status.live`), so grammatical gender and the auction's own words (German "Läuft", Spanish "Finalizada") are kept.
 - **Ended is never red:** every ended or closed indicator uses the `ended` stamp, its icon-only marker or `text-closed`; danger red stays for destructive actions and errors.
-- **Variants** (`variant` with a `label` from the caller's existing translation key): `draft` (outbid amber, dashed, eye-off icon), `mine` (Your listing, marker red on the sheet) and `role` (ink-2 on the sheet). No icon on `mine` and `role`.
+- **Variants** (`variant` with a `label` from the caller's existing translation key): `draft` (outbid amber, dashed, eye-off icon), `mine` (Your listing, marker red on the sheet) and `role` (ink-2 on the sheet). No icon on `mine` and `role`, except the Left role stamp on dashboard auction cards, which carries a logout icon.
 - **Contrast:** every stamp's text meets 4.5:1 against its own pad in both themes; the lowest is Winning in light at 4.75:1.
 
 ### Prices
@@ -405,7 +405,7 @@ A small sheet that rests above everything: `ToastProvider` and `useToast` (`src/
 
 Signed-in pages sit on the flat desk (`bg-base-200`) under a sticky 64px top bar. `PageLayout` centres the content in a wrap of at most 1280px with a side gutter of `clamp(16px, 3vw, 32px)`, never less than the side safe area (`env(safe-area-inset-left/right)`, for iPhone landscape), the same wrap the top bar's content uses, so the brand mark and the page content share one left edge. Pages pad 28px at the top and 64px at the bottom. On phones (under 768px) the bottom padding grows to 80px plus the bottom safe area, so the last row clears the tab bar and stays tappable. A narrower `maxWidth` (forms and settings) keeps the same gutter inside its own width.
 
-There are no blurred background shapes, gradients or washes on the desk. The landing hero keeps its own until the landing redesign.
+There are no blurred background shapes, gradients or washes on the desk.
 
 The item page composes its own chrome: the top bar, then a row of `calc(100vh - 64px)` holding the items sidebar and a `<main>` that is the page's own scroll container. It sits on the same desk; the row is padded by the side safe areas, and under 768px its content ends 80px plus the bottom safe area up, clear of the tab bar.
 
@@ -590,3 +590,130 @@ The auction page shows every lot as a ticket and keeps them current as bids arri
 - **Season:** `SeasonGarland` hangs under the header, placed at `--tv-head-h`, the header's height measured by a `ResizeObserver`. The header sits above it (z-index 31), and the grid takes 46px more top padding. Lot numbers are the kraft tags (`.tv-ticket .lot` keeps the tag at `max(4.4vw, 84px)` by `max(2.83vw, 54px)`) and the tickets have the ribbon edge. There is no gift scene and no snow.
 - **Reduced motion** (`MotionConfig reducedMotion="user"`): tickets reorder without moving, the total changes at once, the ladder shows the result, and the controls do not fade.
 - **Hooks:** `.tv-page` with `.is-idle` and `--tv-head-h`, `.tv-head`, `.tv-name`, `.tv-total` with `.tv-total-amounts`, `.is-mixed` and `.tv-total-note`, `.tv-bar`, `.tv-closing` (`.is-closed`) and `.tv-closing-time`, `.tv-latest`, `.tv-main`, `.tv-grid`, `.tv-slot`, `.tv-ticket` and its `-top`, `-title`, `-photo` and `-foot` parts, `.tv-stamp`, `.tv-ladder`, `.tv-join`, `.tv-controls` and `.tv-sheet`.
+
+## Landing
+
+The public landing page (`src/pages/index.tsx`; signed-in visitors are redirected to `/dashboard`) and the `/credits` page. `src/styles/landing.css` holds the navbar, hero, example ticket, footer and credits, and `src/styles/landing-sections.css` holds the sections; `globals.css` imports both, inside `@layer components`.
+
+- **Order:** `Navbar`, then `Hero`, `FeatureGrid`, `UseCases`, `HowItWorks`, `WinnersList` and `CallToAction` in `<main>`, then `Footer`. The sections below the hero load through `next/dynamic` with server rendering on. The page wrapper pads the side safe areas.
+- **Copy:** the hero title and highlight are pinned in every locale, and `src/i18n/landing-claims.test.ts` rejects claims that `PRODUCT.md` forbids (such as "free forever", "unlimited" or "raised") in the landing messages and the site descriptions. No figure, testimonial or organisation name appears.
+
+### Section system
+
+- **Screen** (`.landing-screen`): a full-width band on the desk with `clamp(72px, 9vw, 120px)` of block padding, 56px at 640px and narrower. `.landing-screen--sheet` turns it bond white, and neighbouring screens are divided by a hairline. Down the page: hero (desk), features (sheet, `#features`), use cases (desk), steps (sheet, `#how-it-works`), winners (desk) and the closing call (sheet), then the footer on the sheet.
+- **Wrap** (`.landing-wrap`): at most 1280px with the `clamp(16px, 3vw, 32px)` gutter, the same wrap as `PageLayout`.
+- **Heads** (`.landing-heading`): 900, `clamp(28px, 3.4vw, 40px)`, 1.08 leading, -0.03em, at most 20ch and balanced. This is the Page Title size, not the Headline step.
+- **Lead** (`.landing-lead`): `clamp(17px, 1.4vw, 20px)`, 1.55 leading, ink at 78%, at most 54ch, 18px under the head.
+- **Split** (`.landing-split`): a head column and a content column at 0.8fr and 1.2fr with a `clamp(32px, 5vw, 80px)` gap; `.landing-split--centre` centres them vertically. It stacks to one column under 1024px.
+- **Sheet** (`.landing-sheet`): a hairline border, 6px radius, bond white and `shadow-lift`.
+- **Inks:** each screen sets `--landing-ink-2` (ink at 78%) and `--landing-ink-3` (ink at 68%) for secondary text and labels.
+- **No legacy styling:** no blurred shapes, decorative gradients, raw Tailwind palette colours or `framer-motion`.
+
+### Navbar
+
+`Navbar` (`.landing-nav`), on the landing and credits pages.
+
+- **Bar:** fixed to the top, 72px, bond white with a hairline bottom border, `z-index: 50`. Its content (`.landing-nav-bar`) sits in the 1280px wrap, padded by the gutter or the side safe area, whichever is larger. The document's `scroll-padding-top` is 88px, so `#features` and `#how-it-works` land below the bar.
+- **Brand** (`LandingBrand`, `.landing-brand`): the app's brand mark at its top bar size (see Navigation): a 21px 900 wordmark with -0.02em tracking beside a 36 by 34px box holding the red marker ring (2.4 stroke, round cap) around a 17px gavel at -12deg, which swings to -30deg over 0.3s on hover (not under reduced motion). It is at least 44px tall, links to `/`, and carries `BrandSprig` in season.
+- **Links** (from 1024px, `.landing-nav-link`): Features, How it Works and Docs (external), each 40px tall with 12px side padding, a 6px radius, 14px 600 in ink at 78%, and a pen wash with pen text on hover over 180ms. Sign In (ghost) and Get Started (primary) end the bar.
+- **Always shown:** the compact `LanguageSwitcher` and a 44px round ghost theme toggle with `aria-pressed` in dark mode. Until it mounts, a 44px placeholder holds its place.
+- **Phone menu** (under 1024px): a 44px round ghost button with a 24px menu icon that becomes an x, `aria-expanded`, `aria-controls="landing-menu"` and the label "Open menu" or "Close menu" (`landing.nav.openMenu`, `closeMenu`). The menu (`.landing-menu`) is a fixed bond-white panel from 72px down to the bottom of the screen, padded by the gutter and the safe areas, that scrolls on its own while the page behind it is locked. It lists the three links as 56px rows of 22px 800 ink on ruled lines (pen on hover), then Sign In and Get Started as large buttons 10px apart, 24px below.
+- **Menu focus:** opening the menu moves focus to its first link. Escape closes it and returns focus to the button. Following a link, moving focus out of the header or widening the window to 1024px also closes it.
+- **Garland:** `SeasonGarland placement="landing"` mounts under the bar (see Seasonal layer).
+
+### Hero
+
+`Hero` (`.landing-hero`, with `.season-hero`): a desk section at least the screen tall (`100svh`), padded 72px at the top for the navbar (in season `calc(72px + 64px)`, or `calc(72px + 54px)` under 640px, to clear the garland) and `clamp(48px, 7vw, 96px)` at the bottom. Its grid (`.landing-hero-grid`) has a `clamp(40px, 5vw, 80px)` gap. From 1024px it has two columns at 1.1fr and 0.9fr, and the example ticket aligns to the end; under 1024px the ticket is centred below the copy. The ticket is at most 460px wide.
+
+- **Badge** (`.landing-hero-badge`): the app version from `package.json` in a pill at least 30px tall, with a border of ink at 12%, bond white, 13px 600 in ink at 78%, after a 7px success-green dot.
+- **Headline** (`.landing-hero-title`): `hero.title`, a line break and `hero.titleHighlight`, 22px below the badge. It is 900 at `clamp(2.125rem, 1.2rem + 3.4vw, 4rem)`, 1.02 leading and -0.035em tracking, balanced.
+- **Highlight stroke** (`.landing-hero-mark`, `.landing-hero-mark-stroke`): a hand-drawn underline under the highlight, an `aria-hidden` SVG path 106% of the word's width (3% past each end) and 0.3em tall, set 0.16em below the highlight's box, stroked 4 in `--marker` with a round cap. It is the Red Marker Rule's one exception.
+- **Lead** (`.landing-hero-lead`): `hero.description` at `clamp(17px, 1.4vw, 20px)`, 1.55 leading, ink at 78%, at most 54ch, 26px below the headline.
+- **Actions** (`.landing-hero-actions`, 32px below, 12px apart): Start Free Auction (`btn-primary btn-lg`, to `/register`) and View on GitHub (`btn-lg`), each full width on phones. Below them a ghost "Show me a demo" button opens the demo video (`/pictures/auktiva-demo.mp4`, loaded on demand) in a `dialog`, which pauses it on close.
+- **Entrance** (`.landing-hero-enter`): the copy column and the ticket rise 16px into place over 0.8s on the shared ease, the ticket 0.12s later. Under reduced motion they start in place.
+- **Snow:** `PaperSnow` drifts inside the hero in season, and is not rendered under reduced motion.
+
+### Example ticket
+
+`HeroExampleTicket` (`.landing-hero-example`, `.hero-ticket`): a scripted lot that shows the live ladder without real data.
+
+- **Structure:** `TicketShadow`, then an `article` `Ticket cut="card"` named "Example auction item" (`hero.example.ariaLabel`), padded 22px 24px 8px. From the top: `LotMarker size="lg"` with lot 12 beside the item name (`hero.example.itemName`, 20px 900, -0.015em) and "Example auction" (`hero.example.auctionLabel`, 13px, ink at 66%); the quilt photo at 16:9, running to the ticket's sides; `Ticket.Tear`; the ladder; and a footer at least 56px tall in 13px 600 ink at 66%. The footer holds the bid count, the closing time ("Closes in 2 days", through `Intl.RelativeTimeFormat`) in red marker with a clock, and the pause toggle.
+- **Photo hover:** with a hovering pointer on the ticket, the photo zooms to 1.03 over 0.6s; not under reduced motion.
+- **Ladder:** `LadderHeader` with EUR and three `LadderRow`s, larger than on the auction page: rows at least 2.375rem tall at 15px, and the current amount at 1.75rem. The stub's height therefore differs from `--ladder-height`, so the ticket places its notches with `tearFromBottom="measure"`.
+- **Sample bids:** a fixed cycle of five bidders, "Anna R.", one anonymous bidder shown as "Anonymous" (`common.ladder.anonymous`), "Jonas W.", "Márta K." and "Peter H.", bidding from €150 in €15 steps. Amounts use `Intl.NumberFormat` for the locale in EUR without decimals.
+- **First state:** the first three bids (Anna R. €150, Anonymous €165, Jonas W. €180 current) and a count of 11 bids. The sequence is deterministic, so the server renders this state.
+- **Script:** every 3.2 s (`SAMPLE_BID_INTERVAL_MS`, 3200ms) the next sample bid becomes current through `useLadderWrite`: the old current row is struck (420ms), the new one is written in (500ms), and the count rises by one.
+- **Pause:** a 44px round toggle with `aria-pressed` set while paused, named "Pause example" (`hero.example.pause`) and titled "Play example" (`hero.example.play`) while paused, stops and resumes the script (WCAG 2.2.2).
+- **Stops when unseen:** the script also waits while the ticket is off screen (`IntersectionObserver`) or the tab is hidden (`visibilitychange`).
+- **Reduced motion:** the script never starts, the toggle is not rendered, and the ticket keeps the first three bids. The reduced-motion hook's server snapshot is `true`, so the toggle mounts after hydration only when motion is allowed.
+- **Season:** the lot marker becomes the kraft tag and the card takes the ribbon top edge (see Lot marker and Paper ticket).
+
+### Features, use cases and steps
+
+- **Features** (`FeatureGrid`, `.feature-list`): the six `landing.features` entries in a ruled list under a 2px ink rule, in two columns 40px apart (one at 640px and narrower). Each `.feature-row` has 22px block padding over a 1px `--rule`: a 40px pen-wash tile with an 8px radius and a 21px pen icon, then the title (`.feature-title`, 17px 800, -0.01em) and the description (`.feature-text`, 15px, ink at 78%).
+- **Use cases** (`UseCases`, `.use-grid`): the head and lead side by side, wrapping when narrow (`.use-head`, 36px above the grid), then four sheets (`.use-card`) 20px apart: four across, two under 1024px and one at 640px and narrower. Each has a 3:2 photo (honey, balance bike, lace and lens, lazy-loaded, with translated alt text) on the deep desk, then the title (`.use-title`, 18px 900, -0.015em) and the description (15px, ink at 78%), padded 18px 20px 20px. With a hovering pointer the photo zooms to 1.03 over 0.6s; not under reduced motion.
+- **Steps** (`HowItWorks`, `.step-sheet`): one sheet padded 26px 28px 10px (18px at the sides at 640px and narrower) with a perforated top: a dotted hairline 7px down and 10px in from each side, 1.2px dots every 9px, like a card ticket's top edge. The five steps (`ol`, `.step-row`) have 14px block padding on 1px `--rule` lines. Each is numbered by a `LotMarker` (`md`, `label` from `landing.howItWorks.stepLabel`: "STEP", "SCHRITT", "PASO", "LÉPÉS", "KROK"; `index` for the tag's cut), hidden from assistive technology because the ordered list numbers the steps, beside the title (`.step-title`, 17px 800) and the description (15px, ink at 78%).
+- **Steps in season:** each lot marker becomes the kraft tag printed with the step label in place of "LOT", its right end cut by `index % 3`, and the dotted top becomes a 4px ribbon with 6px top corners: a repeating -45deg stripe of `--season-cranberry` 7px, sheet 5px, `--season-fir` 7px and sheet 5px, at 90% opacity (the ribbon colours are lighter in dark season).
+
+### Winners list
+
+`WinnersList` (desk, `.winners-split`): from 1024px the table sheet comes first at 1.2fr and the head second at 0.8fr. Stacked, the head comes first.
+
+- **Copy:** "A winners list everyone can check" and a lead about results and settling up offline (`landing.winners.heading`, `lead`). Nothing says that money passes through Auktiva.
+- **Export note** (`.winners-note`): "Results export as CSV or JSON" (`winners.exportNote`) in 15px 600 ink at 78% after a spreadsheet icon, 24px below the lead. It is text, not a control.
+- **Table** (`.winners-sheet`, `.winners-table`): a sheet padded 22px 24px 14px (16px at the sides at 640px and narrower) holding a `table` captioned "Example" (`winners.caption`) in 11px 800 uppercase with 0.09em tracking. The Lot, Item, Winner and Winning bid heads use the same type in ink at 68% over a 2px ink rule. The six rows are 14px with tabular lining figures on 1px `--rule` lines.
+- **Cells:** the lot (`.winners-lot`, two digits through `formatLotNumber`) is 900 in red marker; the item is the row header, from translated keys; the winner comes from the sample names, one of them "Anonymous"; and the winning bid (`.winners-bid`) is 800 in pen, right-aligned, in EUR. One lot has no bids (`.is-unsold`): "–" and "No bids" in italic ink at 68%. The Winner column is hidden at 640px and narrower. No organisation name appears.
+- **No motion:** the section is static.
+
+### Closing call
+
+`CallToAction` (sheet, `.cta-stack`, 40px between its parts).
+
+- **Band** (`.cta-band`): the action colour (`--color-primary`, cranberry in season) with its content colour, a 6px radius and `clamp(32px, 5vw, 64px)` padding. The head (at most 18ch) and an 18px description sit beside a large white button (`bg-white text-primary`, white border) whose label is `--action-on-white` (see Colors); on hover the white takes 10% of that ink. At 640px and narrower the band stacks and the button is full width.
+- **Self-host** (`.selfhost`, 0.8fr and 1.2fr, stacked under 1024px): a 17px 900 title and 16px text with a documentation link, beside a terminal block (`.term`): an 8px radius, a hairline border, a `#0f1729` fill with `#e6ecfa` text and a `#8f9cc0` `$` prompt, and the install command in 14px monospace that wraps anywhere. Its small Copy button (`cta.copyCommand`) reads "Copied" (`cta.copied`) with a check for 2 seconds, and a polite `role="status"` region announces it. At 640px and narrower the button sits under the command.
+
+### Footer and photo credits
+
+- **Footer** (`Footer`, `.landing-footer`): bond white with a hairline top border, 56px over 28px block padding, 14px text. On phones the brand and `footer.description` (ink at 66%, at most 42ch) span the top; from 768px they take a 2fr column beside Resources (Documentation, GitHub, Changelog) and Legal (Privacy Policy, Terms of Service, Photo credits). Column heads (`.landing-footer-heading`) are 12px 800 uppercase with 0.09em tracking in ink at 66%. Links (`.landing-footer-link`) are at least 44px tall, 600 in ink, and on hover turn pen while a 1.5px underline draws in from the left over 0.25s.
+- **Footer base** (`.landing-footer-base`): a hairline-topped line of 13px ink at 66% with "© {year} Auktiva. All rights reserved." and "Designed & Built by" with its link, underlined in ink at 12% (`currentColor` on hover) with 12px of block padding.
+- **Credits page** (`src/pages/credits.tsx`, `.landing-credits`): the landing navbar and footer around a desk page padded `calc(72px + clamp(32px, 5vw, 64px))` at the top (`.season-hero` clears the garland in season). It has a pen back link to `/`, the title (`.landing-credits-title`, the Page Title size), a 17px intro, and one sheet (`.landing-credits-sheet`, at most 880px) listing each photo on ruled lines: a decorative 120px 3:2 thumbnail with a 3px radius, the photo title (17px 800), and a `dl` of Author, Licence (linked) and Source ("View on Wikimedia Commons") in 40px rows. Under 480px each entry and its facts stack. The `credits` strings ship in all five locales.
+- **Photos** (`public/pictures/landing/`, listed in `src/components/landing/landing-photos.ts` and the folder's `README.md`): five Wikimedia Commons stand-ins as 960px WebP files. They are the quilt (the hero ticket; CC BY-SA 3.0), honey (CC BY 2.0), the balance bike (CC BY-SA 4.0), lace (CC BY-SA 2.0) and the lens (CC BY-SA 4.0). When the owner supplies real auction photos they replace these files, and `landing-photos.ts`, the README and the credits page shrink with them.
+
+## Dashboard
+
+`src/pages/dashboard.tsx`, styled by `src/styles/dashboard.css` (imported by `globals.css`, inside `@layer components`). The data, the `SortDropdown` sorting and the empty states are unchanged.
+
+### Tally
+
+`DashboardTally` (`.dash-tally`) with values from `buildDashboardTally({ bidStats, bidItems })` (`src/components/dashboard/dashboard-tally.ts`, unit-tested).
+
+- **Placement:** a `dl` inside the `HeaderSheet`, under the welcome line, shown only once the user has placed a bid (`totalBids > 0`).
+- **Cells:** Total bids, Total bid amount, Items bid on and Currently winning (the existing `dashboard.stats.*` labels), in columns at 1fr, 1.4fr, 1fr and 1fr on a 2px ink top rule, divided by 1px `--rule` lines and padded 12px 18px 0 (the first cell flush left).
+- **Type:** terms are 11px 800 uppercase with 0.09em tracking in ink at 66%, hyphenated in the page language; values are 26px 900 with -0.02em tracking in tabular lining figures.
+- **Amounts** (`.dash-tally-amounts`): one pen figure per currency, largest total first, 14px apart, wrapping only between currencies. Currently winning (`.dash-tally-win`) is in success green.
+- **Phones** (under 640px): 2 by 2, with a rule between the rows, cells padded 10px 12px 4px, and values at 21px.
+- **Meaning:** the values are today's. Currently winning counts ended items where the user leads, and the total sums every bid.
+
+### Ledger rows
+
+`LedgerRow` (in `src/components/dashboard/BidRow.tsx`, `.dash-row`) renders Your active bids (`BidRow`) and My listings (`ListingRow`) in `.dash-rows`: a grid of columns at least 19rem wide, 12px apart.
+
+- **Row:** one link to the item on a small sheet (hairline border, 6px radius, `shadow-lift`), at least 80px tall and padded 12px 14px, in three columns: a 56px thumbnail (4px radius, desk fill, a 22px photo icon in ink at 66% when there is no picture); the item name (15px 800) and auction name (13px, ink at 66%), each cut with an ellipsis, over a meta line (12px 600, ink at 66%, tabular figures); and the amount (`.dash-row-amount`, 20px 900 pen, -0.02em, tabular lining figures, right-aligned). Focus is the shared 2px pen outline.
+- **Ended** (`.dash-row--ended`): the thumbnail turns greyscale at 60% opacity; the text keeps full strength.
+- **`BidRow`:** the xs stamp from `getBidStatus` (Winning, Outbid, Won or Lost) and the item's current bid.
+- **`ListingRow`:** a Draft stamp for an unpublished item, otherwise an Ended stamp once ended and the bid count; the amount is the current bid, or the starting bid without one.
+- **Amounts:** `formatDashboardAmount` calls `formatAuctionAmount` with the currency symbol, without decimals for whole amounts.
+
+### Auction cards
+
+`AuctionCard` (`src/components/auction/AuctionCard.tsx`, `.dash-card`) in `.dash-cards`: a grid of columns at least 20rem wide, 20px apart. The props are unchanged.
+
+- **Card:** one link, to the auction or to its results once ended, on a sheet with a hairline border, 6px radius and `shadow-lift`.
+- **Photo** (`.dash-card-photo`): 16:9 on the desk, or a 48px gavel in ink at 22% without one. The role stamp sits 12px from the top left and, once ended, the Ended stamp 12px from the top right. An ended card (`.dash-card--ended`) turns the photo greyscale at 70% opacity.
+- **Body** (padded 18px 20px 0): the name (`.dash-card-title`, 18px 900, -0.015em) and the description with its HTML stripped (14px, ink at 66%), cut to two lines.
+- **Footer** (`.dash-card-foot`, on a 1px `--rule` 14px below the body, padded 14px 20px 16px): 13px 600 ink at 66% with tabular figures. It holds the item and member counts with icons (their words are visually hidden), then, right-aligned, "Ends {date}" with a clock in red marker, or "Ended {date}" in closed navy.
+
+### Hover and reuse
+
+- **Hover:** with a hovering pointer and motion allowed, rows and cards rise 2px and take `shadow-lift-hover` over 0.25s on the shared ease, and a card's photo zooms to 1.03 over 0.6s.
+- **`StatsCard`:** the dashboard no longer uses it; the history and results pages still do.

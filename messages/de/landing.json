@@ -1,10 +1,15 @@
 {
   "landing": {
+    "nav": {
+      "openMenu": "Menü öffnen",
+      "closeMenu": "Menü schließen",
+      "mainNavigation": "Hauptnavigation"
+    },
     "hero": {
       "badge": "{version} ist jetzt live",
       "title": "Auktionen",
       "titleHighlight": "einfach & sozial",
-      "description": "100% kostenlose, Open-Source-Auktionsplattform für Wohltätigkeitsveranstaltungen und private Nutzung. Perfekt für jährliches Entrümpeln, Flohmärkte oder den Verkauf an Freunde. Keine Gebühren, keine Limits.",
+      "description": "Open-Source-Auktionsplattform für Wohltätigkeitsveranstaltungen und private Nutzung. Perfekt für jährliches Entrümpeln, Flohmärkte oder den Verkauf an Freunde.",
       "startAuction": "Starte deine Auktion",
       "viewOnGithub": "Auf GitHub ansehen",
       "demoAlt": "Interaktive Demo-Vorschau",
@@ -13,7 +18,17 @@
       "demoHint": "Klicke, um zu sehen wie Auktiva funktioniert",
       "demoTitle": "Auktiva Demo",
       "videoNotSupported": "Dein Browser unterstützt das Video-Element nicht.",
-      "close": "Schließen"
+      "close": "Schließen",
+      "example": {
+        "itemName": "Handgenähte Patchworkdecke",
+        "auctionLabel": "Beispielauktion",
+        "ariaLabel": "Beispiel-Auktionsartikel",
+        "pause": "Beispiel pausieren",
+        "play": "Beispiel abspielen",
+        "bidCount": "{count, plural, one {# Gebot} other {# Gebote}}",
+        "closes": "Endet {time}",
+        "photoAlt": "Eine ausgebreitete Patchworkdecke mit Windradmuster"
+      }
     },
     "features": {
       "sectionTitle": "Alles, was du für eine",
@@ -50,25 +65,30 @@
       "sectionDescription": "Ob Spendensammlung oder Garagenverkauf, Auktiva macht es einfach.",
       "charity": {
         "title": "Wohltätigkeitsauktionen",
-        "description": "Veranstalte stille Auktionen für gemeinnützige Organisationen, Schulen, Kirchen und Gemeinschaftsevents."
+        "description": "Veranstalte stille Auktionen für gemeinnützige Organisationen, Schulen, Kirchen und Gemeinschaftsevents.",
+        "photoAlt": "Honiggläser mit einer Preisschleife auf einem Markt"
       },
       "declutter": {
         "title": "Jährliches Entrümpeln",
-        "description": "Räume ungenutzten Sachen aus deinem Zuhause oder Lager und lass Freunde darauf bieten."
+        "description": "Räume ungenutzten Sachen aus deinem Zuhause oder Lager und lass Freunde darauf bieten.",
+        "photoAlt": "Ein Kinderlaufrad aus Holz"
       },
       "family": {
         "title": "Freunde & Familie",
-        "description": "Private Auktionen für Familientreffen, Nachbarschaftsverkäufe oder Freundeskreise."
+        "description": "Private Auktionen für Familientreffen, Nachbarschaftsverkäufe oder Freundeskreise.",
+        "photoAlt": "Nahaufnahme handgestrickter Spitze"
       },
       "office": {
         "title": "Büroauflösungen",
-        "description": "Unternehmen können alte Ausrüstung, Möbel oder Werbeartikel an Mitarbeiter versteigern."
+        "description": "Unternehmen können alte Ausrüstung, Möbel oder Werbeartikel an Mitarbeiter versteigern.",
+        "photoAlt": "Ein altes Kameraobjektiv auf einem weißen Tisch"
       }
     },
     "howItWorks": {
       "sectionTitle": "Von der Einrichtung zur",
       "sectionTitleHighlight": "erfolgreichen Auktion",
-      "sectionDescription": "Vier einfache Schritte für deine Auktion. Konzentriere dich auf das Wesentliche, wir kümmern uns um die Gebote.",
+      "sectionDescription": "Fünf einfache Schritte für deine Auktion. Konzentriere dich auf das Wesentliche, wir kümmern uns um die Gebote.",
+      "stepLabel": "SCHRITT",
       "step1": {
         "title": "Auktion erstellen",
         "description": "Richte dein Event in Minuten mit anpassbaren Details und Branding ein."
@@ -83,7 +103,7 @@
       },
       "step4": {
         "title": "Abschluss",
-        "description": "Kümmmere dich um Übergabe und Abrechnung offline, auf deine Art."
+        "description": "Kümmere dich um Übergabe und Abrechnung offline, auf deine Art."
       },
       "step5": {
         "title": "Feiern",
@@ -91,23 +111,37 @@
       },
       "newBid": "Neues Gebot!"
     },
-    "impact": {
-      "sectionTitle": "Dein Einfluss,",
-      "sectionTitleHighlight": "Gesammelt",
-      "sectionDescription": "Jeder Beitrag zählt. Erlebe, wie einzelne Spenden zusammenkommen und Großes bewirken.",
-      "totalValue": "Gesamtwert",
-      "itemsCollected": "Gesammelte Artikel",
-      "exampleAuctionName": "Weihnachts-Spendenaktion",
-      "moreItems": "+{count}"
+    "winners": {
+      "heading": "Eine Gewinnerliste, die alle prüfen können",
+      "lead": "Jedes Los, sein Gewinner und das Höchstgebot, mit Zeitstempel. Exportiere die Liste als CSV oder JSON und rechne offline ab, im Schulbüro, im Gemeindesaal oder bei einem Kaffee.",
+      "caption": "Beispiel",
+      "columns": {
+        "lot": "Los",
+        "item": "Artikel",
+        "winner": "Gewinner",
+        "winningBid": "Höchstgebot"
+      },
+      "noBids": "Keine Gebote",
+      "noWinner": "–",
+      "exportNote": "Ergebnisse lassen sich als CSV oder JSON exportieren",
+      "items": {
+        "quilt": "Handgenähte Patchworkdecke",
+        "violin": "Geige in voller Größe mit Koffer",
+        "balanceBike": "Laufrad aus Holz",
+        "laceShawl": "Handgestrickter Spitzenschal",
+        "christmasCake": "Selbstgebackener Weihnachtskuchen",
+        "cameraLens": "Altes Kameraobjektiv"
+      }
     },
     "cta": {
       "title": "Bereit, deine Auktion zu starten?",
       "description": "Ob Wohltätigkeitsauktion oder jährlicher Entrümpelungsverkauf, Auktiva ist komplett kostenlos. Open Source, keine Gebühren, für Gemeinschaften gebaut.",
       "getStarted": "Loslegen",
-      "freeForever": "Es ist kostenlos und wird immer kostenlos bleiben",
       "selfHostTitle": "Lieber selbst hosten?",
       "selfHostDescription": "Betreibe Auktiva auf deinem eigenen Server mit voller Kontrolle über deine Daten. Ein Befehl zum Starten.",
-      "seeDocumentation": "Siehe die <link>Entwickler-Dokumentation</link> für mehr Details."
+      "seeDocumentation": "Siehe die <link>Entwickler-Dokumentation</link> für mehr Details.",
+      "copyCommand": "Installationsbefehl kopieren",
+      "copied": "Kopiert"
     }
   }
 }

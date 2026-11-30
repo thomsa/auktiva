@@ -1,107 +1,104 @@
 import Link from "next/link";
 import { useTranslations } from "next-intl";
+import { LandingBrand } from "./Navbar";
+
+interface FooterLink {
+  href: string;
+  label: string;
+  external?: boolean;
+}
+
+function FooterColumn({
+  id,
+  heading,
+  links,
+}: {
+  id: string;
+  heading: string;
+  links: readonly FooterLink[];
+}) {
+  return (
+    <nav aria-labelledby={id}>
+      <h2 id={id} className="landing-footer-heading">
+        {heading}
+      </h2>
+      <ul className="landing-footer-links">
+        {links.map((link) => (
+          <li key={link.href}>
+            {link.external ? (
+              <a
+                href={link.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="landing-footer-link"
+              >
+                {link.label}
+              </a>
+            ) : (
+              <Link href={link.href} className="landing-footer-link">
+                {link.label}
+              </Link>
+            )}
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}
 
 export function Footer() {
   const t = useTranslations();
+
+  const resources: FooterLink[] = [
+    {
+      href: "https://docs.auktiva.org",
+      label: t("nav.documentation"),
+      external: true,
+    },
+    {
+      href: "https://github.com/thomsa/auktiva",
+      label: t("footer.github"),
+      external: true,
+    },
+    { href: "/changelog", label: t("footer.changelog") },
+  ];
+
+  const legal: FooterLink[] = [
+    { href: "/privacy", label: t("footer.privacyPolicy") },
+    { href: "/terms", label: t("footer.termsOfService") },
+    { href: "/credits", label: t("footer.photoCredits") },
+  ];
+
   return (
-    <footer className="bg-base-100 border-t border-base-content/10 pt-20 pb-10">
-      <div className="container mx-auto px-4">
-        <div className="grid md:grid-cols-4 gap-12 mb-16">
-          <div className="col-span-2">
-            <Link href="/" className="flex items-center gap-2 mb-6">
-              <span className="icon-[tabler--gavel] size-8 text-primary"></span>
-              <span className="text-2xl font-bold bg-linear-to-r from-primary to-secondary bg-clip-text text-transparent">
-                {t("common.appName")}
-              </span>
-            </Link>
-            <p className="text-base-content/60 max-w-md mb-8">
+    <footer className="landing-footer">
+      <div className="landing-wrap">
+        <div className="landing-footer-cols">
+          <div className="landing-footer-brand">
+            <LandingBrand />
+            <p className="landing-footer-description">
               {t("footer.description")}
             </p>
-            <div className="flex gap-4">
-              <a
-                href="https://github.com/thomsa/auktiva"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="btn btn-ghost btn-circle hover:bg-base-content/5"
-                aria-label="GitHub"
-              >
-                <span
-                  className="icon-[tabler--brand-github] size-6"
-                  aria-hidden="true"
-                ></span>
-              </a>
-            </div>
           </div>
-
-          <div>
-            <h4 className="font-bold mb-6 text-lg">{t("footer.resources")}</h4>
-            <ul className="space-y-4 text-base-content/60">
-              <li>
-                <Link
-                  href="https://docs.auktiva.org"
-                  className="hover:text-primary transition-colors"
-                  target="_blank"
-                >
-                  {t("nav.documentation")}
-                </Link>
-              </li>
-              <li>
-                <Link
-                  href="https://github.com/thomsa/auktiva"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="hover:text-primary transition-colors"
-                >
-                  {t("footer.github")}
-                </Link>
-              </li>
-              <li>
-                <Link
-                  href="/changelog"
-                  className="hover:text-primary transition-colors"
-                >
-                  {t("footer.changelog")}
-                </Link>
-              </li>
-            </ul>
-          </div>
-
-          <div>
-            <h4 className="font-bold mb-6 text-lg">{t("footer.legal")}</h4>
-            <ul className="space-y-4 text-base-content/60">
-              <li>
-                <Link
-                  href="/privacy"
-                  className="hover:text-primary transition-colors"
-                >
-                  {t("footer.privacyPolicy")}
-                </Link>
-              </li>
-              <li>
-                <Link
-                  href="/terms"
-                  className="hover:text-primary transition-colors"
-                >
-                  {t("footer.termsOfService")}
-                </Link>
-              </li>
-            </ul>
-          </div>
+          <FooterColumn
+            id="landing-footer-resources"
+            heading={t("footer.resources")}
+            links={resources}
+          />
+          <FooterColumn
+            id="landing-footer-legal"
+            heading={t("footer.legal")}
+            links={legal}
+          />
         </div>
 
-        <div className="border-t border-base-content/10 pt-8 flex flex-col md:flex-row justify-between items-center gap-4 text-sm text-base-content/60">
+        <div className="landing-footer-base">
           <p>
             © {new Date().getFullYear()} {t("common.appName")}.{" "}
             {t("footer.allRightsReserved")}
           </p>
           <p>
             {t("footer.designedBy")}{" "}
-            <a
-              href="https://tamaslorincz.com"
-              className="text-base-content/80 underline decoration-base-content/30 hover:text-primary hover:decoration-primary transition-colors"
-            >
-              Tamas Lorincz
-            </a>
+            <a href="https://tamaslorincz.com">Tamas Lorincz</a>
           </p>
         </div>
       </div>

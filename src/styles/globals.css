@@ -5,6 +5,9 @@
 @import "./paper.css";
 @import "./item-ticket.css";
 @import "./tv.css";
+@import "./landing.css";
+@import "./landing-sections.css";
+@import "./dashboard.css";
 
 /* The light and dark themes are declared in theme.css */
 @plugin "daisyui" {

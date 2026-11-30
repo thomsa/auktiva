@@ -9,10 +9,15 @@ import {
   SEO,
   HeaderSheet,
   HeaderSheetIcon,
-  StatusBadge,
 } from "@/components/common";
 import { AuctionCard } from "@/components/auction";
-import { StatsCard, CurrencyStatsCard } from "@/components/ui/stats-card";
+import { DashboardTally } from "@/components/dashboard/DashboardTally";
+import { BidRow } from "@/components/dashboard/BidRow";
+import { ListingRow } from "@/components/dashboard/ListingRow";
+import {
+  buildDashboardTally,
+  type BidStats,
+} from "@/components/dashboard/dashboard-tally";
 import { SkeletonDashboard } from "@/components/ui/skeleton";
 import {
   SortDropdown,
@@ -23,7 +28,6 @@ import {
 } from "@/components/ui/sort-dropdown";
 import { useSortFilter, usePollingInterval } from "@/hooks/ui";
 import { withAuth } from "@/lib/auth/withAuth";
-import { isItemEnded, getBidStatus } from "@/utils/auction-helpers";
 import { useTranslations } from "next-intl";
 
 interface Auction {
@@ -54,19 +58,6 @@ interface BidItem {
   auctionName: string;
   auctionEndDate: string | null;
   userHighestBid: number;
-}
-
-interface CurrencyTotal {
-  code: string;
-  symbol: string;
-  total: number;
-}
-
-interface BidStats {
-  totalBids: number;
-  currencyTotals: CurrencyTotal[];
-  itemsBidOn: number;
-  currentlyWinning: number;
 }
 
 interface UserItem {
@@ -100,135 +91,12 @@ interface DashboardProps {
   };
 }
 
-function BidItemCard({ item, userId }: { item: BidItem; userId: string }) {
-  const ended = isItemEnded(item.endDate, item.auctionEndDate);
-  const isWinning = item.highestBidderId === userId;
-  const status = getBidStatus(isWinning, ended);
-
-  return (
-    <Link
-      href={`/auctions/${item.auctionId}/items/${item.id}`}
-      className="flex gap-3 p-3 rounded-xl hover:bg-base-content/5 transition-colors"
-    >
-      <div className="relative shrink-0">
-        {item.thumbnailUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={item.thumbnailUrl}
-            alt={item.name}
-            className={`w-14 h-14 object-cover rounded-lg shadow-sm ${
-              ended ? "grayscale opacity-60" : ""
-            }`}
-          />
-        ) : (
-          <div
-            className={`w-14 h-14 bg-base-200 rounded-lg flex items-center justify-center ${
-              ended ? "grayscale opacity-60" : ""
-            }`}
-          >
-            <span className="icon-[tabler--photo] size-6 text-base-content/30"></span>
-          </div>
-        )}
-      </div>
-      {/* An ended row fades its picture only; text and stamps stay legible */}
-      <div className="flex-1 min-w-0">
-        <div className={`font-medium text-sm truncate`}>{item.name}</div>
-        <div className={`text-xs text-base-content/60 truncate`}>
-          {item.auctionName}
-        </div>
-        <div className="flex items-center gap-2 mt-1">
-          <StatusBadge status={status} size="xs" />
-          <span
-            className={`text-xs font-semibold text-pen tabular-nums lining-nums`}
-          >
-            {item.currencySymbol}
-            {(item.currentBid || 0).toFixed(0)}
-          </span>
-        </div>
-      </div>
-    </Link>
-  );
-}
-
-function UserItemCard({ item }: { item: UserItem }) {
-  const t = useTranslations("dashboard");
-  const tItem = useTranslations("item.edit");
-  const ended = isItemEnded(item.endDate, item.auctionEndDate);
-  const isDraft = !item.isPublished;
-
-  return (
-    <Link
-      href={`/auctions/${item.auctionId}/items/${item.id}`}
-      className={`flex gap-3 p-3 rounded-xl hover:bg-base-content/5 transition-colors border ${
-        isDraft
-          ? "border-warning/30 bg-warning/5"
-          : "border-secondary/20 bg-secondary/5"
-      }`}
-    >
-      <div className="relative shrink-0">
-        {item.thumbnailUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={item.thumbnailUrl}
-            alt={item.name}
-            className={`w-14 h-14 object-cover rounded-lg shadow-sm ${
-              ended ? "grayscale opacity-60" : isDraft ? "opacity-70" : ""
-            }`}
-          />
-        ) : (
-          <div
-            className={`w-14 h-14 bg-base-200 rounded-lg flex items-center justify-center ${
-              ended ? "grayscale opacity-60" : ""
-            }`}
-          >
-            <span className="icon-[tabler--photo] size-6 text-base-content/30"></span>
-          </div>
-        )}
-        {isDraft ? (
-          <div className="absolute -top-1 -left-1">
-            <div className="badge badge-warning badge-xs gap-0.5">
-              <span className="icon-[tabler--eye-off] size-2"></span>
-            </div>
-          </div>
-        ) : ended ? (
-          <div className="absolute -top-1 -left-1">
-            <StatusBadge status="ended" iconOnly />
-          </div>
-        ) : null}
-      </div>
-      {/* An ended row fades its picture only; text and stamps stay legible */}
-      <div className="flex-1 min-w-0">
-        <div className={`font-medium text-sm truncate`}>{item.name}</div>
-        <div className={`text-xs text-base-content/60 truncate`}>
-          {item.auctionName}
-        </div>
-        <div className="flex items-center gap-2 mt-1">
-          {isDraft ? (
-            <StatusBadge
-              variant="draft"
-              size="xs"
-              label={tItem("statusDraft")}
-            />
-          ) : (
-            <span className="badge badge-secondary badge-xs">
-              {t("myListings.bids", { count: item.bidCount })}
-            </span>
-          )}
-          <span
-            className={`text-xs font-semibold text-pen tabular-nums lining-nums`}
-          >
-            {item.currencySymbol}
-            {(item.currentBid || item.startingBid).toFixed(0)}
-          </span>
-        </div>
-      </div>
-    </Link>
-  );
-}
+const SECTION_HEAD =
+  "mb-3.5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between";
+const SECTION_TITLE = "text-[22px] font-black leading-tight tracking-[-0.02em]";
 
 export default function DashboardPage({ user }: DashboardProps) {
   const t = useTranslations("dashboard");
-  const tStats = useTranslations("dashboard.stats");
   const tEmpty = useTranslations("dashboard.empty");
   const { currentSort: auctionSort } = useSortFilter(
     "auctionSort",
@@ -251,12 +119,10 @@ export default function DashboardPage({ user }: DashboardProps) {
 
   const auctions = useMemo(() => data?.auctions ?? [], [data?.auctions]);
   const bidItems = useMemo(() => data?.bidItems ?? [], [data?.bidItems]);
-  const bidStats = data?.bidStats ?? {
-    totalBids: 0,
-    currencyTotals: [],
-    itemsBidOn: 0,
-    currentlyWinning: 0,
-  };
+  const tally = useMemo(
+    () => buildDashboardTally({ bidStats: data?.bidStats, bidItems }),
+    [data?.bidStats, bidItems],
+  );
   const userItems = data?.userItems ?? [];
 
   const sortedAuctions = useMemo(
@@ -270,23 +136,26 @@ export default function DashboardPage({ user }: DashboardProps) {
   );
 
   const header = (
-    <HeaderSheet className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-      <div className="flex min-w-0 items-center gap-3">
-        <HeaderSheetIcon icon="icon-[tabler--layout-dashboard]" />
-        <div className="min-w-0 wrap-anywhere">
-          <h1 className="text-2xl font-bold">{t("title")}</h1>
-          <p className="text-base-content/60">
-            {t("welcome", { name: user.name || user.email })}
-          </p>
+    <HeaderSheet className="mb-8 grid gap-5">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex min-w-0 items-center gap-3">
+          <HeaderSheetIcon icon="icon-[tabler--layout-dashboard]" />
+          <div className="min-w-0 wrap-anywhere">
+            <h1 className="text-2xl font-bold">{t("title")}</h1>
+            <p className="text-ink-2">
+              {t("welcome", { name: user.name || user.email })}
+            </p>
+          </div>
         </div>
+        <Link
+          href="/auctions/create"
+          className="btn btn-primary w-full sm:w-auto"
+        >
+          <span className="icon-[tabler--plus] size-5"></span>
+          {t("createAuction")}
+        </Link>
       </div>
-      <Link
-        href="/auctions/create"
-        className="btn btn-primary w-full sm:w-auto"
-      >
-        <span className="icon-[tabler--plus] size-5"></span>
-        {t("createAuction")}
-      </Link>
+      {!isLoading && tally.totalBids > 0 && <DashboardTally tally={tally} />}
     </HeaderSheet>
   );
 
@@ -309,67 +178,28 @@ export default function DashboardPage({ user }: DashboardProps) {
       <PageLayout user={user}>
         {header}
 
-        {/* Stats Cards */}
-        {bidStats.totalBids > 0 && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 mb-8">
-            <StatsCard
-              icon="icon-[tabler--gavel]"
-              iconColor="primary"
-              value={bidStats.totalBids}
-              label={tStats("totalBids")}
-            />
-            <CurrencyStatsCard
-              icon="icon-[tabler--currency-dollar]"
-              iconColor="secondary"
-              currencyTotals={bidStats.currencyTotals}
-              label={tStats("totalBidAmount")}
-            />
-            <StatsCard
-              icon="icon-[tabler--package]"
-              iconColor="accent"
-              value={bidStats.itemsBidOn}
-              label={tStats("itemsBidOn")}
-            />
-            <StatsCard
-              icon="icon-[tabler--trophy]"
-              iconColor="success"
-              value={bidStats.currentlyWinning}
-              label={tStats("currentlyWinning")}
-            />
-          </div>
-        )}
-
-        {/* My Listings Section */}
         {userItems.length > 0 && (
-          <div className="mb-8">
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
-              <div>
-                <h2 className="text-lg sm:text-xl font-semibold text-base-content flex items-center gap-2">
-                  <span className="icon-[tabler--tag] size-5 text-secondary"></span>
-                  {t("myListings.title")}
-                </h2>
-                <p className="text-sm text-base-content/60">
-                  {t("myListings.subtitle")}
-                </p>
-              </div>
+          <section className="mb-9" aria-labelledby="dashboard-listings">
+            <div className="mb-3.5">
+              <h2 id="dashboard-listings" className={SECTION_TITLE}>
+                {t("myListings.title")}
+              </h2>
+              <p className="mt-0.5 text-sm text-ink-3">
+                {t("myListings.subtitle")}
+              </p>
             </div>
-            <div className="card bg-base-100 shadow border border-secondary/10">
-              <div className="card-body p-4">
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 max-h-80 overflow-y-auto">
-                  {userItems.map((item) => (
-                    <UserItemCard key={item.id} item={item} />
-                  ))}
-                </div>
-              </div>
-            </div>
-          </div>
+            <ul className="dash-rows">
+              {userItems.map((item) => (
+                <ListingRow key={item.id} item={item} />
+              ))}
+            </ul>
+          </section>
         )}
 
-        {/* Your Bids Section */}
         {bidItems.length > 0 && (
-          <div className="mb-8">
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
-              <h2 className="text-lg sm:text-xl font-semibold text-base-content">
+          <section className="mb-9" aria-labelledby="dashboard-bids">
+            <div className={SECTION_HEAD}>
+              <h2 id="dashboard-bids" className={SECTION_TITLE}>
                 {t("activeBids.title")}
               </h2>
               <SortDropdown
@@ -378,19 +208,14 @@ export default function DashboardPage({ user }: DashboardProps) {
                 paramName="bidSort"
               />
             </div>
-            <div className="card bg-base-100 shadow">
-              <div className="card-body p-4">
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 max-h-80 overflow-y-auto">
-                  {sortedBidItems.map((item) => (
-                    <BidItemCard key={item.id} item={item} userId={user.id} />
-                  ))}
-                </div>
-              </div>
-            </div>
-          </div>
+            <ul className="dash-rows">
+              {sortedBidItems.map((item) => (
+                <BidRow key={item.id} item={item} userId={user.id} />
+              ))}
+            </ul>
+          </section>
         )}
 
-        {/* Auctions Section */}
         {auctions.length === 0 ? (
           <div className="card bg-base-100 shadow-xl">
             <div className="card-body">
@@ -408,9 +233,9 @@ export default function DashboardPage({ user }: DashboardProps) {
             </div>
           </div>
         ) : (
-          <div>
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
-              <h2 className="text-lg sm:text-xl font-semibold text-base-content">
+          <section aria-labelledby="dashboard-auctions">
+            <div className={SECTION_HEAD}>
+              <h2 id="dashboard-auctions" className={SECTION_TITLE}>
                 {t("auctions.title")}
               </h2>
               <SortDropdown
@@ -419,12 +244,14 @@ export default function DashboardPage({ user }: DashboardProps) {
                 paramName="auctionSort"
               />
             </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <ul className="dash-cards">
               {sortedAuctions.map((auction) => (
-                <AuctionCard key={auction.id} auction={auction} />
+                <li key={auction.id} className="grid">
+                  <AuctionCard auction={auction} />
+                </li>
               ))}
-            </div>
-          </div>
+            </ul>
+          </section>
         )}
       </PageLayout>
     </>

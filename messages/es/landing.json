@@ -1,10 +1,15 @@
 {
   "landing": {
+    "nav": {
+      "openMenu": "Abrir menú",
+      "closeMenu": "Cerrar menú",
+      "mainNavigation": "Navegación principal"
+    },
     "hero": {
       "badge": "{version} ya está disponible",
       "title": "Subastas hechas",
       "titleHighlight": "simples y sociales",
-      "description": "Plataforma de subastas 100% gratuita y de código abierto para eventos benéficos y uso personal. Perfecta para limpiezas anuales, ventas de garaje o vender artículos a amigos. Sin comisiones, sin límites.",
+      "description": "Plataforma de subastas de código abierto para eventos benéficos y uso personal. Perfecta para limpiezas anuales, ventas de garaje o vender artículos a amigos.",
       "startAuction": "Empieza Tu Subasta",
       "viewOnGithub": "Ver en GitHub",
       "demoAlt": "Vista previa interactiva de demostración",
@@ -13,7 +18,17 @@
       "demoHint": "Haz clic para ver cómo funciona Auktiva",
       "demoTitle": "Demo de Auktiva",
       "videoNotSupported": "Tu navegador no soporta el elemento de video.",
-      "close": "Cerrar"
+      "close": "Cerrar",
+      "example": {
+        "itemName": "Colcha de patchwork cosida a mano",
+        "auctionLabel": "Subasta de ejemplo",
+        "ariaLabel": "Artículo de subasta de ejemplo",
+        "pause": "Pausar ejemplo",
+        "play": "Reproducir ejemplo",
+        "bidCount": "{count, plural, one {# puja} other {# pujas}}",
+        "closes": "Cierra {time}",
+        "photoAlt": "Una colcha de patchwork con bloques de molinillo, extendida"
+      }
     },
     "features": {
       "sectionTitle": "Todo lo que necesitas para una",
@@ -50,25 +65,30 @@
       "sectionDescription": "Ya sea para recaudar fondos o limpiar tu garaje, Auktiva lo hace simple.",
       "charity": {
         "title": "Subastas Benéficas",
-        "description": "Organiza subastas silenciosas para organizaciones sin fines de lucro, escuelas, iglesias y eventos comunitarios."
+        "description": "Organiza subastas silenciosas para organizaciones sin fines de lucro, escuelas, iglesias y eventos comunitarios.",
+        "photoAlt": "Tarros de miel con una escarapela de premio en una feria"
       },
       "declutter": {
         "title": "Limpieza Anual",
-        "description": "Deshazte de artículos no usados de tu casa o almacén y deja que tus amigos pujen por ellos."
+        "description": "Deshazte de artículos no usados de tu casa o almacén y deja que tus amigos pujen por ellos.",
+        "photoAlt": "Una bicicleta de equilibrio de madera para niños"
       },
       "family": {
         "title": "Amigos y Familia",
-        "description": "Subastas privadas para reuniones familiares, ventas de vecindario o grupos de amigos."
+        "description": "Subastas privadas para reuniones familiares, ventas de vecindario o grupos de amigos.",
+        "photoAlt": "Primer plano de encaje tejido a mano"
       },
       "office": {
         "title": "Liquidaciones de Oficina",
-        "description": "Las empresas pueden subastar equipos viejos, muebles o artículos promocionales a sus empleados."
+        "description": "Las empresas pueden subastar equipos viejos, muebles o artículos promocionales a sus empleados.",
+        "photoAlt": "Un objetivo de cámara antiguo sobre una mesa blanca"
       }
     },
     "howItWorks": {
       "sectionTitle": "Desde la configuración hasta",
       "sectionTitleHighlight": "una subasta exitosa",
-      "sectionDescription": "Cuatro pasos simples para realizar tu subasta. Concéntrate en lo importante, nosotros nos encargamos de las pujas.",
+      "sectionDescription": "Cinco pasos simples para realizar tu subasta. Concéntrate en lo importante, nosotros nos encargamos de las pujas.",
+      "stepLabel": "PASO",
       "step1": {
         "title": "Crear Subasta",
         "description": "Configura tu evento en minutos con detalles y marca personalizables."
@@ -91,23 +111,37 @@
       },
       "newBid": "¡Nueva Puja!"
     },
-    "impact": {
-      "sectionTitle": "Tu Impacto,",
-      "sectionTitleHighlight": "Recaudado",
-      "sectionDescription": "Cada contribución cuenta. Mira cómo las donaciones individuales se suman para llenar el frasco de oportunidades.",
-      "totalValue": "Valor Total",
-      "itemsCollected": "Artículos Recolectados",
-      "exampleAuctionName": "Recaudación de Navidad",
-      "moreItems": "+{count}"
+    "winners": {
+      "heading": "Una lista de ganadores que todos pueden comprobar",
+      "lead": "Cada lote, su ganador y la puja ganadora, con fecha y hora. Expórtala en CSV o JSON y arregla las cuentas offline, en la secretaría del colegio, en el salón parroquial o tomando un café.",
+      "caption": "Ejemplo",
+      "columns": {
+        "lot": "Lote",
+        "item": "Artículo",
+        "winner": "Ganador",
+        "winningBid": "Puja ganadora"
+      },
+      "noBids": "Sin pujas",
+      "noWinner": "–",
+      "exportNote": "Los resultados se exportan en CSV o JSON",
+      "items": {
+        "quilt": "Colcha de patchwork cosida a mano",
+        "violin": "Violín de tamaño completo con estuche",
+        "balanceBike": "Bicicleta de equilibrio de madera",
+        "laceShawl": "Chal de encaje tejido a mano",
+        "christmasCake": "Pastel de Navidad casero",
+        "cameraLens": "Objetivo de cámara antiguo"
+      }
     },
     "cta": {
       "title": "¿Listo para empezar tu subasta?",
       "description": "Ya sea una subasta benéfica o una venta de limpieza anual, Auktiva es completamente gratis. Código abierto, sin comisiones, creado para comunidades.",
       "getStarted": "Empezar",
-      "freeForever": "Es gratis y siempre será gratis",
       "selfHostTitle": "¿Prefieres alojarlo tú mismo?",
       "selfHostDescription": "Ejecuta Auktiva en tu propio servidor con control total sobre tus datos. Un comando para empezar.",
-      "seeDocumentation": "Mira la <link>documentación para desarrolladores</link> para más detalles."
+      "seeDocumentation": "Mira la <link>documentación para desarrolladores</link> para más detalles.",
+      "copyCommand": "Copiar comando de instalación",
+      "copied": "Copiado"
     }
   }
 }

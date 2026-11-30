@@ -134,7 +134,19 @@
     "description": "Ingyenes, nyílt forráskódú aukciós platform adománygyűjtésekhez, jótékonysági szervezeteknek és közösségeknek. Modern technológiával, modern eseményekhez.",
     "reportIssue": "Hiba bejelentése",
     "github": "GitHub",
-    "changelog": "Változásnapló"
+    "changelog": "Változásnapló",
+    "photoCredits": "Fotók forrása"
+  },
+  "credits": {
+    "title": "Fotók forrása",
+    "intro": "A kezdőlap fotói a Wikimedia Commonsról származó helyettesítő képek, amelyeket a licencük szerint használunk.",
+    "photo": "Fotó",
+    "author": "Szerző",
+    "licence": "Licenc",
+    "source": "Forrás",
+    "viewOnCommons": "Megtekintés a Wikimedia Commonson",
+    "back": "Vissza a kezdőlapra",
+    "metaDescription": "Az Auktiva kezdőlapján használt fotók szerzői és licencei."
   },
   "member": {
     "noName": "Nincs név",
